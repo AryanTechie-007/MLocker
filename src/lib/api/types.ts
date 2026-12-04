@@ -16,6 +16,7 @@ export type ExternalSource =
   | "itunes"
   | "tvmaze"
   | "openlibrary"
+  | "wikipedia"
   | "manual";
 
 export interface WatchProvider {
@@ -38,6 +39,10 @@ export interface MediaSearchResult {
   totalEpisodes?: number;
   totalChapters?: number;
   watchProviders?: WatchProvider[];
+  /** Author for books; lets editions of the same book from different sources merge. */
+  creator?: string | null;
+  /** 0–1 notability hint from the source's own ranking (used to order equal matches). */
+  popularity?: number;
 }
 
 export interface MediaSourceItem {

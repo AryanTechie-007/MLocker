@@ -31,12 +31,37 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { UserMediaItem, Collection } from "@/lib/types";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
+import { usePosterFallback } from "@/lib/use-poster-fallback";
 import {
   extractStoredProviders,
   getMediaTypeLabel,
   normalizeMediaType,
   parseGenres,
 } from "@/lib/media-display";
+
+function DetailPoster({ item }: { item: UserMediaItem }) {
+  const poster = usePosterFallback(item.id, item.posterUrl);
+  if (!poster.src) {
+    return (
+      <div className="media-card-fallback">
+        <Film size={32} />
+        <span style={{ fontSize: "0.8rem", fontWeight: 600 }}>{item.title}</span>
+      </div>
+    );
+  }
+  return (
+    <Image
+      key={poster.src}
+      src={poster.src}
+      alt={item.title}
+      fill
+      priority
+      sizes="(max-width: 720px) 210px, 240px"
+      style={{ objectFit: "cover" }}
+      onError={poster.onError}
+    />
+  );
+}
 
 export default function MediaDetailPage({
   params,
@@ -355,21 +380,7 @@ export default function MediaDetailPage({
       {/* Hero Artwork + Information */}
       <section className="detail-hero">
         <div className="detail-poster-frame">
-          {item.posterUrl ? (
-            <Image
-              src={item.posterUrl}
-              alt={item.title}
-              fill
-              priority
-              sizes="(max-width: 720px) 210px, 240px"
-              style={{ objectFit: "cover" }}
-            />
-          ) : (
-            <div className="media-card-fallback">
-              <Film size={32} />
-              <span style={{ fontSize: "0.8rem", fontWeight: 600 }}>{item.title}</span>
-            </div>
-          )}
+          <DetailPoster item={item} />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>

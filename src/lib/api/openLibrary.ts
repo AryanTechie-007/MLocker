@@ -15,7 +15,9 @@ export async function searchBooks(query: string): Promise<MediaSearchResult[]> {
   try {
     const res = await fetch(
       `https://openlibrary.org/search.json?q=${encodeURIComponent(query.trim())}&limit=12`,
-      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) }
+      // Short timeout: Apple Books runs in parallel as a fallback, so a slow or
+      // unreachable Open Library shouldn't hold up book search.
+      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(5000) }
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -37,6 +39,7 @@ export async function searchBooks(query: string): Promise<MediaSearchResult[]> {
         year: doc.first_publish_year || null,
         genres: (doc.subject || []).slice(0, 3),
         overview: authors,
+        creator: doc.author_name?.[0] ?? null,
         externalRating: doc.ratings_average ? Math.round(doc.ratings_average * 2 * 10) / 10 : null, // Convert 5-star to 10-scale
       };
     });

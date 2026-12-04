@@ -5,10 +5,16 @@ import * as tvmaze from "@/lib/api/tvmaze";
 import * as kitsu from "@/lib/api/kitsu";
 import * as steam from "@/lib/api/steam";
 import * as openLibrary from "@/lib/api/openLibrary";
+import * as wikipedia from "@/lib/api/wikipedia";
 import { MediaSearchResult } from "@/lib/api/types";
 
 vi.mock("@/lib/api/itunes", () => ({
   searchMovies: vi.fn(),
+  searchEbooks: vi.fn(),
+}));
+
+vi.mock("@/lib/api/wikipedia", () => ({
+  searchWikipedia: vi.fn(),
 }));
 
 vi.mock("@/lib/api/tvmaze", () => ({
@@ -109,12 +115,17 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
     vi.mocked(kitsu.searchManga).mockResolvedValue([mockManga]);
     vi.mocked(steam.searchGames).mockResolvedValue([mockGame]);
     vi.mocked(openLibrary.searchBooks).mockResolvedValue([mockNovel]);
+    // Secondary sources return nothing unless a test says otherwise.
+    vi.mocked(itunes.searchEbooks).mockResolvedValue([]);
+    vi.mocked(wikipedia.searchWikipedia).mockResolvedValue([]);
   });
 
   describe("Category-Specific Dispatches", () => {
-    it("dispatches 'movie' only to iTunes", async () => {
+    it("dispatches 'movie' to iTunes and Wikipedia films only", async () => {
       const results = await searchMedia("Akira", "movie");
       expect(itunes.searchMovies).toHaveBeenCalledWith("Akira");
+      expect(wikipedia.searchWikipedia).toHaveBeenCalledWith("Akira", "movie");
+      expect(wikipedia.searchWikipedia).toHaveBeenCalledTimes(1);
       expect(tvmaze.searchTV).not.toHaveBeenCalled();
       expect(kitsu.searchAnime).not.toHaveBeenCalled();
       expect(kitsu.searchManga).not.toHaveBeenCalled();
@@ -126,9 +137,10 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
       expect(results[0].externalSource).toBe("itunes");
     });
 
-    it("dispatches 'tv' only to TVMaze", async () => {
+    it("dispatches 'tv' to TVMaze and Wikipedia TV only", async () => {
       const results = await searchMedia("Cowboy Bebop", "tv");
       expect(tvmaze.searchTV).toHaveBeenCalledWith("Cowboy Bebop");
+      expect(wikipedia.searchWikipedia).toHaveBeenCalledWith("Cowboy Bebop", "tv");
       expect(itunes.searchMovies).not.toHaveBeenCalled();
       expect(kitsu.searchManga).not.toHaveBeenCalled();
       expect(openLibrary.searchBooks).not.toHaveBeenCalled();
@@ -144,14 +156,16 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
       expect(itunes.searchMovies).not.toHaveBeenCalled();
       expect(tvmaze.searchTV).not.toHaveBeenCalled();
       expect(kitsu.searchManga).not.toHaveBeenCalled();
+      expect(wikipedia.searchWikipedia).not.toHaveBeenCalled();
 
       expect(results[0].externalSource).toBe("kitsu");
       expect(results.every((r) => r.mediaType === "anime")).toBe(true);
     });
 
-    it("dispatches 'game' only to Steam", async () => {
+    it("dispatches 'game' to Steam and Wikipedia games only", async () => {
       const results = await searchMedia("Elden Ring", "game");
       expect(steam.searchGames).toHaveBeenCalledWith("Elden Ring");
+      expect(wikipedia.searchWikipedia).toHaveBeenCalledWith("Elden Ring", "game");
       expect(itunes.searchMovies).not.toHaveBeenCalled();
       expect(kitsu.searchManga).not.toHaveBeenCalled();
       expect(openLibrary.searchBooks).not.toHaveBeenCalled();
@@ -172,9 +186,11 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
       expect(results[0].externalSource).toBe("kitsu");
     });
 
-    it("dispatches 'novel' only to Open Library", async () => {
+    it("dispatches 'novel' to Open Library, Apple Books and Wikipedia books", async () => {
       const results = await searchMedia("Dune", "novel");
       expect(openLibrary.searchBooks).toHaveBeenCalledWith("Dune");
+      expect(itunes.searchEbooks).toHaveBeenCalledWith("Dune");
+      expect(wikipedia.searchWikipedia).toHaveBeenCalledWith("Dune", "novel");
       expect(itunes.searchMovies).not.toHaveBeenCalled();
       expect(kitsu.searchManga).not.toHaveBeenCalled();
       expect(steam.searchGames).not.toHaveBeenCalled();
@@ -198,10 +214,31 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
       expect(results).toEqual([]);
     });
 
-    it("returns an empty array when iTunes fails", async () => {
+    it("returns an empty array when every movie source fails", async () => {
       vi.mocked(itunes.searchMovies).mockRejectedValue(new Error("iTunes down"));
+      vi.mocked(wikipedia.searchWikipedia).mockRejectedValue(new Error("Wikipedia down"));
       const results = await searchMedia("Akira", "movie");
       expect(results).toEqual([]);
+    });
+
+    it("still finds films Apple doesn't sell via Wikipedia when iTunes fails", async () => {
+      vi.mocked(itunes.searchMovies).mockRejectedValue(new Error("iTunes down"));
+      vi.mocked(wikipedia.searchWikipedia).mockResolvedValue([
+        { ...mockMovie, externalId: "w1", externalSource: "wikipedia", title: "Iron Man", year: 2008 },
+      ]);
+      const results = await searchMedia("Iron Man", "movie");
+      expect(results.map((r) => [r.title, r.year, r.externalSource])).toEqual([["Iron Man", 2008, "wikipedia"]]);
+    });
+
+    it("still returns books with covers when Open Library is down", async () => {
+      vi.mocked(openLibrary.searchBooks).mockRejectedValue(new Error("ECONNREFUSED"));
+      vi.mocked(itunes.searchEbooks).mockResolvedValue([
+        { ...mockNovel, externalId: "a1", externalSource: "itunes", posterUrl: "https://is1-ssl.mzstatic.com/a1/600x900bb.jpg" },
+      ]);
+      const results = await searchMedia("Dune", "novel");
+      expect(results).toHaveLength(1);
+      expect(results[0].externalSource).toBe("itunes");
+      expect(results[0].posterUrl).toContain("mzstatic.com");
     });
 
     it("never needs an API key from the environment", async () => {
@@ -257,6 +294,36 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
   });
 
   describe("Category Isolation and Deduplication", () => {
+    it("keeps different works that share a title (Casino Royale 1967 and 2006)", async () => {
+      vi.mocked(itunes.searchMovies).mockResolvedValue([{ ...mockMovie, title: "Casino Royale", year: 1967 }]);
+      vi.mocked(wikipedia.searchWikipedia).mockResolvedValue([
+        { ...mockMovie, externalId: "w2006", externalSource: "wikipedia", title: "Casino Royale", year: 2006 },
+        { ...mockMovie, externalId: "w1967", externalSource: "wikipedia", title: "Casino Royale", year: 1967 },
+      ]);
+      const results = await searchMedia("Casino Royale", "movie");
+      expect(results.map((r) => r.year).sort()).toEqual([1967, 2006]);
+      // Same work from two sources is merged; on a tie the Wikipedia entry is kept.
+      expect(results.find((r) => r.year === 1967)?.externalSource).toBe("wikipedia");
+    });
+
+    it("drops partial-title matches when some titles contain every search word", async () => {
+      vi.mocked(kitsu.searchManga).mockResolvedValue([{ ...mockManga, title: "Casino Lily", externalRating: 7.2 }]);
+      vi.mocked(itunes.searchMovies).mockResolvedValue([{ ...mockMovie, title: "Casino Royale", year: 1967 }]);
+      const results = await searchMedia("Casino Royale", "all");
+      expect(results.map((r) => r.title)).toEqual(["Casino Royale"]);
+    });
+
+    it("keeps partial matches when nothing matches every search word", async () => {
+      vi.mocked(kitsu.searchManga).mockResolvedValue([{ ...mockManga, title: "Casino Lily" }]);
+      vi.mocked(itunes.searchMovies).mockResolvedValue([]);
+      vi.mocked(tvmaze.searchTV).mockResolvedValue([]);
+      vi.mocked(kitsu.searchAnime).mockResolvedValue([]);
+      vi.mocked(steam.searchGames).mockResolvedValue([]);
+      vi.mocked(openLibrary.searchBooks).mockResolvedValue([]);
+      const results = await searchMedia("Casino Royale", "all");
+      expect(results.map((r) => r.title)).toEqual(["Casino Lily"]);
+    });
+
     it("preserves identical titles across different categories", async () => {
       const sharedTitle = "Cyberpunk";
       vi.mocked(steam.searchGames).mockResolvedValue([{ ...mockGame, title: sharedTitle }]);

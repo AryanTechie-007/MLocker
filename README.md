@@ -6,7 +6,8 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 
 ## Features
 
-- **6 Supported Media Types**: Movies (iTunes Search), TV Shows (TVMaze), Anime (Kitsu API), Manga (Kitsu API), Novels/Books (Open Library), and Video Games (Steam API & manual).
+- **6 Supported Media Types**: Movies (Wikipedia + iTunes), TV Shows (TVMaze + Wikipedia), Anime (Kitsu API), Manga (Kitsu API), Novels/Books (Open Library + Apple Books + Wikipedia), and Video Games (Steam + Wikipedia, or manual).
+- **Self-Healing Posters**: If a saved poster stops loading (e.g. its image host is down), Media Locker finds the same title from another source and saves the new cover.
 - **Desktop Application (Electron)**: Dedicated Electron shell with single-instance lock and system menu integration.
 - **Zero API Keys Required**: Seamlessly integrates with open, free public APIs without requiring any third-party developer tokens.
 - **Interactive In-Progress Shelf**: One-click quick steppers (`+1 Ep`, `+1 Ch`, `+1h`) on the command center dashboard with auto-completion recognition.
@@ -27,7 +28,7 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 - **Auth**: NextAuth v5 (Credentials with bcrypt)
 - **Data Visualization**: Recharts
 - **Styling**: Vanilla CSS design tokens (warm dark palette, single brass accent)
-- **Metadata Sources (no API keys)**: iTunes Search, TVMaze, Kitsu, Steam Store, Open Library
+- **Metadata Sources (no API keys)**: iTunes Search (movies and Apple Books), TVMaze, Kitsu, Steam Store, Open Library, Wikipedia
 
 ---
 

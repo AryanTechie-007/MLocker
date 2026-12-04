@@ -17,6 +17,7 @@ import { useToast } from "./Toast";
 import { ProgressIndicator } from "@/components/ui/ProgressIndicator";
 import { UserMediaItem } from "@/lib/types";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
+import { usePosterFallback } from "@/lib/use-poster-fallback";
 import {
   extractStoredProviders,
   formatMediaCardMeta,
@@ -42,7 +43,7 @@ export default function MediaCard({
   showTypeTag = false,
 }: MediaCardProps) {
   const { showToast } = useToast();
-  const [imgError, setImgError] = useState(false);
+  const poster = usePosterFallback(item.id, item.posterUrl);
   const [favorite, setFavorite] = useState(Boolean(item.isFavorite));
   const [prevPropFav, setPrevPropFav] = useState(Boolean(item.isFavorite));
   const [incrementing, setIncrementing] = useState(false);
@@ -123,14 +124,15 @@ export default function MediaCard({
         className="media-card-poster-link"
         aria-label={`Open ${item.title}`}
       >
-        {item.posterUrl && !imgError ? (
+        {poster.src ? (
           <Image
-            src={item.posterUrl}
+            key={poster.src}
+            src={poster.src}
             alt={item.title}
             fill
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
             className="media-card-poster-img"
-            onError={() => setImgError(true)}
+            onError={poster.onError}
           />
         ) : (
           <div className="media-card-fallback">

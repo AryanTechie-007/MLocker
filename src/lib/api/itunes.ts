@@ -12,6 +12,70 @@ interface ITunesItem {
   longDescription?: string;
   shortDescription?: string;
   trackViewUrl?: string;
+  artistName?: string;
+  description?: string;
+  genres?: string[];
+  averageUserRating?: number;
+}
+
+function stripHtml(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
+ * Book search via Apple Books (iTunes Search API, media=ebook). Key-free, and it
+ * keeps book search and covers working when Open Library is unavailable.
+ */
+export async function searchEbooks(query: string): Promise<MediaSearchResult[]> {
+  if (!query || !query.trim()) return [];
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query.trim())}&media=ebook&country=us&limit=20`,
+      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const items: ITunesItem[] = data.results || [];
+
+    return items
+      .filter((item) => item.trackId && item.trackName)
+      .map((item) => {
+        const year = item.releaseDate ? new Date(item.releaseDate).getFullYear() || null : null;
+        const poster = item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x900bb") : null;
+        const byline = item.artistName ? `By ${item.artistName}` : "";
+        const description = item.description ? stripHtml(item.description).slice(0, 1500) : "";
+
+        return {
+          externalId: String(item.trackId),
+          externalSource: "itunes" as const,
+          mediaType: "novel" as const,
+          title: item.trackName as string,
+          posterUrl: poster,
+          year,
+          genres: (item.genres || []).filter((g) => g !== "Books").slice(0, 3),
+          overview: [byline, description].filter(Boolean).join("\n\n"),
+          creator: item.artistName || null,
+          externalRating:
+            typeof item.averageUserRating === "number"
+              ? Math.round(item.averageUserRating * 2 * 10) / 10
+              : null,
+        };
+      });
+  } catch (err) {
+    console.error("Apple Books Search Error:", err);
+    return [];
+  }
 }
 
 export async function searchMovies(query: string): Promise<MediaSearchResult[]> {
@@ -42,7 +106,8 @@ export async function searchMovies(query: string): Promise<MediaSearchResult[]> 
         externalId: String(item.trackId || item.collectionId || Math.random()),
         externalSource: "itunes",
         mediaType: "movie",
-        title: item.trackName || item.collectionName || query,
+        // Apple often appends the year ("Casino Royale (1967)"); it's shown separately.
+        title: (item.trackName || item.collectionName || query).replace(/\s*\((19|20)\d{2}\)\s*$/, ""),
         posterUrl: poster,
         year,
         genres: item.primaryGenreName ? [item.primaryGenreName] : ["Movie"],

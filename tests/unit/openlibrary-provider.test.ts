@@ -52,6 +52,7 @@ describe("Open Library Provider: searchBooks", () => {
       year: 1965,
       genres: ["Science Fiction", "Desert", "Space Opera"],
       overview: "By Frank Herbert",
+      creator: "Frank Herbert",
       externalRating: 8.9, // 4.45 * 2 = 8.9 / 10
     });
   });
@@ -79,6 +80,7 @@ describe("Open Library Provider: searchBooks", () => {
     expect(results[0].year).toBeNull();
     expect(results[0].genres).toEqual([]);
     expect(results[0].overview).toBe("");
+    expect(results[0].creator).toBeNull();
     expect(results[0].externalRating).toBeNull();
   });
 
