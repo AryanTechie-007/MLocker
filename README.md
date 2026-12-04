@@ -1,6 +1,6 @@
 # Media Locker — Universal Media Tracker
 
-A high-performance dark glassmorphism application to track Movies, TV Shows, Anime, Manga, Games, and Novels/Books in one unified space — available as a standalone Electron desktop app and a Next.js web application.
+A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime, Manga, Games, and Novels/Books in one unified space — available as a standalone Electron desktop app and a Next.js web application.
 
 ---
 
@@ -13,7 +13,7 @@ A high-performance dark glassmorphism application to track Movies, TV Shows, Ani
 - **Analytics & Stats Intelligence**: Real-time media type distribution bars, score statistics, playtime summaries, and Hall of Fame showcase.
 - **Custom Collections & Curations**: Group media into curated sets (e.g. "Studio Ghibli Masterpieces", "Top Sci-Fi Novels").
 - **Universal Search & Fast Entry**: Live search across 6 media categories with instant additions directly to your library.
-- **Shared Local SQLite Database**: Local SQLite database via Prisma ORM (`prisma/dev.db`).
+- **Local-First SQLite Database**: All data lives in a local SQLite file via Prisma ORM — nothing is sent to a cloud service.
 - **Secure Auth**: NextAuth v5 credentials with secure bcrypt password hashing and strict relational tenant isolation.
 
 ---
@@ -25,7 +25,8 @@ A high-performance dark glassmorphism application to track Movies, TV Shows, Ani
 - **Database**: SQLite via Prisma Client 6
 - **Auth**: NextAuth v5 (Credentials with bcrypt)
 - **Data Visualization**: Recharts
-- **Styling**: Vanilla CSS + Glassmorphism Design Tokens
+- **Styling**: Vanilla CSS design tokens (warm dark palette, single brass accent)
+- **Metadata Sources (no API keys)**: iTunes Search, TVMaze, Kitsu, Steam Store, Open Library
 
 ---
 
@@ -49,6 +50,10 @@ npm run electron:pack
 # Full standalone Windows installer (NSIS .exe installer in dist/)
 npm run electron:dist
 ```
+
+The installer ships only the built app, `prisma/schema.prisma`, and `prisma/migrations`. Your local
+`prisma/dev.db`, `prisma/backups/`, `.env` files, and the Next.js build cache (`.next/cache`, `.next/dev`)
+are excluded from packaging, and `tests/security/release-packaging.test.ts` fails if that ever regresses.
 
 ---
 
@@ -74,6 +79,25 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Architecture & Persistence
 
-- **Development Mode**: Connects directly to `prisma/dev.db` in the repository root.
-- **Packaged Desktop Mode**: Automatically provisions `dev.db` into `app.getPath("userData")` (e.g. `%APPDATA%\Media Locker\dev.db` on Windows), ensuring user data and progress persist across application restarts and updates.
-- **Security**: Preload script runs with `contextIsolation: true`, `sandbox: true`, and `nodeIntegration: false`, exposing only safe APIs via `window.electronAPI`.
+- **Development Mode**: Connects directly to `prisma/dev.db` in the repository (or `DATABASE_URL`).
+- **Packaged Desktop Mode**: Creates the database in `app.getPath("userData")` on first launch and upgrades it with an embedded migration runner, so data persists across restarts and updates.
+
+### Where your desktop data is stored (Windows)
+
+Everything lives in `%APPDATA%\Media Locker\`:
+
+| File / folder | Contents |
+|---|---|
+| `mlocker.db` (or `dev.db` on older installs) | Your library, collections, sessions, and account. Plus `-wal` / `-shm` companion files. |
+| `backups\` | Verified copies taken automatically before each database upgrade (last 5 kept). |
+| `.auth-secret` | Random key that signs your local login session. |
+
+- **Not encrypted.** The database is protected only by your Windows user-account permissions. Anyone with access to your Windows account or disk can read it. The login screen controls access to the app, not to the file.
+- **Kept on uninstall.** Uninstalling leaves this folder in place. Delete it manually to remove your data.
+- **Backing up.** Close the app, then copy the whole folder.
+- **Network.** The app runs a local server bound to `127.0.0.1` only. The only outbound traffic is search/metadata requests to the providers listed above, plus the external links you open yourself.
+
+### Desktop security
+
+- Electron windows run with `contextIsolation: true`, `sandbox: true`, and `nodeIntegration: false`; the preload exposes only `openExternal` (http/https only) and `getAppVersion` via `window.electronAPI`.
+- In-app navigation is restricted to the app's own origin; external links open in your default browser.
