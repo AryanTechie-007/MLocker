@@ -32,7 +32,6 @@ export default function SessionHistory({
   const [totalCount, setTotalCount] = useState<number>(0);
   const [sessionToDelete, setSessionToDelete] = useState<ActivitySessionItem | null>(null);
 
-  // Editing notes state
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingNotes, setEditingNotes] = useState<string>("");
   const [savingEdit, setSavingEdit] = useState<boolean>(false);
@@ -105,117 +104,21 @@ export default function SessionHistory({
 
   const getStatusBadge = (session: ActivitySessionItem) => {
     if (session.isManual) {
-      return (
-        <span
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            padding: "2px 8px",
-            borderRadius: "9999px",
-            fontSize: "0.72rem",
-            fontWeight: 600,
-            backgroundColor: "rgba(251, 191, 36, 0.15)",
-            color: "var(--status-on-hold)",
-            border: "1px solid rgba(251, 191, 36, 0.3)",
-          }}
-        >
-          Manual Entry
-        </span>
-      );
+      return <span className="badge badge-on-hold">Manual Entry</span>;
     }
 
     switch (session.status) {
       case "active":
-        return (
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "2px 8px",
-              borderRadius: "9999px",
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              backgroundColor: "rgba(52, 211, 153, 0.15)",
-              color: "var(--status-completed)",
-              border: "1px solid rgba(52, 211, 153, 0.3)",
-            }}
-          >
-            Active Now
-          </span>
-        );
+        return <span className="badge badge-completed">Active</span>;
       case "paused":
-        return (
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "2px 8px",
-              borderRadius: "9999px",
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              backgroundColor: "rgba(251, 191, 36, 0.15)",
-              color: "var(--status-on-hold)",
-              border: "1px solid rgba(251, 191, 36, 0.3)",
-            }}
-          >
-            Paused
-          </span>
-        );
+        return <span className="badge badge-on-hold">Paused</span>;
       case "recovered":
-        return (
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "2px 8px",
-              borderRadius: "9999px",
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              backgroundColor: "rgba(139, 92, 246, 0.15)",
-              color: "var(--accent-purple)",
-              border: "1px solid rgba(139, 92, 246, 0.3)",
-            }}
-          >
-            Crash Recovered
-          </span>
-        );
+        return <span className="badge badge-progress">Recovered</span>;
       case "abandoned":
-        return (
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "2px 8px",
-              borderRadius: "9999px",
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              backgroundColor: "rgba(248, 113, 113, 0.15)",
-              color: "var(--status-dropped)",
-              border: "1px solid rgba(248, 113, 113, 0.3)",
-            }}
-          >
-            Discarded
-          </span>
-        );
+        return <span className="badge badge-dropped">Discarded</span>;
       case "completed":
       default:
-        return (
-          <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              padding: "2px 8px",
-              borderRadius: "9999px",
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              backgroundColor: "rgba(6, 182, 212, 0.15)",
-              color: "var(--accent-cyan)",
-              border: "1px solid rgba(6, 182, 212, 0.3)",
-            }}
-          >
-            Completed
-          </span>
-        );
+        return <span className="badge badge-completed">Completed</span>;
     }
   };
 
@@ -239,13 +142,12 @@ export default function SessionHistory({
       case "user_stop":
         return "Manual Stop";
       case "user_discard":
-        return "Discarded by User";
+        return "Discarded";
       default:
         return reason;
     }
   };
 
-  // Edit notes handlers
   const handleStartEdit = (session: ActivitySessionItem) => {
     setEditingSessionId(session.id);
     setEditingNotes(session.notes || "");
@@ -270,7 +172,6 @@ export default function SessionHistory({
     }
   };
 
-  // Delete session handler
   const handleDeleteConfirm = async () => {
     if (!sessionToDelete) return;
 
@@ -288,141 +189,100 @@ export default function SessionHistory({
     }
   };
 
-  // Compute total observed active time
   const totalActiveSeconds = sessions.reduce((acc, s) => acc + s.activeSeconds, 0);
 
   return (
-    <div
-      className="glass-panel"
-      style={{
-        padding: "24px",
-        borderRadius: "var(--radius-lg)",
-      }}
-    >
-      {/* Header and stats */}
+    <div className="surface-card" style={{ padding: "20px" }}>
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
           flexWrap: "wrap",
-          gap: "16px",
-          paddingBottom: "16px",
+          gap: "12px",
+          paddingBottom: "14px",
           borderBottom: "1px solid var(--border-subtle)",
         }}
       >
         <div>
           <h3
             style={{
-              fontSize: "1.15rem",
-              fontWeight: 700,
-              color: "#fff",
+              fontSize: "1rem",
+              fontWeight: 600,
+              color: "var(--text-main)",
               display: "flex",
               alignItems: "center",
               gap: "8px",
             }}
           >
-            <History size={18} style={{ color: "var(--accent-purple)" }} />
-            Activity History & Sessions
+            <History size={16} style={{ color: "var(--text-secondary)" }} />
+            Session History
           </h3>
-          <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "2px" }}>
-            Historical active window sessions and retroactive logs.
+          <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+            Recorded active sessions and manual entries.
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-          <div
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              padding: "6px 14px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--border-subtle)",
-              textAlign: "right",
-            }}
-          >
-            <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 500 }}>
-              Total Observed Time
-            </div>
-            <div
-              style={{
-                fontSize: "0.95rem",
-                fontWeight: 700,
-                color: "var(--accent-purple)",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "14px",
+            fontFamily: "var(--font-mono)",
+            fontSize: "0.78rem",
+            color: "var(--text-secondary)",
+          }}
+        >
+          <span>
+            <strong style={{ color: "var(--text-main)" }}>
               {formatDuration(totalActiveSeconds)}
-            </div>
-          </div>
-          <div
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              padding: "6px 14px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--border-subtle)",
-              textAlign: "right",
-            }}
-          >
-            <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 500 }}>
-              Total Sessions
-            </div>
-            <div
-              style={{
-                fontSize: "0.95rem",
-                fontWeight: 700,
-                color: "var(--accent-cyan)",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
-              {totalCount}
-            </div>
-          </div>
+            </strong>{" "}
+            observed
+          </span>
+          <span style={{ color: "var(--divider)" }}>·</span>
+          <span>
+            <strong style={{ color: "var(--text-main)" }}>{totalCount}</strong>{" "}
+            {totalCount === 1 ? "session" : "sessions"}
+          </span>
         </div>
       </div>
 
-      {/* Sessions Timeline List */}
-      <div style={{ marginTop: "16px" }}>
+      <div style={{ marginTop: "14px" }}>
         {loading && (
           <div
             style={{
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              padding: "40px 0",
-              color: "var(--text-muted)",
-              fontSize: "0.9rem",
+              padding: "32px 0",
+              color: "var(--text-secondary)",
+              fontSize: "0.875rem",
             }}
           >
-            <Loader2 size={20} className="animate-spin" style={{ marginRight: "8px", color: "var(--accent-purple)" }} />
+            <Loader2 size={17} className="spinner" style={{ marginRight: "8px", color: "var(--accent)" }} />
             Loading session history...
           </div>
         )}
 
         {!loading && sessions.length === 0 && (
-          <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--text-muted)" }}>
-            <Clock size={36} style={{ margin: "0 auto 10px", color: "var(--text-dim)", opacity: 0.5 }} />
-            <p style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--text-muted)" }}>
+          <div style={{ textAlign: "center", padding: "28px 16px", color: "var(--text-muted)" }}>
+            <Clock size={26} style={{ margin: "0 auto 8px", opacity: 0.6 }} />
+            <p style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--text-secondary)" }}>
               No recorded sessions yet
             </p>
-            <p style={{ fontSize: "0.8rem", color: "var(--text-dim)", marginTop: "4px" }}>
-              Start an active tracking session or log a manual entry above.
+            <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "4px" }}>
+              Start an active session or log a manual entry above.
             </p>
           </div>
         )}
 
         {!loading && sessions.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {sessions.map((s) => (
               <div
                 key={s.id}
-                className="glass-panel"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  border: "1px solid var(--border-subtle)",
-                  borderRadius: "var(--radius-md)",
-                  padding: "14px 18px",
-                  transition: "border-color 0.2s",
-                }}
+                className="surface-elevated"
+                style={{ padding: "12px 14px" }}
               >
                 <div
                   style={{
@@ -437,10 +297,10 @@ export default function SessionHistory({
                     {getStatusBadge(s)}
                     <span
                       style={{
-                        fontSize: "0.9rem",
-                        fontWeight: 700,
+                        fontSize: "0.875rem",
+                        fontWeight: 600,
                         fontFamily: "var(--font-mono)",
-                        color: "#fff",
+                        color: "var(--text-main)",
                       }}
                     >
                       {formatDuration(s.activeSeconds)}
@@ -449,8 +309,8 @@ export default function SessionHistory({
                       <span
                         style={{
                           fontSize: "0.72rem",
-                          color: "var(--text-dim)",
-                          backgroundColor: "rgba(255, 255, 255, 0.04)",
+                          color: "var(--text-muted)",
+                          background: "var(--bg-subtle)",
                           border: "1px solid var(--border-subtle)",
                           padding: "2px 6px",
                           borderRadius: "4px",
@@ -463,15 +323,15 @@ export default function SessionHistory({
                       <span
                         style={{
                           fontSize: "0.72rem",
-                          color: "var(--accent-purple)",
-                          backgroundColor: "rgba(139, 92, 246, 0.12)",
-                          border: "1px solid rgba(139, 92, 246, 0.3)",
+                          color: "var(--accent)",
+                          fontFamily: "var(--font-mono)",
+                          background: "var(--accent-soft)",
+                          border: "1px solid var(--accent-border)",
                           padding: "2px 6px",
                           borderRadius: "4px",
-                          fontWeight: 600,
                         }}
                       >
-                        Progress: #{s.progressEnd}
+                        #{s.progressEnd}
                       </span>
                     )}
                   </div>
@@ -480,43 +340,46 @@ export default function SessionHistory({
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: "12px",
-                      fontSize: "0.8rem",
-                      color: "var(--text-dim)",
+                      gap: "10px",
+                      fontSize: "0.78rem",
+                      color: "var(--text-muted)",
                     }}
                   >
                     <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                      <Calendar size={13} />
+                      <Calendar size={12} />
                       {formatDate(s.startedAt)}
                     </span>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "4px", marginLeft: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                       <button
+                        type="button"
                         onClick={() => handleStartEdit(s)}
                         title="Edit session notes"
+                        aria-label="Edit session notes"
                         className="btn-icon"
-                        style={{ width: "28px", height: "28px" }}
+                        style={{ width: "26px", height: "26px" }}
                       >
-                        <Edit2 size={13} />
+                        <Edit2 size={12} />
                       </button>
                       <button
+                        type="button"
                         onClick={() => setSessionToDelete(s)}
                         title="Delete session"
+                        aria-label="Delete session"
                         className="btn-icon"
-                        style={{ width: "28px", height: "28px", color: "var(--status-dropped)" }}
+                        style={{ width: "26px", height: "26px", color: "var(--status-dropped)" }}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={12} />
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Notes editing or display */}
                 {editingSessionId === s.id ? (
                   <div
                     style={{
-                      marginTop: "12px",
-                      paddingTop: "12px",
+                      marginTop: "10px",
+                      paddingTop: "10px",
                       borderTop: "1px solid var(--border-subtle)",
                       display: "flex",
                       flexDirection: "column",
@@ -526,25 +389,25 @@ export default function SessionHistory({
                     <textarea
                       value={editingNotes}
                       onChange={(e) => setEditingNotes(e.target.value)}
-                      placeholder="Add notes or review for this session..."
+                      placeholder="Add notes for this session..."
                       rows={2}
                       className="input-control"
-                      style={{ fontSize: "0.85rem", resize: "vertical" }}
+                      style={{ resize: "vertical" }}
                     />
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
                       <button
+                        type="button"
                         onClick={() => setEditingSessionId(null)}
                         disabled={savingEdit}
-                        className="btn-secondary"
-                        style={{ padding: "4px 12px", fontSize: "0.78rem" }}
+                        className="btn-secondary btn-sm"
                       >
                         Cancel
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleSaveEdit(s.id)}
                         disabled={savingEdit}
-                        className="btn-primary"
-                        style={{ padding: "4px 14px", fontSize: "0.78rem" }}
+                        className="btn-primary btn-sm"
                       >
                         {savingEdit ? "Saving..." : "Save Notes"}
                       </button>
@@ -554,19 +417,18 @@ export default function SessionHistory({
                   s.notes && (
                     <div
                       style={{
-                        marginTop: "10px",
+                        marginTop: "8px",
                         paddingTop: "8px",
                         borderTop: "1px solid var(--border-subtle)",
                         fontSize: "0.8rem",
-                        color: "var(--text-muted)",
-                        fontStyle: "italic",
+                        color: "var(--text-secondary)",
                         display: "flex",
                         alignItems: "flex-start",
                         gap: "6px",
                       }}
                     >
-                      <FileText size={13} style={{ color: "var(--text-dim)", flexShrink: 0, marginTop: "2px" }} />
-                      <span>&ldquo;{s.notes}&rdquo;</span>
+                      <FileText size={12} style={{ color: "var(--text-muted)", flexShrink: 0, marginTop: "3px" }} />
+                      <span>{s.notes}</span>
                     </div>
                   )
                 )}
@@ -576,11 +438,10 @@ export default function SessionHistory({
         )}
       </div>
 
-      {/* Delete confirmation dialog */}
       <ConfirmDialog
         isOpen={Boolean(sessionToDelete)}
         title="Delete Session Record"
-        message="Are you sure you want to delete this activity session? This action cannot be undone and will deduct the observed time from your statistics."
+        message="Are you sure you want to delete this activity session? This action cannot be undone."
         confirmText="Delete Session"
         cancelText="Cancel"
         onConfirm={handleDeleteConfirm}

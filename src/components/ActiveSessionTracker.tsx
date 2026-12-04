@@ -9,7 +9,6 @@ import {
   Clock,
   Eye,
   EyeOff,
-  HelpCircle,
 } from "lucide-react";
 import { MediaSourceItem, ActivitySessionItem } from "@/lib/api/types";
 import { useToast } from "@/components/Toast";
@@ -50,19 +49,16 @@ export default function ActiveSessionTracker({
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  // References for heartbeat management & FIFO queue
   const queueRef = useRef<QueuedPulse[]>([]);
   const isTransmittingRef = useRef<boolean>(false);
   const sequenceCounterRef = useRef<number>(0);
   const sessionRef = useRef<ActivitySessionItem | null>(null);
   const isFocusedRef = useRef<boolean>(true);
 
-  // Keep sessionRef synchronized inside effect (avoid updating ref during render)
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
 
-  // Track window focus/blur and visibility change
   useEffect(() => {
     const handleFocus = () => {
       setIsWindowFocused(true);
@@ -89,7 +85,6 @@ export default function ActiveSessionTracker({
     };
   }, []);
 
-  // Format seconds to HH:MM:SS
   const formatTime = (secs: number) => {
     const h = Math.floor(secs / 3600);
     const m = Math.floor((secs % 3600) / 60);
@@ -100,7 +95,6 @@ export default function ActiveSessionTracker({
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
-  // Recover into fresh session on unrecoverable sequence gap
   const recoverNewSession = useCallback(
     async (oldSessionId: string) => {
       try {
@@ -123,7 +117,6 @@ export default function ActiveSessionTracker({
     [userMediaId]
   );
 
-  // Process FIFO retransmission queue
   const processQueue = async () => {
     if (isTransmittingRef.current || queueRef.current.length === 0) {
       return;
@@ -153,7 +146,6 @@ export default function ActiveSessionTracker({
         },
       });
 
-      // Successfully acknowledged: remove head from FIFO queue
       queueRef.current.shift();
       if (data.activeSeconds !== undefined) {
         setElapsedSeconds(data.activeSeconds);
@@ -174,11 +166,9 @@ export default function ActiveSessionTracker({
             );
 
             if (foundIndex > 0) {
-              // Re-order queue: place missing sequence at head
               const missingPulse = queueRef.current.splice(foundIndex, 1)[0];
               queueRef.current.unshift(missingPulse);
             } else {
-              // Unrecoverable gap: call superseded session start
               showToast(
                 "Sequence gap unrecoverable; rolling into fresh session",
                 "error"
@@ -192,22 +182,18 @@ export default function ActiveSessionTracker({
             setSession(null);
             queueRef.current = [];
           } else {
-            // Other conflict: drop invalid head
             queueRef.current.shift();
           }
         } else {
-          // Other HTTP errors (e.g. 400 or 500): log and drop invalid pulse to avoid head-of-line blocking
           console.error("Heartbeat server error:", err);
           queueRef.current.shift();
         }
       } else {
-        // True network drop: pulse remains in queue to retry on next tick
         console.warn("Heartbeat network delivery failure, will retry:", err);
       }
     } finally {
       isTransmittingRef.current = false;
       if (queueRef.current.length > 0) {
-        // Continue draining queue
         setTimeout(processQueue, 50);
       }
     }
@@ -244,20 +230,17 @@ export default function ActiveSessionTracker({
     enqueuePulseRef.current = enqueuePulse;
   });
 
-  // 1-second display timer and 15-second heartbeat dispatcher
   useEffect(() => {
     if (trackingState !== "active") return;
 
     let pulseAccumulator = 0;
 
     const timer = setInterval(() => {
-      // Accumulate active seconds only when window is focused
       if (isFocusedRef.current) {
         setElapsedSeconds((prev) => prev + 1);
         pulseAccumulator += 1;
       }
 
-      // Every 15 seconds, emit heartbeat pulse
       if (pulseAccumulator >= 15) {
         enqueuePulseRef.current(15, "HEARTBEAT");
         pulseAccumulator = 0;
@@ -267,7 +250,6 @@ export default function ActiveSessionTracker({
     return () => clearInterval(timer);
   }, [trackingState]);
 
-  // Start tracking
   const handleStart = async () => {
     setIsSubmitting(true);
     try {
@@ -294,21 +276,18 @@ export default function ActiveSessionTracker({
     }
   };
 
-  // Pause tracking
   const handlePause = () => {
     enqueuePulse(0, "PAUSE");
     setTrackingState("paused");
     showToast("Session paused", "info");
   };
 
-  // Resume tracking
   const handleResume = () => {
     enqueuePulse(0, "RESUME");
     setTrackingState("active");
     showToast("Session resumed", "info");
   };
 
-  // Stop tracking
   const handleStop = async () => {
     setIsSubmitting(true);
     try {
@@ -336,7 +315,6 @@ export default function ActiveSessionTracker({
     }
   };
 
-  // Discard tracking
   const handleDiscard = async () => {
     enqueuePulse(0, "DISCARD");
     setTrackingState("idle");
@@ -347,13 +325,7 @@ export default function ActiveSessionTracker({
   };
 
   return (
-    <div
-      className="glass-panel"
-      style={{
-        padding: "24px",
-        borderRadius: "var(--radius-lg)",
-      }}
-    >
+    <div className="surface-card" style={{ padding: "20px" }}>
       <div
         style={{
           display: "flex",
@@ -361,171 +333,101 @@ export default function ActiveSessionTracker({
           justifyContent: "space-between",
           flexWrap: "wrap",
           gap: "16px",
-          marginBottom: "16px",
+          marginBottom: "14px",
         }}
       >
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
             <h3
               style={{
-                fontSize: "1.15rem",
-                fontWeight: 700,
-                color: "#fff",
+                fontSize: "1rem",
+                fontWeight: 600,
+                color: "var(--text-main)",
                 display: "flex",
                 alignItems: "center",
                 gap: "8px",
               }}
             >
-              <Clock size={18} style={{ color: "var(--accent-purple)" }} />
+              <Clock size={16} style={{ color: "var(--accent)" }} />
               Observed Active Time Tracker
             </h3>
-            {/* Status indicator pill */}
+
             {trackingState === "active" && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "3px 10px",
-                  borderRadius: "9999px",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  backgroundColor: "rgba(52, 211, 153, 0.15)",
-                  color: "var(--status-completed)",
-                  border: "1px solid rgba(52, 211, 153, 0.3)",
-                }}
-              >
-                <span
-                  style={{
-                    width: "7px",
-                    height: "7px",
-                    borderRadius: "50%",
-                    backgroundColor: "var(--status-completed)",
-                  }}
-                />
-                Tracking
-              </span>
+              <span className="badge badge-completed">Tracking</span>
             )}
             {trackingState === "paused" && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "3px 10px",
-                  borderRadius: "9999px",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  backgroundColor: "rgba(251, 191, 36, 0.15)",
-                  color: "var(--status-on-hold)",
-                  border: "1px solid rgba(251, 191, 36, 0.3)",
-                }}
-              >
-                <span
-                  style={{
-                    width: "7px",
-                    height: "7px",
-                    borderRadius: "50%",
-                    backgroundColor: "var(--status-on-hold)",
-                  }}
-                />
-                Paused
-              </span>
+              <span className="badge badge-on-hold">Paused</span>
             )}
             {trackingState === "idle" && (
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "3px 10px",
-                  borderRadius: "9999px",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  backgroundColor: "rgba(255, 255, 255, 0.05)",
-                  color: "var(--text-muted)",
-                  border: "1px solid var(--border-subtle)",
-                }}
-              >
-                Idle
-              </span>
+              <span className="badge badge-plan">Idle</span>
             )}
           </div>
+
           <p
             style={{
-              fontSize: "0.82rem",
-              color: "var(--text-muted)",
+              fontSize: "0.8rem",
+              color: "var(--text-secondary)",
               marginTop: "4px",
-              display: "flex",
-              alignItems: "center",
-              gap: "6px",
             }}
           >
-            <HelpCircle size={14} style={{ color: "var(--text-dim)", flexShrink: 0 }} />
             Observed active engagement measured while window is in focus. Not proof of watching.
           </p>
         </div>
 
-        {/* Big Digital Timer Display */}
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <div style={{ textAlign: "right" }}>
+        <div style={{ textAlign: "right" }}>
+          <div
+            style={{
+              fontSize: "1.75rem",
+              fontFamily: "var(--font-mono)",
+              fontWeight: 600,
+              color: "var(--text-main)",
+              letterSpacing: "0.04em",
+            }}
+          >
+            {formatTime(elapsedSeconds)}
+          </div>
+          {trackingState === "active" && !isWindowFocused && (
             <div
               style={{
-                fontSize: "2.2rem",
-                fontFamily: "var(--font-mono)",
-                fontWeight: 700,
-                color: "#fff",
-                letterSpacing: "0.05em",
+                fontSize: "0.75rem",
+                color: "var(--status-on-hold)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: "4px",
+                marginTop: "2px",
               }}
             >
-              {formatTime(elapsedSeconds)}
+              <EyeOff size={12} />
+              Window unfocused (pulse paused)
             </div>
-            {trackingState === "active" && !isWindowFocused && (
-              <div
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--status-on-hold)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  gap: "4px",
-                  fontWeight: 500,
-                  marginTop: "2px",
-                }}
-              >
-                <EyeOff size={13} />
-                Window unfocused (pulse paused)
-              </div>
-            )}
-            {trackingState === "active" && isWindowFocused && (
-              <div
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--status-completed)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  gap: "4px",
-                  fontWeight: 500,
-                  marginTop: "2px",
-                }}
-              >
-                <Eye size={13} />
-                Active window focused
-              </div>
-            )}
-          </div>
+          )}
+          {trackingState === "active" && isWindowFocused && (
+            <div
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--status-completed)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "flex-end",
+                gap: "4px",
+                marginTop: "2px",
+              }}
+            >
+              <Eye size={12} />
+              Active window focused
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Tracker Controls */}
       <div
         style={{
           display: "flex",
           alignItems: "center",
           flexWrap: "wrap",
           gap: "10px",
-          paddingTop: "16px",
+          paddingTop: "14px",
           borderTop: "1px solid var(--border-subtle)",
         }}
       >
@@ -536,7 +438,7 @@ export default function ActiveSessionTracker({
                 value={selectedSourceId}
                 onChange={(e) => setSelectedSourceId(e.target.value)}
                 className="select-control"
-                style={{ maxWidth: "340px", padding: "8px 12px", fontSize: "0.85rem" }}
+                style={{ maxWidth: "320px" }}
               >
                 <option value="">No external source (General session)</option>
                 {sources.map((s) => (
@@ -547,12 +449,12 @@ export default function ActiveSessionTracker({
               </select>
             )}
             <button
+              type="button"
               onClick={handleStart}
               disabled={isSubmitting}
-              className="btn-primary"
-              style={{ padding: "8px 20px", fontSize: "0.85rem" }}
+              className="btn-primary btn-sm"
             >
-              <Play size={14} fill="currentColor" />
+              <Play size={13} fill="currentColor" />
               Start Session
             </button>
           </>
@@ -561,46 +463,31 @@ export default function ActiveSessionTracker({
         {trackingState === "active" && (
           <>
             <button
+              type="button"
               onClick={handlePause}
               disabled={isSubmitting}
-              className="btn-secondary"
-              style={{
-                padding: "8px 18px",
-                fontSize: "0.85rem",
-                color: "var(--status-on-hold)",
-                borderColor: "rgba(251, 191, 36, 0.4)",
-              }}
+              className="btn-secondary btn-sm"
             >
-              <Pause size={14} fill="currentColor" />
+              <Pause size={13} />
               Pause
             </button>
             <button
+              type="button"
               onClick={handleStop}
               disabled={isSubmitting}
-              className="btn-secondary"
-              style={{
-                padding: "8px 18px",
-                fontSize: "0.85rem",
-                color: "var(--status-completed)",
-                borderColor: "rgba(52, 211, 153, 0.4)",
-              }}
+              className="btn-primary btn-sm"
             >
-              <Square size={14} fill="currentColor" />
-              Stop & Save
+              <Square size={13} fill="currentColor" />
+              Stop &amp; Save
             </button>
             <button
+              type="button"
               onClick={handleDiscard}
               disabled={isSubmitting}
-              className="btn-secondary"
-              style={{
-                padding: "8px 14px",
-                fontSize: "0.85rem",
-                color: "var(--status-dropped)",
-                borderColor: "rgba(248, 113, 113, 0.4)",
-                marginLeft: "auto",
-              }}
+              className="btn-danger btn-sm"
+              style={{ marginLeft: "auto" }}
             >
-              <Trash2 size={14} />
+              <Trash2 size={13} />
               Discard
             </button>
           </>
@@ -609,41 +496,31 @@ export default function ActiveSessionTracker({
         {trackingState === "paused" && (
           <>
             <button
+              type="button"
               onClick={handleResume}
               disabled={isSubmitting}
-              className="btn-primary"
-              style={{ padding: "8px 20px", fontSize: "0.85rem" }}
+              className="btn-primary btn-sm"
             >
-              <Play size={14} fill="currentColor" />
+              <Play size={13} fill="currentColor" />
               Resume
             </button>
             <button
+              type="button"
               onClick={handleStop}
               disabled={isSubmitting}
-              className="btn-secondary"
-              style={{
-                padding: "8px 18px",
-                fontSize: "0.85rem",
-                color: "var(--status-completed)",
-                borderColor: "rgba(52, 211, 153, 0.4)",
-              }}
+              className="btn-secondary btn-sm"
             >
-              <Square size={14} fill="currentColor" />
-              Stop & Save
+              <Square size={13} />
+              Stop &amp; Save
             </button>
             <button
+              type="button"
               onClick={handleDiscard}
               disabled={isSubmitting}
-              className="btn-secondary"
-              style={{
-                padding: "8px 14px",
-                fontSize: "0.85rem",
-                color: "var(--status-dropped)",
-                borderColor: "rgba(248, 113, 113, 0.4)",
-                marginLeft: "auto",
-              }}
+              className="btn-danger btn-sm"
+              style={{ marginLeft: "auto" }}
             >
-              <Trash2 size={14} />
+              <Trash2 size={13} />
               Discard
             </button>
           </>

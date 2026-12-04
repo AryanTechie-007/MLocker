@@ -70,13 +70,13 @@ describe("UI Category Controls: Six Media Categories Across App", () => {
 
     it("defines filter tabs for all six categories plus 'all'", () => {
       const requiredTabs = [
-        { type: "all", label: "All Vaults" },
+        { type: "all", label: "All" },
         { type: "movie", label: "Movies" },
         { type: "tv", label: "TV Shows" },
         { type: "anime", label: "Anime" },
         { type: "manga", label: "Manga" },
         { type: "game", label: "Games" },
-        { type: "novel", label: "Novels & Books" },
+        { type: "novel", label: "Books" },
       ];
 
       for (const tab of requiredTabs) {

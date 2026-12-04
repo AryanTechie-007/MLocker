@@ -208,15 +208,6 @@ export async function fetchWatchProviders(
       { next: { revalidate: 86400 }, signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) {
-      if (isAnime) {
-        return [
-          {
-            name: "Crunchyroll",
-            url: `https://www.crunchyroll.com/search?q=${encodeURIComponent(title)}`,
-            type: "stream",
-          },
-        ];
-      }
       return [];
     }
 
@@ -248,8 +239,8 @@ export async function fetchWatchProviders(
       }
     }
 
-    // If it's anime or Crunchyroll was found anywhere, give Crunchyroll top spot
-    if (isAnime || foundCrunchyrollOnTMDB) {
+    // Prioritize Crunchyroll only when TMDB actually reports it
+    if (isAnime && foundCrunchyrollOnTMDB) {
       seen.add("Crunchyroll");
       providers.push({
         name: "Crunchyroll",
@@ -286,15 +277,6 @@ export async function fetchWatchProviders(
     return providers.slice(0, 4);
   } catch (err) {
     console.error(`Failed to fetch watch providers for ${type} ${id}:`, err);
-    if (isAnime) {
-      return [
-        {
-          name: "Crunchyroll",
-          url: `https://www.crunchyroll.com/search?q=${encodeURIComponent(title)}`,
-          type: "stream",
-        },
-      ];
-    }
     return [];
   }
 }

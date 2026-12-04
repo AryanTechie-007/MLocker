@@ -1,34 +1,40 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  Layers,
-  Film,
-  Tv,
-  Sparkles,
-  Gamepad2,
-  BookMarked,
-  BookOpen,
   LayoutGrid,
   List,
-  Search,
   Filter,
   Heart,
   Plus,
-  ArrowUpDown,
   Edit2,
+  AlertCircle,
 } from "lucide-react";
 import MediaCard from "@/components/MediaCard";
 import StatusBadge from "@/components/StatusBadge";
 import EditMediaModal from "@/components/EditMediaModal";
 import AddMediaModal from "@/components/AddMediaModal";
 import { MediaCardSkeleton, TableRowSkeleton } from "@/components/Skeleton";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { CategoryTabs, CategoryTabItem } from "@/components/ui/CategoryTabs";
+import { FilterBar } from "@/components/ui/FilterBar";
+import { SearchInput } from "@/components/ui/SearchInput";
+import { MediaGrid } from "@/components/ui/MediaGrid";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { useToast } from "@/components/Toast";
 import { UserMediaItem } from "@/lib/types";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
+import {
+  getMediaProgress,
+  getMediaTypeLabel,
+  getQuickIncrementSpec,
+} from "@/lib/media-display";
 
 function LibraryContent() {
+  const { showToast } = useToast();
   const searchParams = useSearchParams();
   const rawType = searchParams.get("type") || "all";
   const initialType = rawType === "book" ? "novel" : rawType;
@@ -49,6 +55,8 @@ function LibraryContent() {
   const {
     data: itemsData,
     loading,
+    error,
+    errorMessage,
     refetch: fetchItems,
   } = useApi<UserMediaItem[]>(
     async (signal) => {
@@ -66,7 +74,7 @@ function LibraryContent() {
 
   const items = itemsData || [];
 
-  // Filter & Sort Logic
+  // Filter & Sort Logic (preserves book -> novel normalization)
   const filteredItems = items.filter((item) => {
     const itemType = (item.mediaType as string) === "book" ? "novel" : item.mediaType;
     const currentActiveType = activeType === "book" ? "novel" : activeType;
@@ -92,274 +100,195 @@ function LibraryContent() {
     if (sortBy === "title") {
       return a.title.localeCompare(b.title);
     }
-    // Default updatedAt
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
   });
 
-  const categoryTabs = [
-    { type: "all", label: "All Vaults", icon: Layers },
-    { type: "movie", label: "Movies", icon: Film },
-    { type: "tv", label: "TV Shows", icon: Tv },
-    { type: "anime", label: "Anime", icon: Sparkles },
-    { type: "manga", label: "Manga", icon: BookMarked },
-    { type: "game", label: "Games", icon: Gamepad2 },
-    { type: "novel", label: "Novels & Books", icon: BookOpen },
+  const categoryDefs = [
+    { type: "all", label: "All" },
+    { type: "movie", label: "Movies" },
+    { type: "tv", label: "TV Shows" },
+    { type: "anime", label: "Anime" },
+    { type: "manga", label: "Manga" },
+    { type: "game", label: "Games" },
+    { type: "novel", label: "Books" },
   ];
 
-  const statusPills = [
-    { status: "all", label: "All Statuses" },
-    { status: "in_progress", label: "In Progress" },
-    { status: "completed", label: "Completed" },
-    { status: "plan_to_consume", label: "Plan to Track" },
-    { status: "on_hold", label: "On Hold" },
-    { status: "dropped", label: "Dropped" },
-  ];
+  const categoryTabs: CategoryTabItem[] = categoryDefs.map((tab) => ({
+    type: tab.type,
+    label: tab.label,
+    count: items.filter((i) => {
+      const iType = (i.mediaType as string) === "book" ? "novel" : i.mediaType;
+      return tab.type === "all" || iType === tab.type;
+    }).length,
+  }));
+
+  const hasActiveFilters =
+    activeType !== "all" ||
+    activeStatus !== "all" ||
+    filterFavorites ||
+    searchQuery.trim().length > 0;
+
+  const resetFilters = () => {
+    setActiveType("all");
+    setActiveStatus("all");
+    setFilterFavorites(false);
+    setSearchQuery("");
+  };
+
+  const handleQuickIncrement = async (item: UserMediaItem) => {
+    const spec = getQuickIncrementSpec(item);
+    if (!spec) return;
+    try {
+      await apiFetch(`/api/media/${item.id}`, {
+        method: "PATCH",
+        body: spec.patch,
+      });
+      showToast(spec.message, "success");
+      fetchItems();
+    } catch (err) {
+      console.error("Quick progress update error:", err);
+      showToast(getErrorMessage(err, "Failed to update progress"), "error");
+    }
+  };
 
   return (
-    <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
-      {/* Top Header */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "14px",
-          marginBottom: "24px",
-          width: "100%",
-        }}
-      >
-        <div>
-          <h1
-            style={{
-              fontSize: "clamp(1.6rem, 1.4rem + 1.2vw, 2.2rem)",
-              fontWeight: 800,
-              color: "#fff",
-              marginBottom: "4px",
-              lineHeight: 1.15,
-            }}
-          >
-            Personal <span className="gradient-text">Library</span>
-          </h1>
-          <p
-            style={{
-              color: "var(--text-muted)",
-              fontSize: "clamp(0.85rem, 0.78rem + 0.25vw, 0.95rem)",
-            }}
-          >
-            {sortedItems.length} {sortedItems.length === 1 ? "entry" : "entries"} filtered
-          </p>
-        </div>
-
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="btn-primary"
-          style={{
-            fontSize: "clamp(0.8rem, 0.72rem + 0.35vw, 0.95rem)",
-            padding: "clamp(8px, 0.6vw + 4px, 11px) clamp(14px, 1.2vw + 6px, 22px)",
-          }}
-        >
-          <Plus size={16} /> Track New Item
-        </button>
-      </div>
-
-      {/* Category Tabs */}
-      <div
-        style={{
-          display: "flex",
-          gap: "8px",
-          overflowX: "auto",
-          maxWidth: "100%",
-          paddingBottom: "8px",
-          marginBottom: "20px",
-          borderBottom: "1px solid var(--border-subtle)",
-        }}
-      >
-        {categoryTabs.map((tab) => {
-          const Icon = tab.icon;
-          const isSelected = activeType === tab.type;
-          const count = items.filter((i) => {
-            const iType = (i.mediaType as string) === "book" ? "novel" : i.mediaType;
-            return tab.type === "all" || iType === tab.type;
-          }).length;
-          return (
-            <button
-              key={tab.type}
-              onClick={() => setActiveType(tab.type)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "10px 18px",
-                borderRadius: "var(--radius-sm)",
-                fontSize: "0.88rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                transition: "all 0.2s",
-                background: isSelected ? "var(--accent-gradient)" : "transparent",
-                color: isSelected ? "#fff" : "var(--text-muted)",
-                border: "none",
-                whiteSpace: "nowrap",
-              }}
-            >
-              <Icon size={16} />
-              {tab.label}
-              <span
-                style={{
-                  fontSize: "0.74rem",
-                  padding: "2px 6px",
-                  borderRadius: "9999px",
-                  background: isSelected ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.06)",
-                  color: isSelected ? "#fff" : "var(--text-dim)",
-                }}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filter and View Toolbar */}
-      <div
-        className="glass-panel"
-        style={{
-          padding: "clamp(12px, 1.2vw, 18px)",
-          borderRadius: "var(--radius-md)",
-          display: "flex",
-          flexWrap: "wrap",
-          gap: "12px",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "28px",
-          maxWidth: "100%",
-        }}
-      >
-        {/* Search input in library */}
-        <div style={{ position: "relative", minWidth: "240px", flex: 1, maxWidth: "360px" }}>
-          <Search size={16} color="var(--text-dim)" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)" }} />
-          <input
-            type="text"
-            placeholder="Filter library..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="input-control"
-            style={{ paddingLeft: "36px", height: "38px", fontSize: "0.85rem" }}
-          />
-        </div>
-
-        {/* Status Pills */}
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-          {statusPills.map((pill) => (
-            <button
-              key={pill.status}
-              onClick={() => setActiveStatus(pill.status)}
-              style={{
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                padding: "6px 12px",
-                borderRadius: "9999px",
-                cursor: "pointer",
-                transition: "all 0.2s",
-                background: activeStatus === pill.status ? "rgba(139, 92, 246, 0.2)" : "rgba(255, 255, 255, 0.03)",
-                color: activeStatus === pill.status ? "var(--accent-purple)" : "var(--text-muted)",
-                border: activeStatus === pill.status ? "1px solid var(--accent-purple)" : "1px solid var(--border-subtle)",
-              }}
-            >
-              {pill.label}
-            </button>
-          ))}
-
-          {/* Favorites filter */}
+    <div className="page-shell">
+      <PageHeader
+        title="My Library"
+        subtitle={`${sortedItems.length} ${sortedItems.length === 1 ? "title" : "titles"}${
+          items.length !== sortedItems.length ? ` of ${items.length}` : ""
+        }`}
+        actions={
           <button
-            onClick={() => setFilterFavorites(!filterFavorites)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "5px",
-              fontSize: "0.78rem",
-              fontWeight: 600,
-              padding: "6px 12px",
-              borderRadius: "9999px",
-              cursor: "pointer",
-              transition: "all 0.2s",
-              background: filterFavorites ? "rgba(236, 72, 153, 0.2)" : "rgba(255, 255, 255, 0.03)",
-              color: filterFavorites ? "var(--accent-pink)" : "var(--text-muted)",
-              border: filterFavorites ? "1px solid var(--accent-pink)" : "1px solid var(--border-subtle)",
-            }}
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="btn-primary"
           >
-            <Heart size={12} fill={filterFavorites ? "currentColor" : "none"} />
-            Favorites
+            <Plus size={16} />
+            Add Media
           </button>
-        </div>
+        }
+      />
 
-        {/* Sort & Grid/List Toggle */}
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <ArrowUpDown size={14} color="var(--text-dim)" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="select-control"
-              style={{ height: "38px", padding: "6px 12px", fontSize: "0.82rem", width: "auto" }}
-            >
-              <option value="updatedAt">Recently Updated</option>
-              <option value="rating">Highest Rated</option>
-              <option value="year">Release Year</option>
-              <option value="title">Title (A-Z)</option>
-            </select>
-          </div>
+      {/* Category Navigation */}
+      <CategoryTabs
+        tabs={categoryTabs}
+        activeType={activeType}
+        onChange={setActiveType}
+        ariaLabel="Library media categories"
+      />
 
-          <div style={{ display: "flex", gap: "4px", background: "rgba(255,255,255,0.05)", padding: "3px", borderRadius: "6px" }}>
-            <button
-              onClick={() => setViewMode("grid")}
-              className="btn-icon"
-              style={{
-                width: "32px",
-                height: "32px",
-                background: viewMode === "grid" ? "rgba(139, 92, 246, 0.3)" : "transparent",
-                color: viewMode === "grid" ? "#fff" : "var(--text-dim)",
-                border: "none",
-              }}
-              title="Poster Grid"
-            >
-              <LayoutGrid size={16} />
-            </button>
-            <button
-              onClick={() => setViewMode("list")}
-              className="btn-icon"
-              style={{
-                width: "32px",
-                height: "32px",
-                background: viewMode === "list" ? "rgba(139, 92, 246, 0.3)" : "transparent",
-                color: viewMode === "list" ? "#fff" : "var(--text-dim)",
-                border: "none",
-              }}
-              title="Compact Table"
-            >
-              <List size={16} />
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* Simplified Two-Tier Toolbar */}
+      <FilterBar
+        primary={
+          <>
+            <div style={{ flex: "1 1 240px", minWidth: "200px", maxWidth: "380px" }}>
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Filter by title or genre..."
+                aria-label="Filter library"
+                style={{ height: "38px" }}
+              />
+            </div>
 
-      {/* Media Items Presentation */}
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
+              <select
+                value={activeStatus}
+                onChange={(e) => setActiveStatus(e.target.value)}
+                className="select-control"
+                aria-label="Filter by status"
+                style={{ width: "auto", minWidth: "150px", height: "38px", padding: "6px 12px" }}
+              >
+                <option value="all">All Statuses</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="plan_to_consume">Planned</option>
+                <option value="on_hold">On Hold</option>
+                <option value="dropped">Dropped</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="select-control"
+                aria-label="Sort media"
+                style={{ width: "auto", minWidth: "160px", height: "38px", padding: "6px 12px" }}
+              >
+                <option value="updatedAt">Recently Updated</option>
+                <option value="rating">Highest Rated</option>
+                <option value="year">Release Year</option>
+                <option value="title">Title (A–Z)</option>
+              </select>
+
+              <div className="view-toggle" role="group" aria-label="Library view mode">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  className="view-toggle-btn"
+                  data-active={viewMode === "grid" ? "true" : "false"}
+                  title="Poster Grid"
+                  aria-label="Poster Grid"
+                  aria-pressed={viewMode === "grid"}
+                >
+                  <LayoutGrid size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  className="view-toggle-btn"
+                  data-active={viewMode === "list" ? "true" : "false"}
+                  title="Compact Table"
+                  aria-label="Compact Table"
+                  aria-pressed={viewMode === "list"}
+                >
+                  <List size={15} />
+                </button>
+              </div>
+            </div>
+          </>
+        }
+        secondary={
+          <>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => setFilterFavorites(!filterFavorites)}
+                className="card-action-btn"
+                data-active={filterFavorites ? "true" : "false"}
+                aria-pressed={filterFavorites}
+                style={{ height: "30px", padding: "0 10px", fontSize: "0.78rem" }}
+              >
+                <Heart size={12} fill={filterFavorites ? "currentColor" : "none"} />
+                Favorites Only
+              </button>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="btn-ghost"
+                  style={{ padding: "5px 10px", fontSize: "0.78rem", color: "var(--text-muted)" }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </>
+        }
+      />
+
+      {/* Library Content */}
       {loading ? (
         viewMode === "grid" ? (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: "20px",
-            }}
-          >
-            {Array.from({ length: 8 }).map((_, i) => (
+          <MediaGrid>
+            {Array.from({ length: 10 }).map((_, i) => (
               <MediaCardSkeleton key={i} />
             ))}
-          </div>
+          </MediaGrid>
         ) : (
-          <div className="glass-panel" style={{ overflowX: "auto", borderRadius: "var(--radius-md)" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "0.9rem" }}>
+          <div className="surface-card" style={{ overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
               <tbody>
                 {Array.from({ length: 6 }).map((_, i) => (
                   <TableRowSkeleton key={i} />
@@ -368,113 +297,165 @@ function LibraryContent() {
             </table>
           </div>
         )
+      ) : error ? (
+        <EmptyState
+          icon={<AlertCircle size={20} style={{ color: "var(--status-dropped)" }} />}
+          title="Could not load library"
+          description={errorMessage || "Unable to retrieve your media items."}
+          action={
+            <button type="button" onClick={() => fetchItems()} className="btn-secondary">
+              Try Again
+            </button>
+          }
+        />
       ) : sortedItems.length === 0 ? (
-        <div
-          className="glass-panel"
-          style={{
-            padding: "60px 24px",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-          }}
-        >
-          <div
-            style={{
-              width: "56px",
-              height: "56px",
-              borderRadius: "50%",
-              background: "rgba(255, 255, 255, 0.05)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--text-dim)",
-              marginBottom: "16px",
-            }}
-          >
-            <Filter size={24} />
-          </div>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "6px" }}>
-            No media matches your filter
-          </h3>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", maxWidth: "420px", marginBottom: "20px" }}>
-            Try resetting filters or start tracking new titles in this category.
-          </p>
-          <button onClick={() => setIsAddModalOpen(true)} className="btn-primary">
-            <Plus size={16} /> Track a New Title
-          </button>
-        </div>
+        <EmptyState
+          icon={<Filter size={20} />}
+          title={hasActiveFilters ? "No titles match these filters" : "Your library is empty"}
+          description={
+            hasActiveFilters
+              ? "Try adjusting your search or status filter, or add a new entry."
+              : "Add your first movie, series, anime, manga, game, or book to begin tracking."
+          }
+          action={
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+              {hasActiveFilters && (
+                <button type="button" onClick={resetFilters} className="btn-secondary">
+                  Reset Filters
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(true)}
+                className="btn-primary"
+              >
+                <Plus size={16} /> Add Media
+              </button>
+            </div>
+          }
+        />
       ) : viewMode === "grid" ? (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-            gap: "20px",
-          }}
-        >
+        <MediaGrid>
           {sortedItems.map((item) => (
             <MediaCard
               key={item.id}
               item={item}
               onEdit={(it) => setSelectedEditItem(it)}
+              onQuickIncrement={
+                item.status === "in_progress" ? handleQuickIncrement : undefined
+              }
             />
           ))}
-        </div>
+        </MediaGrid>
       ) : (
-        /* Compact List View */
-        <div className="glass-panel" style={{ overflowX: "auto", borderRadius: "var(--radius-md)" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: "0.9rem" }}>
+        /* Compact Table View */
+        <div className="surface-card" style={{ overflowX: "auto" }}>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              textAlign: "left",
+              fontSize: "0.875rem",
+            }}
+          >
             <thead>
-              <tr style={{ borderBottom: "1px solid var(--border-subtle)", color: "var(--text-dim)", fontSize: "0.78rem", textTransform: "uppercase" }}>
-                <th style={{ padding: "14px 20px" }}>Title</th>
-                <th style={{ padding: "14px 16px" }}>Type</th>
-                <th style={{ padding: "14px 16px" }}>Status</th>
-                <th style={{ padding: "14px 16px" }}>Score</th>
-                <th style={{ padding: "14px 16px" }}>Progress</th>
-                <th style={{ padding: "14px 20px", textAlign: "right" }}>Action</th>
+              <tr
+                style={{
+                  borderBottom: "1px solid var(--divider)",
+                  color: "var(--text-muted)",
+                  fontSize: "0.75rem",
+                  fontFamily: "var(--font-mono)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.04em",
+                }}
+              >
+                <th style={{ padding: "12px 16px", fontWeight: 500 }}>Title</th>
+                <th style={{ padding: "12px 14px", fontWeight: 500 }}>Type</th>
+                <th style={{ padding: "12px 14px", fontWeight: 500 }}>Status</th>
+                <th style={{ padding: "12px 14px", fontWeight: 500 }}>Rating</th>
+                <th style={{ padding: "12px 14px", fontWeight: 500 }}>Progress</th>
+                <th style={{ padding: "12px 16px", fontWeight: 500, textAlign: "right" }}>
+                  Edit
+                </th>
               </tr>
             </thead>
             <tbody>
-              {sortedItems.map((item) => (
-                <tr
-                  key={item.id}
-                  style={{
-                    borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
-                    transition: "background 0.15s",
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255, 255, 255, 0.03)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                >
-                  <td style={{ padding: "14px 20px", fontWeight: 600, color: "#fff" }}>
-                    {item.title} {item.year ? `(${item.year})` : ""}
-                  </td>
-                  <td style={{ padding: "14px 16px", textTransform: "capitalize", color: "var(--accent-cyan)", fontSize: "0.82rem" }}>
-                    {item.mediaType}
-                  </td>
-                  <td style={{ padding: "14px 16px" }}>
-                    <StatusBadge status={item.status} />
-                  </td>
-                  <td style={{ padding: "14px 16px", color: "#facc15", fontWeight: 700 }}>
-                    {item.rating ? `★ ${item.rating}` : "—"}
-                  </td>
-                  <td style={{ padding: "14px 16px", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                    {item.mediaType === "game"
-                      ? `${item.hoursPlayed || 0} hrs`
-                      : item.mediaType === "manga" || item.mediaType === "novel" || (item.mediaType as string) === "book"
-                      ? `${item.readChapters || 0} / ${item.totalChapters || "?"} ch`
-                      : `${item.watchedEpisodes || 0} / ${item.totalEpisodes || "?"} ep`}
-                  </td>
-                  <td style={{ padding: "14px 20px", textAlign: "right" }}>
-                    <button
-                      onClick={() => setSelectedEditItem(item)}
-                      className="btn-icon"
-                      style={{ width: "32px", height: "32px" }}
+              {sortedItems.map((item) => {
+                const progress = getMediaProgress(item);
+                return (
+                  <tr
+                    key={item.id}
+                    style={{ borderBottom: "1px solid var(--border-subtle)" }}
+                  >
+                    <td style={{ padding: "12px 16px", fontWeight: 600 }}>
+                      <Link
+                        href={`/media/${item.id}`}
+                        style={{ color: "var(--text-main)", textDecoration: "none" }}
+                      >
+                        {item.title}
+                      </Link>
+                      {item.year && (
+                        <span
+                          style={{
+                            marginLeft: "8px",
+                            fontSize: "0.78rem",
+                            fontWeight: 400,
+                            color: "var(--text-muted)",
+                            fontFamily: "var(--font-mono)",
+                          }}
+                        >
+                          {item.year}
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      style={{
+                        padding: "12px 14px",
+                        color: "var(--text-secondary)",
+                        fontSize: "0.8125rem",
+                      }}
                     >
-                      <Edit2 size={14} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                      {getMediaTypeLabel(item.mediaType)}
+                    </td>
+                    <td style={{ padding: "12px 14px" }}>
+                      <StatusBadge status={item.status} />
+                    </td>
+                    <td
+                      style={{
+                        padding: "12px 14px",
+                        color: item.rating ? "var(--accent)" : "var(--text-muted)",
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "0.8125rem",
+                        fontWeight: 600,
+                      }}
+                    >
+                      {item.rating ? `★ ${item.rating}` : "—"}
+                    </td>
+                    <td
+                      style={{
+                        padding: "12px 14px",
+                        color: "var(--text-secondary)",
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "0.8125rem",
+                      }}
+                    >
+                      {progress.text || "—"}
+                    </td>
+                    <td style={{ padding: "12px 16px", textAlign: "right" }}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEditItem(item)}
+                        className="btn-icon"
+                        style={{ width: "30px", height: "30px" }}
+                        aria-label={`Edit ${item.title}`}
+                        title="Quick update"
+                      >
+                        <Edit2 size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -503,7 +484,19 @@ function LibraryContent() {
 
 export default function LibraryPage() {
   return (
-    <Suspense fallback={<div style={{ textAlign: "center", padding: "80px 20px", color: "var(--text-muted)" }}>Loading library...</div>}>
+    <Suspense
+      fallback={
+        <div
+          style={{
+            textAlign: "center",
+            padding: "80px 20px",
+            color: "var(--text-secondary)",
+          }}
+        >
+          Loading library...
+        </div>
+      }
+    >
       <LibraryContent />
     </Suspense>
   );

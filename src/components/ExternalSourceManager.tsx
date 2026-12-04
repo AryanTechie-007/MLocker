@@ -12,7 +12,6 @@ import {
   Gamepad2,
   ShoppingBag,
   Loader2,
-  X,
 } from "lucide-react";
 import { MediaSourceItem } from "@/lib/api/types";
 import {
@@ -24,6 +23,7 @@ import {
 import { launchExternalUrl } from "@/lib/launch-url";
 import { useToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 
 interface Props {
@@ -43,14 +43,12 @@ export default function ExternalSourceManager({
   const [editingSource, setEditingSource] = useState<MediaSourceItem | null>(null);
   const [sourceToDelete, setSourceToDelete] = useState<MediaSourceItem | null>(null);
 
-  // Form State
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [sourceType, setSourceType] = useState<SourceType>("web");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Open modal for new source
   const handleOpenAdd = () => {
     setEditingSource(null);
     setName("");
@@ -60,7 +58,6 @@ export default function ExternalSourceManager({
     setIsModalOpen(true);
   };
 
-  // Open modal to edit existing source
   const handleOpenEdit = (src: MediaSourceItem) => {
     setEditingSource(src);
     setName(src.name);
@@ -70,7 +67,6 @@ export default function ExternalSourceManager({
     setIsModalOpen(true);
   };
 
-  // Auto-detect source type when URL changes if user hasn't explicitly customized
   const handleUrlChange = (newUrl: string) => {
     setUrl(newUrl);
     setFormError(null);
@@ -83,7 +79,6 @@ export default function ExternalSourceManager({
     }
   };
 
-  // Save (Create or Update)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
@@ -114,33 +109,37 @@ export default function ExternalSourceManager({
     setSubmitting(true);
     try {
       if (editingSource) {
-        // PATCH
-        const data = await apiFetch<{ source: MediaSourceItem }>(`/api/sources/${editingSource.id}`, {
-          method: "PATCH",
-          body: {
-            name: trimmedName,
-            url: trimmedUrl,
-            sourceType,
-          },
-        });
+        const data = await apiFetch<{ source: MediaSourceItem }>(
+          `/api/sources/${editingSource.id}`,
+          {
+            method: "PATCH",
+            body: {
+              name: trimmedName,
+              url: trimmedUrl,
+              sourceType,
+            },
+          }
+        );
 
         setSources((prev) =>
           prev.map((s) => (s.id === editingSource.id ? data.source : s))
         );
-        showToast("Source updated successfully", "success");
+        showToast("Source updated", "success");
       } else {
-        // POST
-        const data = await apiFetch<{ source: MediaSourceItem }>(`/api/media/${mediaId}/sources`, {
-          method: "POST",
-          body: {
-            name: trimmedName,
-            url: trimmedUrl,
-            sourceType,
-          },
-        });
+        const data = await apiFetch<{ source: MediaSourceItem }>(
+          `/api/media/${mediaId}/sources`,
+          {
+            method: "POST",
+            body: {
+              name: trimmedName,
+              url: trimmedUrl,
+              sourceType,
+            },
+          }
+        );
 
         setSources((prev) => [...prev, data.source]);
-        showToast("Source added successfully", "success");
+        showToast("Source added", "success");
       }
 
       setIsModalOpen(false);
@@ -152,7 +151,6 @@ export default function ExternalSourceManager({
     }
   };
 
-  // Delete
   const confirmDelete = async () => {
     if (!sourceToDelete) return;
     try {
@@ -169,34 +167,29 @@ export default function ExternalSourceManager({
     }
   };
 
-  // Icon mapping
   const renderTypeIcon = (type: string) => {
+    const iconStyle = { color: "var(--text-secondary)", flexShrink: 0 };
     switch (type) {
       case "stream":
-        return <Tv size={14} style={{ color: "var(--accent-cyan)" }} />;
+        return <Tv size={14} style={iconStyle} />;
       case "reader":
-        return <BookOpen size={14} style={{ color: "var(--status-completed)" }} />;
+        return <BookOpen size={14} style={iconStyle} />;
       case "game":
-        return <Gamepad2 size={14} style={{ color: "var(--accent-purple)" }} />;
+        return <Gamepad2 size={14} style={iconStyle} />;
       case "store":
-        return <ShoppingBag size={14} style={{ color: "var(--accent-amber)" }} />;
+        return <ShoppingBag size={14} style={iconStyle} />;
       default:
-        return <Globe size={14} style={{ color: "var(--text-muted)" }} />;
+        return <Globe size={14} style={iconStyle} />;
     }
   };
 
   const previewDomain = extractNormalizedDomain(url);
 
   return (
-    <div
-      className="glass-panel"
-      style={{
-        padding: "24px",
-        borderRadius: "var(--radius-lg)",
-        marginBottom: "32px",
-      }}
+    <section
+      className="surface-card"
+      style={{ padding: "22px", marginBottom: "28px" }}
     >
-      {/* Header */}
       <div
         style={{
           display: "flex",
@@ -204,79 +197,61 @@ export default function ExternalSourceManager({
           justifyContent: "space-between",
           flexWrap: "wrap",
           gap: "12px",
-          marginBottom: "18px",
+          marginBottom: "16px",
         }}
       >
         <div>
-          <h2
-            style={{
-              fontSize: "1.2rem",
-              fontWeight: 700,
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-            }}
-          >
-            <Globe size={20} style={{ color: "var(--accent-purple)" }} />
-            External Sources & Links
+          <h2 style={{ fontSize: "1.0625rem", fontWeight: 600, color: "var(--text-main)" }}>
+            External Sources &amp; Links
           </h2>
-          <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "2px" }}>
-            Register your preferred watch, read, play, or store destinations.
+          <p style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+            Saved watch, reading, or storefront links for this entry.
           </p>
         </div>
         <button
+          type="button"
           onClick={handleOpenAdd}
-          className="btn-primary"
-          style={{ padding: "8px 16px", fontSize: "0.85rem" }}
+          className="btn-secondary btn-sm"
         >
-          <Plus size={16} /> Add Source
+          <Plus size={14} /> Add Source
         </button>
       </div>
 
       {sources.length === 0 ? (
         <div
           style={{
-            padding: "36px 20px",
+            padding: "28px 16px",
             textAlign: "center",
-            border: "1px dashed var(--border-subtle)",
-            borderRadius: "var(--radius-md)",
-            background: "rgba(255, 255, 255, 0.015)",
+            border: "1px dashed var(--divider)",
+            borderRadius: "var(--radius-control)",
+            background: "var(--bg-main)",
           }}
         >
-          <Globe
-            size={36}
-            style={{ color: "var(--text-dim)", margin: "0 auto 10px", opacity: 0.5 }}
-          />
-          <p style={{ fontSize: "0.95rem", color: "var(--text-muted)", fontWeight: 500 }}>
-            No external sources configured for this item yet.
+          <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)", fontWeight: 500 }}>
+            No external sources saved yet.
           </p>
-          <p style={{ fontSize: "0.82rem", color: "var(--text-dim)", marginTop: "4px" }}>
-            Click &ldquo;Add Source&rdquo; to attach your personalized streaming, reading, or storefront links.
+          <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "4px" }}>
+            Attach your preferred streaming, reading, or storefront destination.
           </p>
         </div>
       ) : (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-            gap: "14px",
+            gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))",
+            gap: "12px",
           }}
         >
           {sources.map((src) => (
             <div
               key={src.id}
-              className="glass-panel"
+              className="surface-elevated"
               style={{
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
-                padding: "16px",
-                borderRadius: "var(--radius-md)",
-                backgroundColor: "var(--bg-elevated)",
-                border: "1px solid var(--border-subtle)",
+                padding: "14px",
                 gap: "12px",
-                transition: "all 0.2s ease",
               }}
             >
               <div>
@@ -286,13 +261,13 @@ export default function ExternalSourceManager({
                     alignItems: "center",
                     justifyContent: "space-between",
                     gap: "8px",
-                    marginBottom: "6px",
+                    marginBottom: "4px",
                   }}
                 >
                   <span
                     style={{
                       fontWeight: 600,
-                      fontSize: "0.9rem",
+                      fontSize: "0.875rem",
                       color: "var(--text-main)",
                       display: "flex",
                       alignItems: "center",
@@ -310,12 +285,11 @@ export default function ExternalSourceManager({
                       fontSize: "0.68rem",
                       textTransform: "uppercase",
                       fontFamily: "var(--font-mono)",
-                      padding: "2px 8px",
-                      borderRadius: "9999px",
-                      backgroundColor: "rgba(139, 92, 246, 0.15)",
-                      color: "var(--accent-purple)",
-                      border: "1px solid rgba(139, 92, 246, 0.3)",
-                      fontWeight: 700,
+                      padding: "2px 6px",
+                      borderRadius: "4px",
+                      background: "var(--bg-subtle)",
+                      color: "var(--text-secondary)",
+                      border: "1px solid var(--border-subtle)",
                     }}
                   >
                     {src.sourceType}
@@ -324,9 +298,9 @@ export default function ExternalSourceManager({
                 <p
                   title={src.url}
                   style={{
-                    fontSize: "0.78rem",
+                    fontSize: "0.75rem",
                     fontFamily: "var(--font-mono)",
-                    color: "var(--text-dim)",
+                    color: "var(--text-muted)",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -341,26 +315,18 @@ export default function ExternalSourceManager({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  paddingTop: "12px",
+                  paddingTop: "10px",
                   borderTop: "1px solid var(--border-subtle)",
                 }}
               >
                 <button
                   type="button"
                   onClick={() => launchExternalUrl(src.url)}
-                  className="btn-secondary"
-                  style={{
-                    padding: "5px 12px",
-                    fontSize: "0.8rem",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    color: "var(--accent-cyan)",
-                    borderColor: "rgba(6, 182, 212, 0.3)",
-                  }}
+                  className="btn-secondary btn-sm"
+                  style={{ color: "var(--accent)", borderColor: "var(--accent-border)" }}
                   title={`Launch ${src.name}`}
                 >
-                  <ExternalLink size={14} />
+                  <ExternalLink size={13} />
                   Launch
                 </button>
 
@@ -369,19 +335,21 @@ export default function ExternalSourceManager({
                     type="button"
                     onClick={() => handleOpenEdit(src)}
                     className="btn-icon"
-                    style={{ width: "32px", height: "32px" }}
+                    style={{ width: "30px", height: "30px" }}
                     title="Edit source"
+                    aria-label={`Edit ${src.name}`}
                   >
-                    <Edit2 size={14} />
+                    <Edit2 size={13} />
                   </button>
                   <button
                     type="button"
                     onClick={() => setSourceToDelete(src)}
                     className="btn-icon"
-                    style={{ width: "32px", height: "32px", color: "var(--status-dropped)" }}
+                    style={{ width: "30px", height: "30px", color: "var(--status-dropped)" }}
                     title="Delete source"
+                    aria-label={`Delete ${src.name}`}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={13} />
                   </button>
                 </div>
               </div>
@@ -390,204 +358,116 @@ export default function ExternalSourceManager({
         </div>
       )}
 
-      {/* Add / Edit Source Modal */}
-      {isModalOpen && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.78)",
-            backdropFilter: "blur(8px)",
-            WebkitBackdropFilter: "blur(8px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 100,
-            padding: "20px",
-          }}
-          onClick={() => setIsModalOpen(false)}
-        >
+      {/* Add / Edit Source Dialog */}
+      <Dialog
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingSource ? "Edit External Source" : "Add External Source"}
+        subtitle={`Destination for ${mediaTitle}`}
+        maxWidth="460px"
+        disableClose={submitting}
+      >
+        {formError && (
           <div
-            className="glass-panel"
             style={{
-              width: "100%",
-              maxWidth: "480px",
-              backgroundColor: "var(--bg-elevated)",
-              border: "1px solid var(--border-highlight)",
-              borderRadius: "var(--radius-lg)",
-              padding: "28px",
-              boxShadow: "var(--shadow-pop)",
+              marginBottom: "14px",
+              padding: "10px 12px",
+              borderRadius: "var(--radius-control)",
+              background: "var(--status-dropped-bg)",
+              border: "1px solid var(--status-dropped-border)",
+              color: "var(--status-dropped)",
+              fontSize: "0.84rem",
             }}
-            onClick={(e) => e.stopPropagation()}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: "6px",
-              }}
-            >
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff" }}>
-                {editingSource ? "Edit External Source" : "Add External Source"}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className="btn-icon"
-                style={{ width: "32px", height: "32px" }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "20px" }}>
-              Configuring destination for{" "}
-              <span style={{ color: "var(--text-main)", fontWeight: 600 }}>{mediaTitle}</span>
-            </p>
-
-            {formError && (
-              <div
-                style={{
-                  marginBottom: "16px",
-                  padding: "10px 14px",
-                  borderRadius: "var(--radius-sm)",
-                  backgroundColor: "rgba(248, 113, 113, 0.15)",
-                  border: "1px solid rgba(248, 113, 113, 0.3)",
-                  color: "var(--status-dropped)",
-                  fontSize: "0.85rem",
-                }}
-              >
-                {formError}
-              </div>
-            )}
-
-            <form
-              onSubmit={handleSubmit}
-              style={{ display: "flex", flexDirection: "column", gap: "16px" }}
-            >
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Source Display Name <span style={{ color: "var(--status-dropped)" }}>*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Netflix, Crunchyroll, Steam, Open Library"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  maxLength={100}
-                  className="input-control"
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Destination URL <span style={{ color: "var(--status-dropped)" }}>*</span>
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://..."
-                  value={url}
-                  onChange={(e) => handleUrlChange(e.target.value)}
-                  maxLength={2000}
-                  className="input-control"
-                  style={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem" }}
-                />
-                {previewDomain && (
-                  <p
-                    style={{
-                      fontSize: "0.75rem",
-                      color: "var(--text-muted)",
-                      marginTop: "6px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      fontFamily: "var(--font-mono)",
-                    }}
-                  >
-                    <span style={{ color: "var(--text-dim)" }}>Domain:</span> {previewDomain}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Category / Type
-                </label>
-                <select
-                  value={sourceType}
-                  onChange={(e) => setSourceType(e.target.value as SourceType)}
-                  className="select-control"
-                  style={{ textTransform: "capitalize" }}
-                >
-                  {SOURCE_TYPES.map((t) => (
-                    <option key={t} value={t} style={{ textTransform: "capitalize" }}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  gap: "10px",
-                  paddingTop: "16px",
-                  borderTop: "1px solid var(--border-subtle)",
-                }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={submitting}
-                  className="btn-secondary"
-                  style={{ padding: "8px 18px", fontSize: "0.85rem" }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="btn-primary"
-                  style={{ padding: "8px 20px", fontSize: "0.85rem" }}
-                >
-                  {submitting && <Loader2 size={14} className="animate-spin" />}
-                  {editingSource ? "Save Changes" : "Add Source"}
-                </button>
-              </div>
-            </form>
+            {formError}
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Delete Confirmation */}
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+        >
+          <div>
+            <label className="field-label">Source Name *</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Netflix, Steam, Open Library"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={100}
+              className="input-control"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">Destination URL *</label>
+            <input
+              type="url"
+              required
+              placeholder="https://..."
+              value={url}
+              onChange={(e) => handleUrlChange(e.target.value)}
+              maxLength={2000}
+              className="input-control"
+              style={{ fontFamily: "var(--font-mono)", fontSize: "0.84rem" }}
+            />
+            {previewDomain && (
+              <p
+                style={{
+                  fontSize: "0.74rem",
+                  color: "var(--text-muted)",
+                  marginTop: "5px",
+                  fontFamily: "var(--font-mono)",
+                }}
+              >
+                Domain: {previewDomain}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="field-label">Source Type</label>
+            <select
+              value={sourceType}
+              onChange={(e) => setSourceType(e.target.value as SourceType)}
+              className="select-control"
+              style={{ textTransform: "capitalize" }}
+            >
+              {SOURCE_TYPES.map((t) => (
+                <option key={t} value={t} style={{ textTransform: "capitalize" }}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              gap: "10px",
+              paddingTop: "14px",
+              borderTop: "1px solid var(--border-subtle)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              disabled={submitting}
+              className="btn-secondary btn-sm"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={submitting} className="btn-primary btn-sm">
+              {submitting && <Loader2 size={14} className="spinner" />}
+              {editingSource ? "Save Changes" : "Add Source"}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+
       <ConfirmDialog
         isOpen={Boolean(sourceToDelete)}
         title="Remove External Source"
@@ -596,6 +476,6 @@ export default function ExternalSourceManager({
         onConfirm={confirmDelete}
         onCancel={() => setSourceToDelete(null)}
       />
-    </div>
+    </section>
   );
 }

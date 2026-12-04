@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Layers, Lock, Mail, User as UserIcon, ArrowRight } from "lucide-react";
+import { Lock, Mail, User as UserIcon, ArrowRight } from "lucide-react";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 
 export default function LoginPage() {
@@ -22,14 +22,12 @@ export default function LoginPage() {
 
     try {
       if (isRegister) {
-        // Register API call
         await apiFetch("/api/auth/register", {
           method: "POST",
           body: { name, email, password },
           skipAuthRedirect: true,
         });
 
-        // Automatic sign in after successful registration
         const res = await signIn("credentials", {
           redirect: false,
           email,
@@ -37,13 +35,12 @@ export default function LoginPage() {
         });
 
         if (res?.error) {
-          setError("Account created, but could not auto-sign-in. Please log in.");
+          setError("Account created, but could not sign in automatically. Please sign in.");
         } else {
           router.push("/");
           router.refresh();
         }
       } else {
-        // Sign in
         const res = await signIn("credentials", {
           redirect: false,
           email,
@@ -68,7 +65,7 @@ export default function LoginPage() {
   return (
     <div
       style={{
-        minHeight: "80vh",
+        minHeight: "calc(100vh - 48px)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -76,105 +73,141 @@ export default function LoginPage() {
       }}
     >
       <div
-        className="glass-panel"
+        className="surface-elevated"
         style={{
           width: "100%",
-          maxWidth: "440px",
-          padding: "36px",
-          borderRadius: "var(--radius-xl)",
-          backgroundColor: "var(--bg-elevated)",
-          border: "1px solid var(--border-highlight)",
-          boxShadow: "var(--shadow-pop)",
+          maxWidth: "400px",
+          padding: "32px",
+          borderRadius: "var(--radius-dialog)",
+          boxShadow: "var(--shadow-dialog)",
         }}
       >
-        {/* Logo and Brand */}
-        <div style={{ textAlign: "center", marginBottom: "28px" }}>
-          <div
+        {/* Minimal Brand Header */}
+        <div style={{ marginBottom: "24px" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
+            <span
+              aria-hidden="true"
+              style={{
+                width: "8px",
+                height: "18px",
+                borderRadius: "2px",
+                background: "var(--accent)",
+                display: "inline-block",
+              }}
+            />
+            <span
+              style={{
+                fontFamily: "var(--font-heading)",
+                fontSize: "1.125rem",
+                fontWeight: 700,
+                color: "var(--text-main)",
+              }}
+            >
+              MLocker
+            </span>
+          </div>
+          <h1
             style={{
-              width: "52px",
-              height: "52px",
-              borderRadius: "14px",
-              background: "var(--accent-gradient)",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              marginBottom: "14px",
-              boxShadow: "0 0 25px rgba(139, 92, 246, 0.4)",
+              fontSize: "1.375rem",
+              fontWeight: 700,
+              color: "var(--text-main)",
+              lineHeight: 1.25,
             }}
           >
-            <Layers size={28} color="#fff" />
-          </div>
-          <h2 style={{ fontSize: "1.6rem", fontWeight: 800, color: "#fff" }}>
-            {isRegister ? "Create Your Vault" : "Welcome Back"}
-          </h2>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginTop: "6px" }}>
+            {isRegister ? "Create an account" : "Sign in"}
+          </h1>
+          <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginTop: "4px" }}>
             {isRegister
-              ? "Start tracking all your entertainment in one unified locker"
-              : "Sign in to access your media tracking collections"}
+              ? "Set up your personal media archive."
+              : "Access your personal media library and session history."}
           </p>
         </div>
 
         {error && (
           <div
+            role="alert"
             style={{
-              backgroundColor: "rgba(248, 113, 113, 0.15)",
-              border: "1px solid rgba(248, 113, 113, 0.4)",
-              color: "#fca5a5",
-              padding: "10px 14px",
-              borderRadius: "var(--radius-sm)",
-              fontSize: "0.85rem",
-              marginBottom: "20px",
-              textAlign: "center",
+              background: "var(--status-dropped-bg)",
+              border: "1px solid var(--status-dropped-border)",
+              color: "var(--status-dropped)",
+              padding: "10px 12px",
+              borderRadius: "var(--radius-control)",
+              fontSize: "0.84rem",
+              marginBottom: "16px",
             }}
           >
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <form
+          onSubmit={handleSubmit}
+          style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+        >
           {isRegister && (
             <div>
-              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-                Name / Alias
-              </label>
+              <label className="field-label">Name</label>
               <div style={{ position: "relative" }}>
-                <UserIcon size={16} color="var(--text-dim)" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)" }} />
+                <UserIcon
+                  size={15}
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "var(--text-muted)",
+                  }}
+                />
                 <input
                   type="text"
-                  placeholder="e.g. Neo"
+                  placeholder="Your name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="input-control"
-                  style={{ paddingLeft: "40px" }}
+                  style={{ paddingLeft: "36px" }}
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-              Email Address
-            </label>
+            <label className="field-label">Email</label>
             <div style={{ position: "relative" }}>
-              <Mail size={16} color="var(--text-dim)" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)" }} />
+              <Mail
+                size={15}
+                style={{
+                  position: "absolute",
+                  left: "12px",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-muted)",
+                }}
+              />
               <input
                 type="email"
                 required
-                placeholder="you@domain.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-control"
-                style={{ paddingLeft: "40px" }}
+                style={{ paddingLeft: "36px" }}
               />
             </div>
           </div>
 
           <div>
-            <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-              Password
-            </label>
+            <label className="field-label">Password</label>
             <div style={{ position: "relative" }}>
-              <Lock size={16} color="var(--text-dim)" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)" }} />
+              <Lock
+                size={15}
+                style={{
+                  position: "absolute",
+                  left: "12px",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  color: "var(--text-muted)",
+                }}
+              />
               <input
                 type="password"
                 required
@@ -182,7 +215,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="input-control"
-                style={{ paddingLeft: "40px" }}
+                style={{ paddingLeft: "36px" }}
               />
             </div>
           </div>
@@ -191,14 +224,21 @@ export default function LoginPage() {
             type="submit"
             disabled={loading}
             className="btn-primary"
-            style={{ width: "100%", justifyContent: "center", padding: "12px", marginTop: "10px" }}
+            style={{ width: "100%", justifyContent: "center", padding: "11px 16px", marginTop: "6px" }}
           >
-            {loading ? "Please wait..." : isRegister ? "Create Account" : "Sign In to Vault"}
-            <ArrowRight size={16} />
+            {loading ? "Please wait..." : isRegister ? "Create Account" : "Sign In"}
+            <ArrowRight size={15} />
           </button>
         </form>
 
-        <div style={{ textAlign: "center", marginTop: "24px", borderTop: "1px solid var(--border-subtle)", paddingTop: "20px" }}>
+        <div
+          style={{
+            textAlign: "center",
+            marginTop: "20px",
+            borderTop: "1px solid var(--border-subtle)",
+            paddingTop: "16px",
+          }}
+        >
           <button
             type="button"
             onClick={() => {
@@ -208,15 +248,15 @@ export default function LoginPage() {
             style={{
               background: "none",
               border: "none",
-              color: "var(--accent-cyan)",
-              fontSize: "0.88rem",
-              fontWeight: 600,
+              color: "var(--accent)",
+              fontSize: "0.84rem",
+              fontWeight: 500,
               cursor: "pointer",
             }}
           >
             {isRegister
-              ? "Already have an account? Sign in here"
-              : "Don't have an account? Create one now"}
+              ? "Already have an account? Sign in"
+              : "Don't have an account? Create one"}
           </button>
         </div>
       </div>

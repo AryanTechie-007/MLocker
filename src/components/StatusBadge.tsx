@@ -39,7 +39,7 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
       return (
         <span className="badge badge-plan">
           <Clock size={12} />
-          Plan to Track
+          Planned
         </span>
       );
   }

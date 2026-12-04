@@ -30,7 +30,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   const showToast = useCallback(
     (message: string, type: ToastType = "success") => {
-      const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       setToasts((prev) => [...prev, { id, message, type }]);
 
       setTimeout(() => {
@@ -43,33 +43,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      {/* Toast Floating Container */}
       <div
-        style={{
-          position: "fixed",
-          bottom: "24px",
-          right: "24px",
-          zIndex: 9999,
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-          maxWidth: "380px",
-          width: "calc(100% - 48px)",
-          pointerEvents: "none",
-        }}
+        aria-live="polite"
+        className="toast-container"
       >
         {toasts.map((toast) => {
-          const bg = "rgba(18, 21, 33, 0.95)";
-          let borderColor = "var(--border-subtle)";
-          let iconColor = "var(--accent-cyan)";
+          let borderColor = "var(--divider)";
+          let iconColor = "var(--accent)";
           let Icon = Info;
 
           if (toast.type === "success") {
-            borderColor = "rgba(52, 211, 153, 0.4)";
+            borderColor = "var(--status-completed-border)";
             iconColor = "var(--status-completed)";
             Icon = CheckCircle2;
           } else if (toast.type === "error") {
-            borderColor = "rgba(248, 113, 113, 0.4)";
+            borderColor = "var(--status-dropped-border)";
             iconColor = "var(--status-dropped)";
             Icon = AlertCircle;
           }
@@ -77,26 +65,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           return (
             <div
               key={toast.id}
-              className="glass-panel"
+              className="toast-enter"
               style={{
                 pointerEvents: "auto",
-                padding: "14px 16px",
+                padding: "12px 14px",
                 display: "flex",
                 alignItems: "center",
-                gap: "12px",
-                borderRadius: "var(--radius-md)",
-                backgroundColor: bg,
+                gap: "10px",
+                borderRadius: "var(--radius-card)",
+                background: "var(--bg-elevated)",
                 border: `1px solid ${borderColor}`,
-                boxShadow: "0 10px 30px rgba(0, 0, 0, 0.5)",
-                animation: "slideIn 0.25s ease-out forwards",
+                boxShadow: "var(--shadow-popover)",
               }}
             >
-              <Icon size={18} color={iconColor} style={{ flexShrink: 0 }} />
+              <Icon size={16} color={iconColor} style={{ flexShrink: 0 }} />
               <p
                 style={{
                   margin: 0,
-                  fontSize: "0.88rem",
-                  color: "#fff",
+                  fontSize: "0.85rem",
+                  color: "var(--text-main)",
                   fontWeight: 500,
                   flex: 1,
                   lineHeight: 1.4,
@@ -105,11 +92,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 {toast.message}
               </p>
               <button
+                type="button"
                 onClick={() => removeToast(toast.id)}
+                aria-label="Dismiss notification"
                 style={{
                   background: "none",
                   border: "none",
-                  color: "var(--text-dim)",
+                  color: "var(--text-muted)",
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
@@ -124,18 +113,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           );
         })}
       </div>
-      <style jsx global>{`
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateY(12px) scale(0.96);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-      `}</style>
     </ToastContext.Provider>
   );
 }

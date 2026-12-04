@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, Calendar, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { useToast } from "@/components/Toast";
+import { Dialog } from "@/components/ui/Dialog";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 
 interface Props {
@@ -15,10 +16,11 @@ interface Props {
   onSessionCreated: () => void;
 }
 
-// Helper to format ISO datetime-local string
 function toLocalISO(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
 }
 
 export default function ManualSessionModal({
@@ -45,7 +47,6 @@ export default function ManualSessionModal({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Form State Hygiene (AGENTS.md Section 3.4 & Audit § 46):
   // Sync/reset form state during render whenever selected media item or modal open state changes
   const [prevItemId, setPrevItemId] = useState<string>(userMediaId);
   const [prevIsOpen, setPrevIsOpen] = useState<boolean>(isOpen);
@@ -100,7 +101,9 @@ export default function ManualSessionModal({
 
     if (activeSecs > wallClockSecs) {
       setError(
-        `Active duration (${activeMinutes}m) cannot exceed total elapsed time (${Math.floor(wallClockSecs / 60)}m).`
+        `Active duration (${activeMinutes}m) cannot exceed total elapsed time (${Math.floor(
+          wallClockSecs / 60
+        )}m).`
       );
       return;
     }
@@ -121,7 +124,7 @@ export default function ManualSessionModal({
         },
       });
 
-      showToast("Manual session recorded successfully", "success");
+      showToast("Manual session recorded", "success");
       onSessionCreated();
       onClose();
     } catch (err) {
@@ -139,285 +142,139 @@ export default function ManualSessionModal({
     return "Progress Reached";
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.78)",
-        backdropFilter: "blur(8px)",
-        WebkitBackdropFilter: "blur(8px)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 100,
-        padding: "20px",
-      }}
-      onClick={onClose}
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Log Manual Session"
+      subtitle={mediaTitle}
+      maxWidth="500px"
+      disableClose={submitting}
     >
-      <div
-        className="glass-panel"
-        style={{
-          width: "100%",
-          maxWidth: "520px",
-          maxHeight: "90vh",
-          overflowY: "auto",
-          backgroundColor: "var(--bg-elevated)",
-          border: "1px solid var(--border-highlight)",
-          borderRadius: "var(--radius-lg)",
-          padding: "28px",
-          boxShadow: "var(--shadow-pop)",
-        }}
-        onClick={(e) => e.stopPropagation()}
+      <form
+        onSubmit={handleSubmit}
+        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
       >
-        {/* Header */}
+        {error && (
+          <div
+            style={{
+              padding: "10px 12px",
+              borderRadius: "var(--radius-control)",
+              background: "var(--status-dropped-bg)",
+              border: "1px solid var(--status-dropped-border)",
+              color: "var(--status-dropped)",
+              fontSize: "0.84rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+            }}
+          >
+            <AlertCircle size={15} style={{ flexShrink: 0 }} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+            gap: "12px",
+          }}
+        >
+          <div>
+            <label className="field-label">Started At</label>
+            <input
+              type="datetime-local"
+              value={startedAt}
+              onChange={(e) => setStartedAt(e.target.value)}
+              required
+              className="input-control"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">Ended At</label>
+            <input
+              type="datetime-local"
+              value={endedAt}
+              onChange={(e) => setEndedAt(e.target.value)}
+              required
+              className="input-control"
+            />
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+            gap: "12px",
+          }}
+        >
+          <div>
+            <label className="field-label">Observed Active Time (min)</label>
+            <input
+              type="number"
+              min="1"
+              max="1440"
+              value={activeMinutes}
+              onChange={(e) => setActiveMinutes(Number(e.target.value))}
+              required
+              className="input-control"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">{getProgressLabel()} (Optional)</label>
+            <input
+              type="number"
+              min="0"
+              value={progressEnd}
+              onChange={(e) =>
+                setProgressEnd(e.target.value === "" ? "" : Number(e.target.value))
+              }
+              placeholder={currentProgress ? `Current: ${currentProgress}` : "e.g. 1"}
+              className="input-control"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="field-label">Session Notes</label>
+          <textarea
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Notes about this session..."
+            maxLength={2000}
+            className="input-control"
+            style={{ resize: "vertical" }}
+          />
+        </div>
+
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: "6px",
+            justifyContent: "flex-end",
+            gap: "10px",
+            paddingTop: "14px",
+            borderTop: "1px solid var(--border-subtle)",
           }}
         >
-          <div>
-            <h2
-              style={{
-                fontSize: "1.2rem",
-                fontWeight: 700,
-                color: "#fff",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <Calendar size={18} style={{ color: "var(--accent-purple)" }} />
-              Log Retroactive Session
-            </h2>
-            <p
-              style={{
-                fontSize: "0.82rem",
-                color: "var(--text-muted)",
-                marginTop: "2px",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-                maxWidth: "380px",
-              }}
-            >
-              {mediaTitle}
-            </p>
-          </div>
           <button
+            type="button"
             onClick={onClose}
-            className="btn-icon"
-            style={{ width: "32px", height: "32px" }}
+            disabled={submitting}
+            className="btn-secondary btn-sm"
           >
-            <X size={16} />
+            Cancel
+          </button>
+          <button type="submit" disabled={submitting} className="btn-primary btn-sm">
+            {submitting ? "Saving..." : "Save Session"}
           </button>
         </div>
-
-        {/* Form Body */}
-        <form
-          onSubmit={handleSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: "16px", marginTop: "16px" }}
-        >
-          {error && (
-            <div
-              style={{
-                padding: "10px 14px",
-                borderRadius: "var(--radius-sm)",
-                backgroundColor: "rgba(248, 113, 113, 0.15)",
-                border: "1px solid rgba(248, 113, 113, 0.3)",
-                color: "var(--status-dropped)",
-                fontSize: "0.85rem",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <AlertCircle size={16} style={{ flexShrink: 0 }} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-              gap: "12px",
-            }}
-          >
-            <div>
-              <label
-                style={{
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  color: "var(--text-muted)",
-                  display: "block",
-                  marginBottom: "6px",
-                }}
-              >
-                Started At
-              </label>
-              <input
-                type="datetime-local"
-                value={startedAt}
-                onChange={(e) => setStartedAt(e.target.value)}
-                required
-                className="input-control"
-                style={{ fontSize: "0.85rem" }}
-              />
-            </div>
-
-            <div>
-              <label
-                style={{
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  color: "var(--text-muted)",
-                  display: "block",
-                  marginBottom: "6px",
-                }}
-              >
-                Ended At
-              </label>
-              <input
-                type="datetime-local"
-                value={endedAt}
-                onChange={(e) => setEndedAt(e.target.value)}
-                required
-                className="input-control"
-                style={{ fontSize: "0.85rem" }}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-              gap: "12px",
-            }}
-          >
-            <div>
-              <label
-                style={{
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  color: "var(--text-muted)",
-                  display: "block",
-                  marginBottom: "6px",
-                }}
-              >
-                Observed Active Time (Minutes)
-              </label>
-              <div style={{ position: "relative" }}>
-                <input
-                  type="number"
-                  min="1"
-                  max="1440"
-                  value={activeMinutes}
-                  onChange={(e) => setActiveMinutes(Number(e.target.value))}
-                  required
-                  className="input-control"
-                  style={{ paddingRight: "40px", fontSize: "0.85rem" }}
-                />
-                <span
-                  style={{
-                    position: "absolute",
-                    right: "12px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    fontSize: "0.78rem",
-                    color: "var(--text-dim)",
-                  }}
-                >
-                  min
-                </span>
-              </div>
-            </div>
-
-            <div>
-              <label
-                style={{
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  color: "var(--text-muted)",
-                  display: "block",
-                  marginBottom: "6px",
-                }}
-              >
-                {getProgressLabel()} (Optional)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={progressEnd}
-                onChange={(e) =>
-                  setProgressEnd(e.target.value === "" ? "" : Number(e.target.value))
-                }
-                placeholder={currentProgress ? `Current: ${currentProgress}` : "e.g. 1"}
-                className="input-control"
-                style={{ fontSize: "0.85rem" }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label
-              style={{
-                fontSize: "0.82rem",
-                fontWeight: 600,
-                color: "var(--text-muted)",
-                display: "block",
-                marginBottom: "6px",
-              }}
-            >
-              Session Notes & Review
-            </label>
-            <textarea
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="What did you read, watch, or accomplish during this session?"
-              maxLength={2000}
-              className="input-control"
-              style={{ fontSize: "0.85rem", resize: "vertical" }}
-            />
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-end",
-              gap: "10px",
-              paddingTop: "16px",
-              borderTop: "1px solid var(--border-subtle)",
-            }}
-          >
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="btn-secondary"
-              style={{ padding: "8px 18px", fontSize: "0.85rem" }}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="btn-primary"
-              style={{ padding: "8px 22px", fontSize: "0.85rem" }}
-            >
-              {submitting ? "Saving..." : "Save Session"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }

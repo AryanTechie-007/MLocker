@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { X, Save, Trash2, Loader2 } from "lucide-react";
+import { Save, Trash2, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { useToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { Dialog } from "@/components/ui/Dialog";
 import { UserMediaItem } from "@/lib/types";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
+import { getMediaTypeLabel } from "@/lib/media-display";
 
 interface EditMediaModalProps {
   item: UserMediaItem | null;
@@ -49,7 +51,7 @@ export default function EditMediaModal({
       : ""
   );
 
-  // Reset/sync form state during render whenever selected item changes (Rule 3.4 IDOR/stale state fix)
+  // Reset/sync form state during render whenever selected item changes
   const [prevItemId, setPrevItemId] = useState<string | null>(item?.id || null);
   if (item && item.id !== prevItemId) {
     setPrevItemId(item.id);
@@ -97,7 +99,7 @@ export default function EditMediaModal({
         body: payload,
       });
 
-      showToast(`Updated "${item.title}" successfully!`, "success");
+      showToast(`Updated "${item.title}"`, "success");
       onUpdated();
       onClose();
     } catch (err) {
@@ -129,326 +131,229 @@ export default function EditMediaModal({
 
   return (
     <>
-      <div
-        style={{
-          position: "fixed",
-          inset: 0,
-          backgroundColor: "rgba(0, 0, 0, 0.75)",
-          backdropFilter: "blur(8px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 100,
-          padding: "20px",
-        }}
-        onClick={onClose}
+      <Dialog
+        isOpen={isOpen}
+        onClose={onClose}
+        title={item.title}
+        subtitle={`${getMediaTypeLabel(item.mediaType)}${item.year ? ` · ${item.year}` : ""}`}
+        maxWidth="520px"
+        disableClose={loading || deleting}
       >
-        <div
-          className="glass-panel"
-          style={{
-            width: "100%",
-            maxWidth: "540px",
-            maxHeight: "90vh",
-            overflowY: "auto",
-            backgroundColor: "var(--bg-elevated)",
-            border: "1px solid var(--border-highlight)",
-            borderRadius: "var(--radius-lg)",
-            padding: "28px",
-            boxShadow: "var(--shadow-pop)",
-          }}
-          onClick={(e) => e.stopPropagation()}
+        {item.posterUrl && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              marginBottom: "16px",
+              padding: "10px",
+              borderRadius: "var(--radius-control)",
+              background: "var(--bg-subtle)",
+              border: "1px solid var(--border-subtle)",
+            }}
+          >
+            <div
+              style={{
+                position: "relative",
+                width: "46px",
+                aspectRatio: "2 / 3",
+                borderRadius: "4px",
+                overflow: "hidden",
+                flexShrink: 0,
+              }}
+            >
+              <Image
+                src={item.posterUrl}
+                alt={item.title}
+                fill
+                sizes="46px"
+                style={{ objectFit: "cover" }}
+              />
+            </div>
+            <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+              Update tracking status, score, progress, or notes.
+            </div>
+          </div>
+        )}
+
+        <form
+          onSubmit={handleSave}
+          style={{ display: "flex", flexDirection: "column", gap: "14px" }}
         >
-          {/* Header with Poster preview */}
-          <div style={{ display: "flex", gap: "16px", marginBottom: "20px" }}>
-            {item.posterUrl && (
-              <div
-                style={{
-                  position: "relative",
-                  width: "70px",
-                  height: "100px",
-                  borderRadius: "8px",
-                  overflow: "hidden",
-                  flexShrink: 0,
-                }}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div>
+              <label className="field-label">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="select-control"
               >
-                <Image
-                  src={item.posterUrl}
-                  alt={item.title}
-                  fill
-                  style={{ objectFit: "cover" }}
-                />
-              </div>
-            )}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "flex-start",
-                }}
-              >
-                <h3
-                  style={{
-                    fontSize: "1.2rem",
-                    fontWeight: 700,
-                    color: "#fff",
-                    lineHeight: 1.25,
-                    wordBreak: "break-word",
-                  }}
-                >
-                  {item.title}
-                </h3>
-                <button onClick={onClose} className="btn-icon">
-                  <X size={18} />
-                </button>
-              </div>
-              <p
-                style={{
-                  fontSize: "0.82rem",
-                  color: "var(--accent-cyan)",
-                  textTransform: "capitalize",
-                  marginTop: "4px",
-                }}
-              >
-                {item.mediaType} {item.year ? `• ${item.year}` : ""}
-              </p>
+                <option value="in_progress">
+                  {item.mediaType === "game"
+                    ? "Playing"
+                    : item.mediaType === "manga" || item.mediaType === "novel"
+                    ? "Reading"
+                    : "Watching"}
+                </option>
+                <option value="completed">Completed</option>
+                <option value="plan_to_consume">
+                  {item.mediaType === "game"
+                    ? "Plan to Play"
+                    : item.mediaType === "manga" || item.mediaType === "novel"
+                    ? "Plan to Read"
+                    : "Plan to Watch"}
+                </option>
+                <option value="on_hold">On Hold</option>
+                <option value="dropped">Dropped</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="field-label">Rating (1–10)</label>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                step="0.1"
+                placeholder="Unrated"
+                value={rating}
+                onChange={(e) =>
+                  setRating(e.target.value === "" ? "" : Number(e.target.value))
+                }
+                className="input-control"
+              />
             </div>
           </div>
 
-          <form
-            onSubmit={handleSave}
-            style={{ display: "flex", flexDirection: "column", gap: "16px" }}
-          >
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Status
-                </label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="input-control"
-                >
-                  <option value="in_progress">
-                    {item.mediaType === "game"
-                      ? "Playing"
-                      : item.mediaType === "manga" || item.mediaType === "novel"
-                      ? "Reading"
-                      : "Watching"}
-                  </option>
-                  <option value="completed">Completed</option>
-                  <option value="plan_to_consume">
-                    {item.mediaType === "game"
-                      ? "Plan to Play"
-                      : item.mediaType === "manga" || item.mediaType === "novel"
-                      ? "Plan to Read"
-                      : "Plan to Watch"}
-                  </option>
-                  <option value="on_hold">On Hold</option>
-                  <option value="dropped">Dropped</option>
-                </select>
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Your Score (1-10)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  step="0.5"
-                  placeholder="Rate 1-10"
-                  value={rating}
-                  onChange={(e) =>
-                    setRating(e.target.value === "" ? "" : Number(e.target.value))
-                  }
-                  className="input-control"
-                />
-              </div>
-            </div>
-
-            {/* Progress based on type */}
-            {item.mediaType === "game" && (
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Hours Played
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  value={hoursPlayed}
-                  onChange={(e) => setHoursPlayed(e.target.value)}
-                  className="input-control"
-                />
-              </div>
-            )}
-
-            {(item.mediaType === "anime" || item.mediaType === "tv") && (
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Episodes Watched {item.totalEpisodes ? `/ ${item.totalEpisodes}` : ""}
-                </label>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <input
-                    type="number"
-                    min="0"
-                    max={item.totalEpisodes || undefined}
-                    value={watchedEpisodes}
-                    onChange={(e) => setWatchedEpisodes(e.target.value)}
-                    className="input-control"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setWatchedEpisodes(
-                        String((parseInt(watchedEpisodes || "0", 10) || 0) + 1)
-                      )
-                    }
-                    className="btn-secondary"
-                    style={{ flexShrink: 0, padding: "0 16px" }}
-                  >
-                    +1 Ep
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(item.mediaType === "manga" || item.mediaType === "novel") && (
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    color: "var(--text-muted)",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Chapters Read {item.totalChapters ? `/ ${item.totalChapters}` : ""}
-                </label>
-                <div style={{ display: "flex", gap: "8px" }}>
-                  <input
-                    type="number"
-                    min="0"
-                    max={item.totalChapters || undefined}
-                    value={readChapters}
-                    onChange={(e) => setReadChapters(e.target.value)}
-                    className="input-control"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setReadChapters(
-                        String((parseInt(readChapters || "0", 10) || 0) + 1)
-                      )
-                    }
-                    className="btn-secondary"
-                    style={{ flexShrink: 0, padding: "0 16px" }}
-                  >
-                    +1 Ch
-                  </button>
-                </div>
-              </div>
-            )}
-
+          {item.mediaType === "game" && (
             <div>
-              <label
-                style={{
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  color: "var(--text-muted)",
-                  display: "block",
-                  marginBottom: "6px",
-                }}
-              >
-                Personal Review / Notes
-              </label>
-              <textarea
-                rows={3}
-                value={review}
-                onChange={(e) => setReview(e.target.value)}
+              <label className="field-label">Hours Played</label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                value={hoursPlayed}
+                onChange={(e) => setHoursPlayed(e.target.value)}
                 className="input-control"
-                style={{ resize: "vertical" }}
               />
             </div>
+          )}
 
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginTop: "8px",
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setIsConfirmOpen(true)}
-                disabled={deleting}
-                className="btn-secondary"
-                style={{
-                  color: "var(--status-dropped)",
-                  borderColor: "rgba(248, 113, 113, 0.3)",
-                }}
-              >
-                <Trash2 size={16} />
-                {deleting ? "Deleting..." : "Remove"}
-              </button>
-
-              <div style={{ display: "flex", gap: "10px" }}>
-                <button type="button" onClick={onClose} className="btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" disabled={loading} className="btn-primary">
-                  {loading ? <Loader2 size={16} className="spinner" /> : <Save size={16} />}
-                  {loading ? "Saving..." : "Save Changes"}
+          {(item.mediaType === "anime" || item.mediaType === "tv") && (
+            <div>
+              <label className="field-label">
+                Episodes Watched {item.totalEpisodes ? `/ ${item.totalEpisodes}` : ""}
+              </label>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  type="number"
+                  min="0"
+                  max={item.totalEpisodes || undefined}
+                  value={watchedEpisodes}
+                  onChange={(e) => setWatchedEpisodes(e.target.value)}
+                  className="input-control"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWatchedEpisodes(
+                      String((parseInt(watchedEpisodes || "0", 10) || 0) + 1)
+                    )
+                  }
+                  className="btn-secondary"
+                >
+                  +1 Ep
                 </button>
               </div>
             </div>
-          </form>
-        </div>
-      </div>
+          )}
+
+          {(item.mediaType === "manga" || item.mediaType === "novel") && (
+            <div>
+              <label className="field-label">
+                Chapters Read {item.totalChapters ? `/ ${item.totalChapters}` : ""}
+              </label>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  type="number"
+                  min="0"
+                  max={item.totalChapters || undefined}
+                  value={readChapters}
+                  onChange={(e) => setReadChapters(e.target.value)}
+                  className="input-control"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReadChapters(
+                      String((parseInt(readChapters || "0", 10) || 0) + 1)
+                    )
+                  }
+                  className="btn-secondary"
+                >
+                  +1 Ch
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="field-label">Notes &amp; Review</label>
+            <textarea
+              rows={3}
+              value={review}
+              onChange={(e) => setReview(e.target.value)}
+              className="input-control"
+              style={{ resize: "vertical" }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginTop: "6px",
+              paddingTop: "14px",
+              borderTop: "1px solid var(--border-subtle)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setIsConfirmOpen(true)}
+              disabled={deleting}
+              className="btn-danger btn-sm"
+            >
+              <Trash2 size={14} />
+              {deleting ? "Removing..." : "Remove"}
+            </button>
+
+            <div style={{ display: "flex", gap: "10px" }}>
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-secondary btn-sm"
+                disabled={loading}
+              >
+                Cancel
+              </button>
+              <button type="submit" disabled={loading} className="btn-primary btn-sm">
+                {loading ? <Loader2 size={14} className="spinner" /> : <Save size={14} />}
+                {loading ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </Dialog>
 
       <ConfirmDialog
         isOpen={isConfirmOpen}
-        title={`Delete "${item.title}"?`}
-        message="Are you sure you want to delete this media entry from your locker? This action cannot be undone."
-        confirmText={deleting ? "Deleting..." : "Delete Entry"}
+        title={`Remove "${item.title}"?`}
+        message="This removes the title and its associated session logs from your library. This action cannot be undone."
+        confirmText={deleting ? "Removing..." : "Remove Title"}
         cancelText="Cancel"
         confirmVariant="danger"
+        loading={deleting}
         onConfirm={executeDelete}
         onCancel={() => setIsConfirmOpen(false)}
       />

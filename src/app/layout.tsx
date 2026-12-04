@@ -1,11 +1,34 @@
 import type { Metadata } from "next";
+import { Manrope, Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
+import { AppShell } from "@/components/AppShell";
 import { ToastProvider } from "@/components/Toast";
 
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-ibm-plex-mono",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "Media Locker — Universal Media Tracker",
-  description: "Track movies, TV shows, anime, manga, games, and novels in one unified dark glassmorphism dashboard.",
+  title: "MLocker — Personal Media Archive",
+  description:
+    "Organize and track movies, TV shows, anime, manga, games, and books in a unified personal media archive.",
 };
 
 export default function RootLayout({
@@ -14,15 +37,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${manrope.variable} ${inter.variable} ${ibmPlexMono.variable}`}
+    >
       <body>
         <ToastProvider>
-          <div className="app-container">
-            <Navbar />
-            <main className="main-content">
-              {children}
-            </main>
-          </div>
+          <AppShell>{children}</AppShell>
         </ToastProvider>
       </body>
     </html>

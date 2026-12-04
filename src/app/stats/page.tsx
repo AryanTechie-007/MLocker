@@ -14,28 +14,66 @@ import {
   Cell,
   Legend,
 } from "recharts";
-import {
-  BarChart3,
-  CheckCircle2,
-  Film,
-  Gamepad2,
-  Star,
-  Award,
-} from "lucide-react";
+import { AlertCircle, BarChart3 } from "lucide-react";
 import { Skeleton, StatCardSkeleton } from "@/components/Skeleton";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { apiFetch } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 import { StatsResponse, UserMediaItem } from "@/lib/types";
+import { getMediaTypeLabel } from "@/lib/media-display";
 
-const COLORS = ["#8b5cf6", "#06b6d4", "#ec4899", "#10b981", "#f59e0b", "#3b82f6"];
+const CHART_PALETTE = [
+  "#C7A96B",
+  "#6FA682",
+  "#7B93A4",
+  "#C99A5B",
+  "#9E9C8E",
+  "#A9796E",
+];
+
+const TOOLTIP_STYLE = {
+  backgroundColor: "#222522",
+  borderColor: "#343832",
+  borderRadius: "6px",
+  color: "#EAE7DF",
+  fontSize: "0.8rem",
+};
 
 const emptySubscribe = () => () => {};
+
+interface ApiStatsPayload extends Omit<StatsResponse, "averageRating" | "topGenres"> {
+  averageRating: number | string;
+  ratedCount?: number;
+  ratingHistogram?: Record<string, number>;
+  topGenres?: Array<{ genre?: string; name?: string; count: number }>;
+}
+
+interface StatsViewData {
+  stats: ApiStatsPayload;
+  topRated: UserMediaItem[];
+}
 
 export default function StatsPage() {
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
-  const { data: statsData, loading } = useApi<{ stats: StatsResponse }>(
-    async (signal) => apiFetch<{ stats: StatsResponse }>("/api/stats", { signal }),
+  const { data, loading, error, errorMessage, refetch } = useApi<StatsViewData>(
+    async (signal) => {
+      const [statsRes, topRatedRes] = await Promise.all([
+        apiFetch<{ stats: ApiStatsPayload }>("/api/stats", { signal }),
+        apiFetch<{ items: UserMediaItem[] }>(
+          "/api/media?sortBy=rating&sortOrder=desc&limit=12",
+          { signal }
+        ),
+      ]);
+      const rated = (topRatedRes.items || [])
+        .filter((i) => i.rating !== null && i.rating !== undefined && i.rating > 0)
+        .slice(0, 6);
+      return {
+        stats: statsRes.stats,
+        topRated: rated,
+      };
+    },
     [],
     {
       onError: (err) => {
@@ -44,403 +82,393 @@ export default function StatsPage() {
     }
   );
 
-  const stats = statsData?.stats ?? null;
+  const stats = data?.stats ?? null;
+  const topRated = data?.topRated ?? [];
 
-  if (loading || !isClient || !stats) {
+  if (!isClient || (loading && !stats)) {
     return (
-      <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
-        <div style={{ marginBottom: "36px" }}>
-          <Skeleton width="180px" height="24px" style={{ marginBottom: "12px" }} />
-          <Skeleton width="340px" height="40px" style={{ marginBottom: "12px" }} />
-          <Skeleton width="480px" height="18px" />
+      <div className="page-shell">
+        <div style={{ marginBottom: "24px" }}>
+          <Skeleton width="180px" height="32px" style={{ marginBottom: "8px" }} />
+          <Skeleton width="280px" height="16px" />
         </div>
-
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "18px",
-            marginBottom: "36px",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: "14px",
+            marginBottom: "24px",
           }}
         >
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
           <StatCardSkeleton />
+          <StatCardSkeleton />
         </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(450px, 1fr))", gap: "24px" }}>
-          <div className="glass-panel" style={{ padding: "28px", height: "380px" }}>
-            <Skeleton width="200px" height="24px" style={{ marginBottom: "20px" }} />
-            <Skeleton width="100%" height="280px" />
+        <div className="charts-grid">
+          <div className="surface-card" style={{ padding: "22px", height: "320px" }}>
+            <Skeleton width="160px" height="20px" style={{ marginBottom: "18px" }} />
+            <Skeleton width="100%" height="230px" />
           </div>
-          <div className="glass-panel" style={{ padding: "28px", height: "380px" }}>
-            <Skeleton width="200px" height="24px" style={{ marginBottom: "20px" }} />
-            <Skeleton width="100%" height="280px" />
+          <div className="surface-card" style={{ padding: "22px", height: "320px" }}>
+            <Skeleton width="160px" height="20px" style={{ marginBottom: "18px" }} />
+            <Skeleton width="100%" height="230px" />
           </div>
         </div>
       </div>
     );
   }
 
-  // Pre-process status stacked bar chart data
+  if (error && !stats) {
+    return (
+      <div className="page-shell">
+        <PageHeader title="Statistics" subtitle="Collection overview and tracking metrics" />
+        <EmptyState
+          icon={<AlertCircle size={20} style={{ color: "var(--status-dropped)" }} />}
+          title="Could not load statistics"
+          description={errorMessage || "Unable to retrieve statistics right now."}
+          action={
+            <button type="button" onClick={() => refetch()} className="btn-secondary">
+              Retry
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+
+  if (!stats || stats.totalTracked === 0) {
+    return (
+      <div className="page-shell">
+        <PageHeader title="Statistics" subtitle="Collection overview and tracking metrics" />
+        <EmptyState
+          icon={<BarChart3 size={20} />}
+          title="No statistics yet"
+          description="Add titles to your library and record ratings or progress to see breakdowns here."
+          action={
+            <Link href="/search" className="btn-primary">
+              Search &amp; Add Titles
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const totalTracked = stats.totalTracked || 0;
+  const completedCount = stats.statusCounts?.completed ?? 0;
+  const inProgressCount = stats.statusCounts?.in_progress ?? 0;
+  const completionRate = totalTracked > 0 ? Math.round((completedCount / totalTracked) * 100) : 0;
+  const avgRatingDisplay =
+    stats.ratedCount && stats.ratedCount > 0 && Number(stats.averageRating) > 0
+      ? String(stats.averageRating)
+      : Number(stats.averageRating) > 0
+      ? String(stats.averageRating)
+      : "—";
+
+  const categoryChartData = [
+    { name: "Movies", count: stats.mediaTypeCounts?.movie || 0 },
+    { name: "TV Shows", count: stats.mediaTypeCounts?.tv || 0 },
+    { name: "Anime", count: stats.mediaTypeCounts?.anime || 0 },
+    { name: "Manga", count: stats.mediaTypeCounts?.manga || 0 },
+    { name: "Games", count: stats.mediaTypeCounts?.game || 0 },
+    { name: "Books", count: stats.mediaTypeCounts?.novel || 0 },
+  ].filter((c) => c.count > 0);
+
+  const ratingHistogramData = stats.ratingHistogram
+    ? Array.from({ length: 10 }, (_, idx) => {
+        const score = String(idx + 1);
+        return { score, count: stats.ratingHistogram?.[score] || 0 };
+      })
+    : [];
+  const hasRatings = ratingHistogramData.some((r) => r.count > 0);
+
   const statusStackedData = [
     {
       category: "Movies",
-      Completed: stats?.statusByType?.movie?.completed || 0,
-      "In Progress": stats?.statusByType?.movie?.in_progress || 0,
-      Planned: stats?.statusByType?.movie?.plan_to_consume || 0,
+      Completed: stats.statusByType?.movie?.completed || 0,
+      "In Progress": stats.statusByType?.movie?.in_progress || 0,
+      Planned: stats.statusByType?.movie?.plan_to_consume || 0,
     },
     {
-      category: "TV Shows",
-      Completed: stats?.statusByType?.tv?.completed || 0,
-      "In Progress": stats?.statusByType?.tv?.in_progress || 0,
-      Planned: stats?.statusByType?.tv?.plan_to_consume || 0,
+      category: "TV",
+      Completed: stats.statusByType?.tv?.completed || 0,
+      "In Progress": stats.statusByType?.tv?.in_progress || 0,
+      Planned: stats.statusByType?.tv?.plan_to_consume || 0,
     },
     {
       category: "Anime",
-      Completed: stats?.statusByType?.anime?.completed || 0,
-      "In Progress": stats?.statusByType?.anime?.in_progress || 0,
-      Planned: stats?.statusByType?.anime?.plan_to_consume || 0,
+      Completed: stats.statusByType?.anime?.completed || 0,
+      "In Progress": stats.statusByType?.anime?.in_progress || 0,
+      Planned: stats.statusByType?.anime?.plan_to_consume || 0,
     },
     {
       category: "Manga",
-      Completed: stats?.statusByType?.manga?.completed || 0,
-      "In Progress": stats?.statusByType?.manga?.in_progress || 0,
-      Planned: stats?.statusByType?.manga?.plan_to_consume || 0,
+      Completed: stats.statusByType?.manga?.completed || 0,
+      "In Progress": stats.statusByType?.manga?.in_progress || 0,
+      Planned: stats.statusByType?.manga?.plan_to_consume || 0,
     },
     {
       category: "Games",
-      Completed: stats?.statusByType?.game?.completed || 0,
-      "In Progress": stats?.statusByType?.game?.in_progress || 0,
-      Planned: stats?.statusByType?.game?.plan_to_consume || 0,
+      Completed: stats.statusByType?.game?.completed || 0,
+      "In Progress": stats.statusByType?.game?.in_progress || 0,
+      Planned: stats.statusByType?.game?.plan_to_consume || 0,
     },
     {
-      category: "Novels",
-      Completed: stats?.statusByType?.novel?.completed || 0,
-      "In Progress": stats?.statusByType?.novel?.in_progress || 0,
-      Planned: stats?.statusByType?.novel?.plan_to_consume || 0,
+      category: "Books",
+      Completed: stats.statusByType?.novel?.completed || 0,
+      "In Progress": stats.statusByType?.novel?.in_progress || 0,
+      Planned: stats.statusByType?.novel?.plan_to_consume || 0,
     },
   ];
 
+  const topGenresData = (stats.topGenres || [])
+    .map((g) => ({
+      name: g.genre || g.name || "Other",
+      count: g.count,
+    }))
+    .slice(0, 7);
+
+  const summaryTiles = [
+    { label: "Total Media", value: String(totalTracked), note: `${stats.favoriteCount ?? 0} favorited` },
+    { label: "Completed", value: String(completedCount), note: `${completionRate}% completion rate` },
+    { label: "In Progress", value: String(inProgressCount), note: "Active entries" },
+    { label: "Average Rating", value: avgRatingDisplay, note: "Out of 10" },
+    { label: "Gaming Hours", value: `${stats.totalHoursPlayed ?? 0}h`, note: "Tracked playtime" },
+  ];
+
   return (
-    <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
-      {/* Header */}
-      <div style={{ marginBottom: "36px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-          <span className="badge badge-progress" style={{ fontSize: "0.8rem" }}>
-            <BarChart3 size={13} /> Deep Analytics Engine
-          </span>
-        </div>
-        <h1 style={{ fontSize: "2.4rem", fontWeight: 800, color: "#fff", lineHeight: 1.15 }}>
-          Media <span className="gradient-text">Analytics & Intelligence</span>
-        </h1>
-        <p style={{ color: "var(--text-muted)", fontSize: "1rem", marginTop: "6px" }}>
-          Visualize your consumption velocity, completion percentages, scores, and media affinities.
-        </p>
-      </div>
+    <div className="page-shell">
+      <PageHeader
+        title="Statistics"
+        subtitle="Overview of your library composition, completion rate, and ratings."
+      />
 
-      {/* KPI Cards Row */}
-      <div
+      {/* Restrained Metric Summary */}
+      <section
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "18px",
-          marginBottom: "36px",
+          gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+          gap: "14px",
+          marginBottom: "28px",
         }}
       >
-        <div className="glass-panel" style={{ padding: "24px", position: "relative", overflow: "hidden" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <span style={{ fontSize: "0.82rem", color: "var(--text-dim)", fontWeight: 600, textTransform: "uppercase" }}>
-              Vault Population
-            </span>
-            <Film size={20} color="var(--accent-purple)" />
+        {summaryTiles.map((tile) => (
+          <div key={tile.label} className="surface-card" style={{ padding: "16px 18px" }}>
+            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 500 }}>
+              {tile.label}
+            </div>
+            <div
+              style={{
+                fontSize: "1.65rem",
+                fontWeight: 700,
+                color: "var(--text-main)",
+                fontFamily: "var(--font-mono)",
+                marginTop: "6px",
+              }}
+            >
+              {tile.value}
+            </div>
+            <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)", marginTop: "4px" }}>
+              {tile.note}
+            </div>
           </div>
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, color: "#fff", marginTop: "12px", fontFamily: "var(--font-mono)" }}>
-            {stats?.totalTracked || 0}
-          </div>
-          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
-            Across all 6 media formats
-          </div>
-        </div>
+        ))}
+      </section>
 
-        <div className="glass-panel" style={{ padding: "24px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <span style={{ fontSize: "0.82rem", color: "var(--text-dim)", fontWeight: 600, textTransform: "uppercase" }}>
-              Completion Ratio
-            </span>
-            <CheckCircle2 size={20} color="var(--status-completed)" />
-          </div>
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, color: "var(--status-completed)", marginTop: "12px", fontFamily: "var(--font-mono)" }}>
-            {stats?.totalTracked
-              ? Math.round(((stats?.statusCounts?.completed || 0) / stats.totalTracked) * 100)
-              : 0}
-            %
-          </div>
-          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
-            {stats?.statusCounts?.completed || 0} finished entries
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ padding: "24px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <span style={{ fontSize: "0.82rem", color: "var(--text-dim)", fontWeight: 600, textTransform: "uppercase" }}>
-              Mean Score Given
-            </span>
-            <Star size={20} color="#facc15" />
-          </div>
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, color: "#facc15", marginTop: "12px", fontFamily: "var(--font-mono)" }}>
-            {stats?.averageRating}
-          </div>
-          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
-            Out of 10.0 scale
-          </div>
-        </div>
-
-        <div className="glass-panel" style={{ padding: "24px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-            <span style={{ fontSize: "0.82rem", color: "var(--text-dim)", fontWeight: 600, textTransform: "uppercase" }}>
-              Gaming Log
-            </span>
-            <Gamepad2 size={20} color="var(--accent-cyan)" />
-          </div>
-          <div style={{ fontSize: "2.5rem", fontWeight: 800, color: "var(--accent-cyan)", marginTop: "12px", fontFamily: "var(--font-mono)" }}>
-            {stats?.totalHoursPlayed}h
-          </div>
-          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
-            Total interactive playtime
-          </div>
-        </div>
-      </div>
-
-      {/* Row 1 Charts: Media Type Distribution Pie & Rating Histogram */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
-          gap: "24px",
-          marginBottom: "36px",
-        }}
-      >
-        {/* Media Distribution Pie */}
-        <div className="glass-panel" style={{ padding: "28px", borderRadius: "var(--radius-md)" }}>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "6px" }}>
-            Media Distribution
-          </h3>
-          <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "20px" }}>
-            Proportion of entries across film, series, games, and literature
+      {/* Row 1: Category Distribution & Rating Histogram */}
+      <div className="charts-grid">
+        <div className="surface-card" style={{ padding: "22px" }}>
+          <h2 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "4px" }}>
+            Category Distribution
+          </h2>
+          <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "16px" }}>
+            Share of titles by media format
           </p>
 
-          <div style={{ height: "280px", width: "100%" }}>
-            {stats?.mediaTypeChartData?.length > 0 ? (
+          <div style={{ height: "250px", width: "100%" }}>
+            {categoryChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={stats.mediaTypeChartData}
+                    data={categoryChartData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={60}
-                    outerRadius={95}
-                    paddingAngle={5}
+                    innerRadius={56}
+                    outerRadius={86}
+                    paddingAngle={3}
                     dataKey="count"
                     nameKey="name"
+                    stroke="#17191B"
+                    strokeWidth={2}
                   >
-                    {stats.mediaTypeChartData.map((_, index: number) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    {categoryChartData.map((_, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={CHART_PALETTE[index % CHART_PALETTE.length]}
+                      />
                     ))}
                   </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "rgba(18, 21, 33, 0.95)",
-                      borderColor: "rgba(255, 255, 255, 0.1)",
-                      borderRadius: "8px",
-                      color: "#fff",
-                    }}
-                  />
-                  <Legend />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} />
+                  <Legend wrapperStyle={{ fontSize: "12px", color: "#A7A79E" }} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)" }}>
-                Add media to populate distribution chart
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                No category data yet
               </div>
             )}
           </div>
         </div>
 
-        {/* Rating Histogram */}
-        <div className="glass-panel" style={{ padding: "28px", borderRadius: "var(--radius-md)" }}>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "6px" }}>
-            Rating Distribution (Histogram)
-          </h3>
-          <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "20px" }}>
-            How you grade media on the 1 to 10 scale
+        <div className="surface-card" style={{ padding: "22px" }}>
+          <h2 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "4px" }}>
+            Rating Distribution
+          </h2>
+          <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "16px" }}>
+            Scores assigned on the 1–10 scale
           </p>
 
-          <div style={{ height: "280px", width: "100%" }}>
-            {stats?.ratingChartData ? (
+          <div style={{ height: "250px", width: "100%" }}>
+            {hasRatings ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.ratingChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <XAxis dataKey="score" stroke="var(--text-dim)" fontSize={12} />
-                  <YAxis stroke="var(--text-dim)" fontSize={12} allowDecimals={false} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "rgba(18, 21, 33, 0.95)",
-                      borderColor: "rgba(255, 255, 255, 0.1)",
-                      borderRadius: "8px",
-                      color: "#fff",
-                    }}
-                  />
-                  <Bar dataKey="count" fill="url(#purpleGradient)" radius={[4, 4, 0, 0]} />
-                  <defs>
-                    <linearGradient id="purpleGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#8b5cf6" />
-                      <stop offset="100%" stopColor="#06b6d4" />
-                    </linearGradient>
-                  </defs>
+                <BarChart data={ratingHistogramData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                  <XAxis dataKey="score" stroke="#8A8E85" fontSize={12} tickLine={false} />
+                  <YAxis stroke="#8A8E85" fontSize={12} allowDecimals={false} tickLine={false} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,231,223,0.04)" }} />
+                  <Bar dataKey="count" name="Titles" fill="#C7A96B" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)" }}>
-                Rate media to visualize your scoring curve
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                Rate titles to populate your score distribution
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Row 2: Status Breakdown by Category & Top Genres */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
-          gap: "24px",
-          marginBottom: "36px",
-        }}
-      >
-        {/* Status Breakdown Stacked Bar */}
-        <div className="glass-panel" style={{ padding: "28px", borderRadius: "var(--radius-md)" }}>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "6px" }}>
-            Status Breakdown by Category
-          </h3>
-          <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "20px" }}>
-            Comparison of completed, in progress, and planned items
+      {/* Row 2: Status by Category & Top Genres */}
+      <div className="charts-grid">
+        <div className="surface-card" style={{ padding: "22px" }}>
+          <h2 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "4px" }}>
+            Status by Category
+          </h2>
+          <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "16px" }}>
+            Completed, in progress, and planned items
           </p>
 
-          <div style={{ height: "280px", width: "100%" }}>
+          <div style={{ height: "250px", width: "100%" }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={statusStackedData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <XAxis dataKey="category" stroke="var(--text-dim)" fontSize={12} />
-                <YAxis stroke="var(--text-dim)" fontSize={12} allowDecimals={false} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "rgba(18, 21, 33, 0.95)",
-                    borderColor: "rgba(255, 255, 255, 0.1)",
-                    borderRadius: "8px",
-                    color: "#fff",
-                  }}
-                />
-                <Legend />
-                <Bar dataKey="Completed" stackId="a" fill="#34d399" />
-                <Bar dataKey="In Progress" stackId="a" fill="#38bdf8" />
-                <Bar dataKey="Planned" stackId="a" fill="#a78bfa" />
+              <BarChart data={statusStackedData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                <XAxis dataKey="category" stroke="#8A8E85" fontSize={12} tickLine={false} />
+                <YAxis stroke="#8A8E85" fontSize={12} allowDecimals={false} tickLine={false} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,231,223,0.04)" }} />
+                <Legend wrapperStyle={{ fontSize: "12px", color: "#A7A79E" }} />
+                <Bar dataKey="Completed" stackId="a" fill="#6FA682" />
+                <Bar dataKey="In Progress" stackId="a" fill="#C7A96B" />
+                <Bar dataKey="Planned" stackId="a" fill="#5A5F57" />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Top Genres Horizontal Bar Chart */}
-        <div className="glass-panel" style={{ padding: "28px", borderRadius: "var(--radius-md)" }}>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "6px" }}>
-            Top Affinity Genres
-          </h3>
-          <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "20px" }}>
-            Most prevalent genres and themes in your library
+        <div className="surface-card" style={{ padding: "22px" }}>
+          <h2 style={{ fontSize: "1rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "4px" }}>
+            Top Genres
+          </h2>
+          <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "16px" }}>
+            Most frequent genres in your library
           </p>
 
-          <div style={{ height: "280px", width: "100%" }}>
-            {stats?.topGenres?.length > 0 ? (
+          <div style={{ height: "250px", width: "100%" }}>
+            {topGenresData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   layout="vertical"
-                  data={stats.topGenres.slice(0, 7)}
-                  margin={{ top: 5, right: 20, left: 40, bottom: 5 }}
+                  data={topGenresData}
+                  margin={{ top: 4, right: 16, left: 32, bottom: 4 }}
                 >
-                  <XAxis type="number" stroke="var(--text-dim)" fontSize={11} allowDecimals={false} />
-                  <YAxis type="category" dataKey="name" stroke="var(--text-dim)" fontSize={12} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "rgba(18, 21, 33, 0.95)",
-                      borderColor: "rgba(255, 255, 255, 0.1)",
-                      borderRadius: "8px",
-                      color: "#fff",
-                    }}
-                  />
-                  <Bar dataKey="count" fill="#ec4899" radius={[0, 4, 4, 0]} />
+                  <XAxis type="number" stroke="#8A8E85" fontSize={11} allowDecimals={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" stroke="#A7A79E" fontSize={12} width={88} tickLine={false} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,231,223,0.04)" }} />
+                  <Bar dataKey="count" name="Titles" fill="#C7A96B" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)" }}>
-                Add more titles to analyze your favorite genres
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                Add genres to see your most common themes
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Hall of Fame: Highest Rated Titles */}
-      {stats?.topRated && stats.topRated.length > 0 && (
-        <section style={{ marginBottom: "36px" }}>
-          <h3 style={{ fontSize: "1.3rem", fontWeight: 700, color: "#fff", marginBottom: "16px", display: "flex", alignItems: "center", gap: "8px" }}>
-            <Award size={20} color="#facc15" /> Hall of Fame (Your Highest Rated)
-          </h3>
+      {/* Top-Rated Titles */}
+      {topRated.length > 0 && (
+        <section style={{ marginBottom: "24px" }}>
+          <h2 style={{ fontSize: "1.125rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "14px" }}>
+            Top-Rated Titles
+          </h2>
 
           <div
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: "16px",
+              gap: "12px",
             }}
           >
-            {stats.topRated.map((item: UserMediaItem) => (
+            {topRated.map((item) => (
               <Link
                 key={item.id}
                 href={`/media/${item.id}`}
-                className="glass-panel"
+                className="surface-card surface-card-interactive"
                 style={{
-                  padding: "16px",
+                  padding: "14px 16px",
                   textDecoration: "none",
                   display: "flex",
                   alignItems: "center",
-                  gap: "14px",
+                  gap: "12px",
                 }}
               >
                 <div
                   style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "10px",
-                    background: "rgba(250, 204, 21, 0.15)",
-                    border: "1px solid rgba(250, 204, 21, 0.3)",
+                    minWidth: "46px",
+                    height: "36px",
+                    borderRadius: "6px",
+                    background: "var(--accent-soft)",
+                    border: "1px solid var(--accent-border)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    fontSize: "1.1rem",
-                    fontWeight: 800,
-                    color: "#facc15",
+                    fontSize: "0.85rem",
+                    fontWeight: 600,
+                    color: "var(--accent)",
                     fontFamily: "var(--font-mono)",
                     flexShrink: 0,
+                    padding: "0 8px",
                   }}
                 >
                   ★ {item.rating}
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <h4 style={{ fontSize: "0.95rem", fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  <div
+                    style={{
+                      fontSize: "0.9rem",
+                      fontWeight: 600,
+                      color: "var(--text-main)",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
                     {item.title}
-                  </h4>
-                  <span style={{ fontSize: "0.75rem", color: "var(--accent-cyan)", textTransform: "capitalize" }}>
-                    {item.mediaType}
-                  </span>
+                  </div>
+                  <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
+                    {getMediaTypeLabel(item.mediaType)}
+                    {item.year ? ` · ${item.year}` : ""}
+                  </div>
                 </div>
               </Link>
             ))}

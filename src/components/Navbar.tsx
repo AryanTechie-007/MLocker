@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -7,23 +8,142 @@ import {
   Search,
   FolderHeart,
   BarChart3,
-  Layers,
+  Library,
   LogOut,
   User as UserIcon,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { Dialog } from "@/components/ui/Dialog";
+import { useToast } from "@/components/Toast";
+import { apiFetch, getErrorMessage } from "@/lib/api-client";
+
+interface SessionUser {
+  id?: string;
+  name?: string | null;
+  email?: string | null;
+}
+
+interface TrackingPreferences {
+  enabled: boolean;
+  autoAccumulateGameHours: boolean;
+}
+
+const SIDEBAR_STORAGE_KEY = "mlocker.sidebar.collapsed";
+const SIDEBAR_EVENT = "mlocker-sidebar-toggle";
+
+export function subscribeSidebar(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(SIDEBAR_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(SIDEBAR_EVENT, onStoreChange);
+  };
+}
+
+export function getSidebarSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function getSidebarServerSnapshot(): boolean {
+  return false;
+}
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { showToast } = useToast();
 
-  const navItems = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard },
-    { name: "My Library", href: "/library", icon: Layers },
-    { name: "Search & Add", href: "/search", icon: Search },
-    { name: "Collections", href: "/collections", icon: FolderHeart },
-    { name: "Analytics & Stats", href: "/stats", icon: BarChart3 },
-  ];
+  const isAuthRoute = pathname === "/login";
+
+  const collapsed = useSyncExternalStore(
+    subscribeSidebar,
+    getSidebarSnapshot,
+    getSidebarServerSnapshot
+  );
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [isPrefsOpen, setIsPrefsOpen] = useState(false);
+  const [prefsLoading, setPrefsLoading] = useState(false);
+  const [prefsSaving, setPrefsSaving] = useState(false);
+  const [prefs, setPrefs] = useState<TrackingPreferences>({
+    enabled: true,
+    autoAccumulateGameHours: false,
+  });
+
+  // Fetch authenticated session user info when inside app routes
+  useEffect(() => {
+    if (isAuthRoute) return;
+    let active = true;
+    fetch("/api/auth/session", { headers: { Accept: "application/json" } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.user) {
+          setUser(data.user);
+        }
+      })
+      .catch(() => {
+        // Non-blocking profile display lookup
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthRoute]);
+
+  const toggleCollapsed = () => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(!collapsed));
+      window.dispatchEvent(new Event(SIDEBAR_EVENT));
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
+  const openPreferences = async () => {
+    setIsPrefsOpen(true);
+    setPrefsLoading(true);
+    try {
+      const data = await apiFetch<{ trackingPreferences: TrackingPreferences }>(
+        "/api/tracking/toggle"
+      );
+      if (data?.trackingPreferences) {
+        setPrefs(data.trackingPreferences);
+      }
+    } catch (err) {
+      showToast(getErrorMessage(err, "Could not load preferences"), "error");
+    } finally {
+      setPrefsLoading(false);
+    }
+  };
+
+  const updatePreference = async (patch: Partial<TrackingPreferences>) => {
+    const next = { ...prefs, ...patch };
+    setPrefs(next);
+    setPrefsSaving(true);
+    try {
+      const data = await apiFetch<{ trackingPreferences: TrackingPreferences }>(
+        "/api/tracking/toggle",
+        {
+          method: "POST",
+          body: patch,
+        }
+      );
+      if (data?.trackingPreferences) {
+        setPrefs(data.trackingPreferences);
+      }
+      showToast("Preferences updated", "success");
+    } catch (err) {
+      setPrefs(prefs);
+      showToast(getErrorMessage(err, "Failed to save preferences"), "error");
+    } finally {
+      setPrefsSaving(false);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -33,266 +153,415 @@ export default function Navbar() {
     }
   };
 
+  if (isAuthRoute) {
+    return null;
+  }
+
+  const navItems = [
+    { name: "Dashboard", shortName: "Home", href: "/", icon: LayoutDashboard },
+    { name: "My Library", shortName: "Library", href: "/library", icon: Library },
+    { name: "Search & Add", shortName: "Search", href: "/search", icon: Search },
+    { name: "Collections", shortName: "Lists", href: "/collections", icon: FolderHeart },
+    { name: "Analytics & Stats", shortName: "Stats", href: "/stats", icon: BarChart3 },
+  ];
+
+  const isNavItemActive = (href: string) => {
+    if (href === "/") return pathname === "/";
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
+  const accountTitle = user?.name?.trim() || user?.email?.split("@")[0] || "Account";
+  const accountSubtitle = user?.email || "Signed in";
+
   return (
     <>
       {/* Desktop Sidebar */}
       <aside
-        style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          bottom: 0,
-          width: "260px",
-          background: "var(--bg-sidebar)",
-          borderRight: "1px solid var(--border-subtle)",
-          display: "flex",
-          flexDirection: "column",
-          padding: "24px 16px",
-          zIndex: 40,
-        }}
         className="desktop-sidebar"
+        data-collapsed={collapsed ? "true" : "false"}
+        aria-label="Primary navigation"
       >
-        {/* Logo */}
-        <Link
-          href="/"
+        {/* Wordmark & Collapse Toggle */}
+        <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "12px",
-            textDecoration: "none",
-            marginBottom: "36px",
-            padding: "0 8px",
+            justifyContent: collapsed ? "center" : "space-between",
+            gap: "8px",
+            padding: collapsed ? "2px 0 18px 0" : "2px 8px 18px 8px",
+            marginBottom: "8px",
+            borderBottom: "1px solid var(--border-subtle)",
           }}
         >
-          <div
-            style={{
-              width: "40px",
-              height: "40px",
-              borderRadius: "12px",
-              background: "var(--accent-gradient)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              boxShadow: "0 0 20px rgba(139, 92, 246, 0.4)",
-            }}
-          >
-            <Layers size={22} color="#fff" />
-          </div>
-          <div>
-            <h2
+          {!collapsed && (
+            <Link
+              href="/"
               style={{
-                fontSize: "1.25rem",
-                fontWeight: 800,
-                color: "#fff",
-                lineHeight: 1.1,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                textDecoration: "none",
               }}
             >
-              Media<span className="gradient-text">Locker</span>
-            </h2>
-            <p
-              style={{
-                fontSize: "0.7rem",
-                color: "var(--text-dim)",
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-              }}
-            >
-              Universal Tracker
-            </p>
-          </div>
-        </Link>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: "8px",
+                  height: "18px",
+                  borderRadius: "2px",
+                  background: "var(--accent)",
+                  display: "inline-block",
+                }}
+              />
+              <span
+                style={{
+                  fontFamily: "var(--font-heading)",
+                  fontSize: "1.125rem",
+                  fontWeight: 700,
+                  letterSpacing: "-0.02em",
+                  color: "var(--text-main)",
+                }}
+              >
+                MLocker
+              </span>
+            </Link>
+          )}
 
-        {/* Main Navigation */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "auto" }}>
-          <span
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="btn-ghost"
             style={{
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              color: "var(--text-dim)",
-              padding: "0 12px 6px 12px",
+              padding: "6px",
+              color: "var(--text-muted)",
             }}
           >
-            Navigation
-          </span>
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        </div>
+
+        {/* Navigation Links */}
+        <nav
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "4px",
+            marginBottom: "auto",
+            marginTop: "6px",
+          }}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const active = isNavItemActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "12px",
-                  padding: "10px 14px",
-                  borderRadius: "var(--radius-sm)",
-                  fontSize: "0.92rem",
-                  fontWeight: isActive ? 600 : 500,
-                  color: isActive ? "#fff" : "var(--text-muted)",
-                  background: isActive
-                    ? "linear-gradient(90deg, rgba(139, 92, 246, 0.2) 0%, rgba(6, 182, 212, 0.1) 100%)"
-                    : "transparent",
-                  border: isActive ? "1px solid rgba(139, 92, 246, 0.4)" : "1px solid transparent",
-                  textDecoration: "none",
-                  transition: "all 0.2s ease",
-                }}
+                className="sidebar-nav-link"
+                data-active={active ? "true" : "false"}
+                title={item.name}
+                aria-label={item.name}
               >
                 <Icon
-                  size={18}
-                  color={isActive ? "var(--accent-cyan)" : "currentColor"}
+                  size={17}
+                  style={{
+                    color: active ? "var(--accent)" : "currentColor",
+                    flexShrink: 0,
+                  }}
                 />
-                {item.name}
+                {!collapsed && <span>{item.name}</span>}
               </Link>
             );
           })}
-        </div>
+        </nav>
 
-        {/* User Card / Login Footer */}
+        {/* Account, Settings & Logout Footer */}
         <div
-          className="glass-panel"
           style={{
-            padding: "12px",
+            borderTop: "1px solid var(--border-subtle)",
+            paddingTop: "12px",
+            marginTop: "12px",
             display: "flex",
+            flexDirection: collapsed ? "column" : "row",
             alignItems: "center",
-            gap: "12px",
-            marginTop: "16px",
+            gap: collapsed ? "8px" : "6px",
           }}
         >
           <Link
             href="/login"
+            title={user?.email ? `${accountTitle} (${user.email})` : "Account"}
             style={{
               display: "flex",
               alignItems: "center",
-              gap: "12px",
+              gap: "10px",
               flex: 1,
               minWidth: 0,
               textDecoration: "none",
+              padding: collapsed ? "6px" : "6px 8px",
+              borderRadius: "var(--radius-control)",
+              justifyContent: collapsed ? "center" : "flex-start",
             }}
           >
             <div
               style={{
-                width: "36px",
-                height: "36px",
+                width: "30px",
+                height: "30px",
                 borderRadius: "50%",
-                background: "rgba(255, 255, 255, 0.08)",
-                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-elevated)",
+                border: "1px solid var(--divider)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 flexShrink: 0,
+                color: "var(--text-secondary)",
               }}
             >
-              <UserIcon size={18} color="var(--accent-cyan)" />
+              <UserIcon size={15} />
             </div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p
-                style={{
-                  fontSize: "0.85rem",
-                  fontWeight: 600,
-                  color: "#fff",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                My Locker
-              </p>
-              <p style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>
-                Local Vault
-              </p>
-            </div>
+            {!collapsed && (
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p
+                  style={{
+                    fontSize: "0.8125rem",
+                    fontWeight: 600,
+                    color: "var(--text-main)",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {accountTitle}
+                </p>
+                <p
+                  style={{
+                    fontSize: "0.72rem",
+                    color: "var(--text-muted)",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {accountSubtitle}
+                </p>
+              </div>
+            )}
           </Link>
+
+          <button
+            type="button"
+            onClick={openPreferences}
+            title="Preferences"
+            aria-label="Preferences"
+            className="btn-ghost"
+            style={{ padding: "7px", color: "var(--text-muted)" }}
+          >
+            <Settings size={16} />
+          </button>
 
           <button
             type="button"
             onClick={handleLogout}
             title="Log Out"
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "var(--text-muted)",
-              cursor: "pointer",
-              padding: "6px",
-              borderRadius: "6px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              transition: "all 0.15s",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.color = "var(--status-dropped)";
-              e.currentTarget.style.background = "rgba(248, 113, 113, 0.12)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.color = "var(--text-muted)";
-              e.currentTarget.style.background = "transparent";
-            }}
+            aria-label="Log Out"
+            className="btn-ghost"
+            style={{ padding: "7px", color: "var(--text-muted)" }}
           >
             <LogOut size={16} />
           </button>
         </div>
       </aside>
 
-      {/* Mobile Top Header */}
-      <header
-        style={{
-          display: "none",
-          position: "sticky",
-          top: 0,
-          zIndex: 50,
-          background: "rgba(13, 15, 24, 0.9)",
-          backdropFilter: "blur(12px)",
-          borderBottom: "1px solid var(--border-subtle)",
-          padding: "12px 16px",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-        className="mobile-header"
-      >
-        <Link href="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none" }}>
-          <div
+      {/* Mobile Compact Header */}
+      <header className="mobile-top-bar">
+        <Link
+          href="/"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            textDecoration: "none",
+          }}
+        >
+          <span
+            aria-hidden="true"
             style={{
-              width: "32px",
-              height: "32px",
-              borderRadius: "10px",
-              background: "var(--accent-gradient)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              width: "7px",
+              height: "16px",
+              borderRadius: "2px",
+              background: "var(--accent)",
+              display: "inline-block",
+            }}
+          />
+          <span
+            style={{
+              fontFamily: "var(--font-heading)",
+              fontWeight: 700,
+              fontSize: "1.05rem",
+              color: "var(--text-main)",
             }}
           >
-            <Layers size={18} color="#fff" />
-          </div>
-          <span style={{ fontWeight: 800, fontSize: "1.1rem", color: "#fff" }}>
-            Media<span className="gradient-text">Locker</span>
+            MLocker
           </span>
         </Link>
-        <div style={{ display: "flex", gap: "10px" }}>
-          <Link href="/search" className="btn-icon">
-            <Search size={18} />
+
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <Link
+            href="/login"
+            className="btn-ghost"
+            style={{ padding: "6px 8px", fontSize: "0.78rem", color: "var(--text-secondary)" }}
+            title={accountTitle}
+            aria-label="Account"
+          >
+            <UserIcon size={16} />
+            <span style={{ maxWidth: "90px", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {accountTitle}
+            </span>
           </Link>
-          <Link href="/library" className="btn-icon">
-            <Layers size={18} />
-          </Link>
-          <Link href="/stats" className="btn-icon">
-            <BarChart3 size={18} />
-          </Link>
+          <button
+            type="button"
+            onClick={openPreferences}
+            className="btn-ghost"
+            style={{ padding: "6px" }}
+            title="Preferences"
+            aria-label="Preferences"
+          >
+            <Settings size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="btn-ghost"
+            style={{ padding: "6px" }}
+            title="Log Out"
+            aria-label="Log Out"
+          >
+            <LogOut size={16} />
+          </button>
         </div>
       </header>
 
-      <style jsx global>{`
-        @media (max-width: 1024px) {
-          .desktop-sidebar {
-            display: none !important;
-          }
-          .mobile-header {
-            display: flex !important;
-          }
-        }
-      `}</style>
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = isNavItemActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-label={item.name}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "3px",
+                textDecoration: "none",
+                color: active ? "var(--accent)" : "var(--text-muted)",
+                fontSize: "0.68rem",
+                fontWeight: active ? 600 : 500,
+              }}
+            >
+              <Icon size={18} />
+              <span>{item.shortName}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Tracking Preferences Dialog (backed by existing /api/tracking/toggle) */}
+      <Dialog
+        isOpen={isPrefsOpen}
+        onClose={() => setIsPrefsOpen(false)}
+        title="Tracking Preferences"
+        subtitle="Manage session tracking behavior for your account."
+        maxWidth="440px"
+      >
+        {prefsLoading ? (
+          <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>
+            Loading preferences...
+          </p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <label
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: "14px",
+                padding: "12px",
+                borderRadius: "var(--radius-control)",
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border-subtle)",
+                cursor: "pointer",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--text-main)" }}>
+                  Session Tracking Enabled
+                </div>
+                <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+                  Allow active focus time tracking on media detail pages.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={prefs.enabled}
+                disabled={prefsSaving}
+                onChange={(e) => updatePreference({ enabled: e.target.checked })}
+                style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px" }}
+              />
+            </label>
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: "14px",
+                padding: "12px",
+                borderRadius: "var(--radius-control)",
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border-subtle)",
+                cursor: "pointer",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--text-main)" }}>
+                  Auto-accumulate Game Hours
+                </div>
+                <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+                  Automatically add completed session time to game hours instead of prompting.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={prefs.autoAccumulateGameHours}
+                disabled={prefsSaving}
+                onChange={(e) =>
+                  updatePreference({ autoAccumulateGameHours: e.target.checked })
+                }
+                style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px" }}
+              />
+            </label>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)" }}>
+              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                Signed in as {user?.email || accountTitle}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsPrefsOpen(false)}
+                className="btn-secondary btn-sm"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        )}
+      </Dialog>
     </>
   );
 }

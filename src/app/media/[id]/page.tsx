@@ -11,6 +11,10 @@ import {
   Trash2,
   Film,
   ExternalLink,
+  PlusCircle,
+  Minus,
+  Plus,
+  AlertCircle,
 } from "lucide-react";
 import StatusBadge from "@/components/StatusBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -18,13 +22,21 @@ import ExternalSourceManager from "@/components/ExternalSourceManager";
 import ActiveSessionTracker from "@/components/ActiveSessionTracker";
 import ManualSessionModal from "@/components/ManualSessionModal";
 import SessionHistory from "@/components/SessionHistory";
+import WatchProviderBadge, {
+  getQuickSearchProviders,
+} from "@/components/WatchProviderBadge";
 import { useToast } from "@/components/Toast";
 import { Skeleton } from "@/components/Skeleton";
-import { getQuickSearchProviders } from "@/components/WatchProviderBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { UserMediaItem, Collection } from "@/lib/types";
-import { PlusCircle } from "lucide-react";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
+import {
+  extractStoredProviders,
+  getMediaTypeLabel,
+  normalizeMediaType,
+  parseGenres,
+} from "@/lib/media-display";
 
 export default function MediaDetailPage({
   params,
@@ -52,7 +64,7 @@ export default function MediaDetailPage({
   const [totalChapters, setTotalChapters] = useState<number | null>(null);
   const [hoursPlayed, setHoursPlayed] = useState<number>(0);
 
-  // Milestone 5: Session & Tracking State
+  // Session & Tracking State
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [historyRefreshTrigger, setHistoryRefreshTrigger] = useState(0);
   const [completedSessionPrompt, setCompletedSessionPrompt] = useState<{
@@ -61,7 +73,6 @@ export default function MediaDetailPage({
   } | null>(null);
   const [isProgressPromptOpen, setIsProgressPromptOpen] = useState(false);
 
-  // Active Session Complete Callback
   const handleActiveSessionComplete = (session: {
     id: string;
     activeSeconds: number;
@@ -73,7 +84,6 @@ export default function MediaDetailPage({
     }
   };
 
-  // Opt-in confirmation dialog message builder
   const getProgressPromptMessage = () => {
     if (!completedSessionPrompt || !item) return "";
     const mins = Math.round(completedSessionPrompt.activeSeconds / 60);
@@ -93,7 +103,6 @@ export default function MediaDetailPage({
     return `You completed an observed active session of ${mins} min(s). Would you like to update your progress?`;
   };
 
-  // Confirm progress increment handler (opt-in explicit action)
   const handleConfirmProgressIncrement = async () => {
     if (!completedSessionPrompt || !item) return;
 
@@ -122,7 +131,7 @@ export default function MediaDetailPage({
           hoursPlayed: updatedHours,
         },
       });
-      showToast("Media progress updated successfully", "success");
+      showToast("Media progress updated", "success");
     } catch (err) {
       console.error("Progress save error:", err);
       showToast(getErrorMessage(err, "Failed to save progress update"), "error");
@@ -132,9 +141,10 @@ export default function MediaDetailPage({
     }
   };
 
-  // Fetch Media Details & Collections
   const {
     loading,
+    error,
+    errorMessage,
     refetch: fetchData,
   } = useApi<{ item: UserMediaItem; collections: Collection[] }>(
     async (signal) => {
@@ -187,7 +197,7 @@ export default function MediaDetailPage({
         },
       });
       setItem(data.item);
-      showToast("Saved all changes successfully!", "success");
+      showToast("Changes saved", "success");
     } catch (err) {
       console.error("Save media error:", err);
       showToast(getErrorMessage(err, "Failed to save changes"), "error");
@@ -251,176 +261,184 @@ export default function MediaDetailPage({
     }
   };
 
-  if (loading) {
+  if (loading && !item) {
     return (
-      <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
-        <Skeleton width="140px" height="24px" style={{ marginBottom: "24px" }} />
-        <div
-          className="glass-panel"
-          style={{
-            padding: "32px",
-            borderRadius: "var(--radius-lg)",
-            display: "flex",
-            gap: "32px",
-            flexWrap: "wrap",
-            marginBottom: "32px",
-          }}
-        >
-          <Skeleton
-            width="220px"
-            height="320px"
-            borderRadius="var(--radius-md)"
-            style={{ flexShrink: 0 }}
-          />
-          <div style={{ flex: 1, minWidth: "280px", display: "flex", flexDirection: "column", gap: "16px" }}>
+      <div className="page-shell-narrow">
+        <Skeleton width="120px" height="20px" style={{ marginBottom: "20px" }} />
+        <div className="detail-hero">
+          <div className="detail-poster-frame skeleton" />
+          <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <Skeleton height="20px" width="160px" />
             <Skeleton height="36px" width="60%" />
-            <Skeleton height="20px" width="30%" />
-            <Skeleton height="80px" width="100%" />
-            <div style={{ marginTop: "auto", display: "flex", gap: "12px", paddingTop: "20px" }}>
-              <Skeleton height="40px" width="140px" />
-              <Skeleton height="40px" width="160px" />
+            <Skeleton height="72px" width="100%" />
+            <div style={{ marginTop: "auto", display: "flex", gap: "10px" }}>
+              <Skeleton height="36px" width="140px" />
+              <Skeleton height="36px" width="150px" />
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (error && !item) {
+    return (
+      <div className="page-shell-narrow">
+        <Link
+          href="/library"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            color: "var(--text-secondary)",
+            textDecoration: "none",
+            fontSize: "0.875rem",
+            marginBottom: "20px",
+          }}
+        >
+          <ArrowLeft size={15} /> Back to Library
+        </Link>
+        <EmptyState
+          icon={<AlertCircle size={20} style={{ color: "var(--status-dropped)" }} />}
+          title="Could not load media item"
+          description={errorMessage || "Unable to fetch details for this entry."}
+          action={
+            <button type="button" onClick={() => fetchData()} className="btn-secondary">
+              Retry
+            </button>
+          }
+        />
       </div>
     );
   }
 
   if (!item) {
     return (
-      <div style={{ textAlign: "center", padding: "100px 20px" }}>
-        <h2 style={{ color: "#fff", marginBottom: "12px" }}>Media Not Found</h2>
-        <Link href="/library" className="btn-primary">
-          Back to Library
-        </Link>
+      <div className="page-shell-narrow" style={{ paddingTop: "40px" }}>
+        <EmptyState
+          icon={<Film size={20} />}
+          title="Media Not Found"
+          description="This item may have been removed from your library."
+          action={
+            <Link href="/library" className="btn-primary">
+              Back to Library
+            </Link>
+          }
+        />
       </div>
     );
   }
 
-  // Parse genres
-  let genres: string[] = [];
-  if (item.genres) {
-    try {
-      const parsed = JSON.parse(item.genres);
-      if (Array.isArray(parsed)) genres = parsed;
-    } catch {
-      genres = [item.genres];
-    }
-  }
+  const normalizedType = normalizeMediaType(item.mediaType);
+  const genres = parseGenres(item.genres);
+  const storedProviders = extractStoredProviders(item);
+  const quickSearchProviders = getQuickSearchProviders(item.title, normalizedType);
 
   return (
-    <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
-      {/* Back button */}
+    <div className="page-shell-narrow">
       <Link
         href="/library"
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: "8px",
-          color: "var(--text-muted)",
+          gap: "6px",
+          color: "var(--text-secondary)",
           textDecoration: "none",
-          fontSize: "0.9rem",
-          fontWeight: 600,
-          marginBottom: "24px",
-          transition: "color 0.2s",
+          fontSize: "0.85rem",
+          fontWeight: 500,
+          marginBottom: "20px",
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.color = "#fff")}
-        onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text-muted)")}
       >
-        <ArrowLeft size={16} /> Back to Library
+        <ArrowLeft size={15} /> Back to Library
       </Link>
 
-      {/* Hero Card */}
-      <div
-        className="glass-panel"
-        style={{
-          borderRadius: "var(--radius-lg)",
-          overflow: "hidden",
-          position: "relative",
-          marginBottom: "36px",
-          display: "flex",
-          flexDirection: "row",
-          flexWrap: "wrap",
-          background: "linear-gradient(180deg, rgba(26, 30, 48, 0.8) 0%, rgba(13, 16, 26, 0.95) 100%)",
-        }}
-      >
-        {/* Poster Art */}
-        <div
-          style={{
-            position: "relative",
-            width: "300px",
-            minHeight: "420px",
-            backgroundColor: "#131625",
-            flexShrink: 0,
-          }}
-        >
+      {/* Hero Artwork + Information */}
+      <section className="detail-hero">
+        <div className="detail-poster-frame">
           {item.posterUrl ? (
             <Image
               src={item.posterUrl}
               alt={item.title}
               fill
               priority
-              sizes="300px"
+              sizes="(max-width: 720px) 210px, 240px"
               style={{ objectFit: "cover" }}
             />
           ) : (
-            <div
-              style={{
-                width: "100%",
-                height: "100%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--text-dim)",
-              }}
-            >
-              <Film size={60} />
+            <div className="media-card-fallback">
+              <Film size={32} />
+              <span style={{ fontSize: "0.8rem", fontWeight: 600 }}>{item.title}</span>
             </div>
           )}
         </div>
 
-        {/* Info Column */}
-        <div style={{ flex: 1, minWidth: "320px", padding: "36px", display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
             <span
               style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: "0.74rem",
                 textTransform: "uppercase",
-                fontSize: "0.75rem",
-                fontWeight: 700,
                 letterSpacing: "0.05em",
-                color: "var(--accent-cyan)",
-                background: "rgba(6, 182, 212, 0.12)",
-                padding: "3px 10px",
-                borderRadius: "6px",
+                color: "var(--accent)",
+                background: "var(--accent-soft)",
+                border: "1px solid var(--accent-border)",
+                padding: "2px 8px",
+                borderRadius: "4px",
               }}
             >
-              {item.mediaType}
+              {getMediaTypeLabel(normalizedType)}
             </span>
             {item.year && (
-              <span style={{ fontSize: "0.9rem", color: "var(--text-dim)", fontWeight: 600 }}>
+              <span
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "0.82rem",
+                  color: "var(--text-secondary)",
+                }}
+              >
                 {item.year}
               </span>
             )}
             <StatusBadge status={status} />
+            {rating !== "" && Number(rating) > 0 && (
+              <span
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "0.82rem",
+                  color: "var(--accent)",
+                  fontWeight: 600,
+                }}
+              >
+                ★ {rating}
+              </span>
+            )}
           </div>
 
-          <h1 style={{ fontSize: "2.4rem", fontWeight: 800, color: "#fff", lineHeight: 1.15, marginBottom: "12px" }}>
+          <h1
+            style={{
+              fontSize: "clamp(1.5rem, 1.3rem + 0.9vw, 2.1rem)",
+              fontWeight: 700,
+              color: "var(--text-main)",
+              lineHeight: 1.2,
+              marginBottom: "10px",
+            }}
+          >
             {item.title}
           </h1>
 
-          {/* Genres pills */}
           {genres.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "20px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "16px" }}>
               {genres.map((g) => (
                 <span
                   key={g}
                   style={{
-                    fontSize: "0.78rem",
-                    color: "var(--text-muted)",
-                    background: "rgba(255, 255, 255, 0.05)",
+                    fontSize: "0.75rem",
+                    color: "var(--text-secondary)",
+                    background: "var(--bg-elevated)",
                     border: "1px solid var(--border-subtle)",
-                    padding: "4px 10px",
-                    borderRadius: "9999px",
+                    padding: "3px 9px",
+                    borderRadius: "4px",
                   }}
                 >
                   {g}
@@ -429,126 +447,431 @@ export default function MediaDetailPage({
             </div>
           )}
 
-          {/* Overview text */}
           {item.overview && (
             <p
               style={{
-                fontSize: "0.95rem",
+                fontSize: "0.9rem",
                 lineHeight: 1.6,
-                color: "var(--text-muted)",
-                marginBottom: "28px",
-                maxWidth: "700px",
+                color: "var(--text-secondary)",
+                marginBottom: "20px",
+                maxWidth: "68ch",
               }}
             >
               {item.overview}
             </p>
           )}
 
-          {/* Direct Streaming & Storefront Searches */}
-          <div style={{ marginBottom: "24px" }}>
+          {/* Stored Providers (only rendered if saved on this item) */}
+          {storedProviders.length > 0 && (
+            <div style={{ marginBottom: "16px" }}>
+              <span
+                style={{
+                  fontSize: "0.74rem",
+                  fontWeight: 600,
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                  display: "block",
+                  marginBottom: "6px",
+                }}
+              >
+                Saved Providers
+              </span>
+              <WatchProviderBadge
+                providers={storedProviders}
+                title={item.title}
+                mediaType={normalizedType}
+                showQuickSearch={false}
+              />
+            </div>
+          )}
+
+          {/* Direct Storefront / Streaming Searches */}
+          <div style={{ marginBottom: "20px" }}>
             <span
               style={{
-                fontSize: "0.78rem",
-                fontWeight: 700,
-                color: "var(--text-dim)",
+                fontSize: "0.74rem",
+                fontWeight: 600,
+                color: "var(--text-muted)",
                 textTransform: "uppercase",
-                letterSpacing: "0.06em",
+                letterSpacing: "0.05em",
                 display: "block",
-                marginBottom: "10px",
+                marginBottom: "8px",
               }}
             >
-              {item.mediaType === "game"
-                ? "Play / Storefront Searches"
-                : item.mediaType === "manga" || item.mediaType === "novel"
-                ? "Read / Book Storefronts & Catalogs"
-                : "Watch / Search on Streaming Services"}
+              {normalizedType === "game"
+                ? "Search Storefronts"
+                : normalizedType === "manga" || normalizedType === "novel"
+                ? "Search Catalogs & Storefronts"
+                : "Search Streaming Services"}
             </span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {getQuickSearchProviders(item.title, item.mediaType).map((provider) => (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              {quickSearchProviders.map((provider) => (
                 <a
                   key={provider.name}
                   href={provider.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "7px 13px",
-                    borderRadius: "6px",
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    textDecoration: "none",
-                    color: provider.color,
-                    background: provider.bg,
-                    border: `1px solid ${provider.border}`,
-                    transition: "all 0.15s ease",
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = "translateY(-1px)";
-                    e.currentTarget.style.boxShadow = "0 4px 12px rgba(0,0,0,0.3)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = "translateY(0)";
-                    e.currentTarget.style.boxShadow = "none";
-                  }}
+                  className="btn-secondary btn-sm"
+                  style={{ fontSize: "0.78rem", padding: "5px 10px" }}
                 >
                   <span>{provider.label}</span>
-                  <ExternalLink size={12} opacity={0.7} />
+                  <ExternalLink size={11} style={{ color: "var(--text-muted)" }} />
                 </a>
               ))}
             </div>
           </div>
 
-          {/* Quick Favorite & Delete actions */}
-          <div style={{ marginTop: "auto", display: "flex", alignItems: "center", gap: "12px", paddingTop: "20px" }}>
+          <div
+            style={{
+              marginTop: "auto",
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "10px",
+              paddingTop: "14px",
+              borderTop: "1px solid var(--border-subtle)",
+            }}
+          >
             <button
+              type="button"
               onClick={handleToggleFavorite}
-              className="btn-secondary"
-              style={{
-                color: isFavorite ? "var(--accent-pink)" : "var(--text-muted)",
-                borderColor: isFavorite ? "rgba(236, 72, 153, 0.4)" : "var(--border-subtle)",
-              }}
+              className="btn-secondary btn-sm"
+              style={
+                isFavorite
+                  ? {
+                      color: "var(--accent)",
+                      borderColor: "var(--accent-border)",
+                      background: "var(--accent-soft)",
+                    }
+                  : undefined
+              }
             >
-              <Heart size={16} fill={isFavorite ? "currentColor" : "none"} />
+              <Heart size={14} fill={isFavorite ? "currentColor" : "none"} />
               {isFavorite ? "Favorited" : "Add to Favorites"}
             </button>
 
             <button
+              type="button"
               onClick={() => setIsConfirmOpen(true)}
-              className="btn-secondary"
-              style={{ color: "var(--status-dropped)", borderColor: "rgba(248, 113, 113, 0.3)" }}
+              className="btn-danger btn-sm"
             >
-              <Trash2 size={16} /> Remove from Vault
+              <Trash2 size={14} /> Remove from Library
             </button>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* External Sources & Destinations */}
+      {/* Personal Tracking & Journal */}
+      <section
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+          gap: "20px",
+          marginBottom: "28px",
+        }}
+      >
+        {/* Status, Rating & Media-Specific Progress */}
+        <div className="surface-card" style={{ padding: "22px" }}>
+          <h2 style={{ fontSize: "1.0625rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "16px" }}>
+            Personal Tracking
+          </h2>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div>
+              <label className="field-label">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="select-control"
+              >
+                <option value="plan_to_consume">
+                  {normalizedType === "game"
+                    ? "Plan to Play"
+                    : normalizedType === "manga" || normalizedType === "novel"
+                    ? "Plan to Read"
+                    : "Plan to Watch"}
+                </option>
+                <option value="in_progress">
+                  {normalizedType === "game"
+                    ? "Playing"
+                    : normalizedType === "manga" || normalizedType === "novel"
+                    ? "Reading"
+                    : "Watching"}
+                </option>
+                <option value="completed">
+                  {normalizedType === "movie" ? "Watched" : "Completed"}
+                </option>
+                <option value="on_hold">On Hold</option>
+                <option value="dropped">Dropped</option>
+              </select>
+            </div>
+
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+                <label className="field-label" style={{ marginBottom: 0 }}>
+                  Personal Rating
+                </label>
+                <span
+                  style={{
+                    fontSize: "0.85rem",
+                    fontFamily: "var(--font-mono)",
+                    fontWeight: 600,
+                    color: rating !== "" ? "var(--accent)" : "var(--text-muted)",
+                  }}
+                >
+                  {rating !== "" ? `★ ${rating} / 10` : "Not rated"}
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                step="0.1"
+                value={rating === "" ? 0 : rating}
+                onChange={(e) =>
+                  setRating(Number(e.target.value) === 0 ? "" : Number(e.target.value))
+                }
+                style={{ width: "100%", accentColor: "var(--accent)", cursor: "pointer" }}
+              />
+            </div>
+
+            {/* Media-specific progress controls */}
+            {normalizedType === "movie" && (
+              <p
+                style={{
+                  fontSize: "0.82rem",
+                  color: "var(--text-secondary)",
+                  padding: "10px 12px",
+                  background: "var(--bg-main)",
+                  border: "1px solid var(--border-subtle)",
+                  borderRadius: "var(--radius-control)",
+                }}
+              >
+                Movies are tracked by completion status (`Watched` / `Plan to Watch`) and optional active watch sessions below.
+              </p>
+            )}
+
+            {normalizedType === "game" && (
+              <div>
+                <label className="field-label">Total Hours Played</label>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={hoursPlayed}
+                    onChange={(e) => setHoursPlayed(parseFloat(e.target.value) || 0)}
+                    className="input-control"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHoursPlayed(Math.round((hoursPlayed + 1) * 10) / 10)
+                    }
+                    className="btn-secondary btn-sm"
+                  >
+                    +1h
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {(normalizedType === "anime" || normalizedType === "tv") && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label className="field-label">Episodes Watched</label>
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <button
+                      type="button"
+                      onClick={() => setWatchedEpisodes(Math.max(0, watchedEpisodes - 1))}
+                      className="btn-icon"
+                      aria-label="Decrease watched episodes"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max={totalEpisodes || undefined}
+                      value={watchedEpisodes}
+                      onChange={(e) =>
+                        setWatchedEpisodes(parseInt(e.target.value, 10) || 0)
+                      }
+                      className="input-control"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setWatchedEpisodes(watchedEpisodes + 1)}
+                      className="btn-icon"
+                      aria-label="Increase watched episodes"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="field-label">Total Episodes</label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Unknown"
+                    value={totalEpisodes ?? ""}
+                    onChange={(e) =>
+                      setTotalEpisodes(
+                        e.target.value === "" ? null : parseInt(e.target.value, 10) || null
+                      )
+                    }
+                    className="input-control"
+                  />
+                </div>
+              </div>
+            )}
+
+            {(normalizedType === "manga" || normalizedType === "novel") && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+                <div>
+                  <label className="field-label">Chapters Read</label>
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <button
+                      type="button"
+                      onClick={() => setReadChapters(Math.max(0, readChapters - 1))}
+                      className="btn-icon"
+                      aria-label="Decrease read chapters"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <input
+                      type="number"
+                      min="0"
+                      max={totalChapters || undefined}
+                      value={readChapters}
+                      onChange={(e) =>
+                        setReadChapters(parseInt(e.target.value, 10) || 0)
+                      }
+                      className="input-control"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setReadChapters(readChapters + 1)}
+                      className="btn-icon"
+                      aria-label="Increase read chapters"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="field-label">Total Chapters</label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Unknown"
+                    value={totalChapters ?? ""}
+                    onChange={(e) =>
+                      setTotalChapters(
+                        e.target.value === "" ? null : parseInt(e.target.value, 10) || null
+                      )
+                    }
+                    className="input-control"
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="btn-primary"
+              style={{ justifyContent: "center", marginTop: "4px" }}
+            >
+              <Save size={15} />
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </div>
+
+        {/* Review & Collections */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div className="surface-card" style={{ padding: "22px", flex: 1, display: "flex", flexDirection: "column" }}>
+            <h2 style={{ fontSize: "1.0625rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "12px" }}>
+              Notes &amp; Review
+            </h2>
+            <textarea
+              rows={5}
+              placeholder="Write notes, quotes, or review impressions..."
+              value={review}
+              onChange={(e) => setReview(e.target.value)}
+              className="input-control"
+              style={{ resize: "vertical", lineHeight: 1.5, marginBottom: "14px", flex: 1 }}
+            />
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+              className="btn-secondary"
+              style={{ width: "100%", justifyContent: "center" }}
+            >
+              <Save size={15} /> Save Notes
+            </button>
+          </div>
+
+          <div className="surface-card" style={{ padding: "20px" }}>
+            <h3 style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--text-main)", marginBottom: "10px" }}>
+              Collections
+            </h3>
+            {collections.length > 0 ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                {collections.map((col) => {
+                  const isIn = Boolean(col.items?.some((ci) => ci.userMediaId === id));
+                  return (
+                    <button
+                      key={col.id}
+                      type="button"
+                      onClick={() => handleToggleCollection(col.id, isIn)}
+                      className="card-action-btn"
+                      data-active={isIn ? "true" : "false"}
+                      style={{ height: "30px", padding: "0 10px", fontSize: "0.8rem" }}
+                    >
+                      {col.name} {isIn ? "✓" : "+"}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                No collections created yet. Create one in Collections to organize titles.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* External Sources */}
       <ExternalSourceManager
         mediaId={item.id}
         mediaTitle={item.title}
         initialSources={item.sources || []}
       />
 
-      {/* Milestone 5: Active Tracking & Session History Section */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "24px", marginBottom: "36px" }}>
+      {/* Session Tracking & History */}
+      <section style={{ display: "flex", flexDirection: "column", gap: "18px", marginBottom: "28px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
           <div>
-            <h2 style={{ fontSize: "1.3rem", fontWeight: 700, color: "#fff" }}>
-              Session Engine & Activity Tracking
+            <h2 style={{ fontSize: "1.0625rem", fontWeight: 600, color: "var(--text-main)" }}>
+              Activity Tracking
             </h2>
-            <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", marginTop: "2px" }}>
-              Track observed focus engagement in real-time or log retroactive media sessions.
+            <p style={{ fontSize: "0.8125rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+              Track active focus time or record a retroactive session.
             </p>
           </div>
           <button
+            type="button"
             onClick={() => setIsManualModalOpen(true)}
-            className="btn-secondary"
-            style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
+            className="btn-secondary btn-sm"
           >
-            <PlusCircle size={16} /> Log Retroactive Session
+            <PlusCircle size={14} /> Log Manual Session
           </button>
         </div>
 
@@ -565,233 +888,13 @@ export default function MediaDetailPage({
           mediaTitle={item.title}
           refreshTrigger={historyRefreshTrigger}
         />
-      </div>
-
-      {/* Interactive Tracking Control Center */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          gap: "28px",
-          marginBottom: "40px",
-        }}
-      >
-        {/* Status, Score & Progress Box */}
-        <div className="glass-panel" style={{ padding: "28px", borderRadius: "var(--radius-lg)" }}>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "20px" }}>
-            Track Your Progress
-          </h3>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-            {/* Status Picker */}
-            <div>
-              <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "8px" }}>
-                Consumption Status
-              </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="select-control"
-              >
-                <option value="plan_to_consume">Plan to Watch / Play</option>
-                <option value="in_progress">Currently In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="on_hold">On Hold</option>
-                <option value="dropped">Dropped</option>
-              </select>
-            </div>
-
-            {/* Personal Rating */}
-            <div>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                  Personal Rating
-                </label>
-                <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "#facc15" }}>
-                  {rating !== "" ? `★ ${rating} / 10` : "Not rated"}
-                </span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="10"
-                step="0.5"
-                value={rating === "" ? 0 : rating}
-                onChange={(e) => setRating(Number(e.target.value) === 0 ? "" : Number(e.target.value))}
-                style={{ width: "100%", accentColor: "#facc15", cursor: "pointer" }}
-              />
-            </div>
-
-            {/* Progress Steppers based on mediaType */}
-            {item.mediaType === "game" && (
-              <div>
-                <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "8px" }}>
-                  Total Hours Played
-                </label>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={hoursPlayed}
-                    onChange={(e) => setHoursPlayed(parseFloat(e.target.value) || 0)}
-                    className="input-control"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setHoursPlayed(Math.round((hoursPlayed + 1) * 10) / 10)}
-                    className="btn-secondary"
-                    style={{ flexShrink: 0, padding: "0 18px" }}
-                  >
-                    +1 Hr
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(item.mediaType === "anime" || item.mediaType === "tv") && (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                    Episodes Watched
-                  </label>
-                  <span style={{ fontSize: "0.85rem", color: "var(--text-dim)" }}>
-                    {watchedEpisodes} / {totalEpisodes || "?"} ep
-                  </span>
-                </div>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <input
-                    type="number"
-                    min="0"
-                    max={totalEpisodes || undefined}
-                    value={watchedEpisodes}
-                    onChange={(e) => setWatchedEpisodes(parseInt(e.target.value, 10) || 0)}
-                    className="input-control"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setWatchedEpisodes(watchedEpisodes + 1)}
-                    className="btn-secondary"
-                    style={{ flexShrink: 0, padding: "0 18px" }}
-                  >
-                    +1 Ep
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(item.mediaType === "manga" || item.mediaType === "novel") && (
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)" }}>
-                    Chapters Read
-                  </label>
-                  <span style={{ fontSize: "0.85rem", color: "var(--text-dim)" }}>
-                    {readChapters} / {totalChapters || "?"} ch
-                  </span>
-                </div>
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <input
-                    type="number"
-                    min="0"
-                    max={totalChapters || undefined}
-                    value={readChapters}
-                    onChange={(e) => setReadChapters(parseInt(e.target.value, 10) || 0)}
-                    className="input-control"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setReadChapters(readChapters + 1)}
-                    className="btn-secondary"
-                    style={{ flexShrink: 0, padding: "0 18px" }}
-                  >
-                    +1 Ch
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="btn-primary"
-              style={{ marginTop: "10px", justifyContent: "center", padding: "12px" }}
-            >
-              <Save size={16} />
-              {saving ? "Saving Changes..." : "Save Progress & Rating"}
-            </button>
-          </div>
-        </div>
-
-        {/* Review & Custom Collections Column */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-          {/* Personal Review Box */}
-          <div className="glass-panel" style={{ padding: "28px", borderRadius: "var(--radius-lg)", flex: 1 }}>
-            <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "14px" }}>
-              Personal Journal & Review
-            </h3>
-            <textarea
-              rows={6}
-              placeholder="Write down memorable quotes, analysis, critique, or reflections..."
-              value={review}
-              onChange={(e) => setReview(e.target.value)}
-              className="input-control"
-              style={{ resize: "vertical", lineHeight: 1.5, marginBottom: "16px" }}
-            />
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="btn-secondary"
-              style={{ width: "100%", justifyContent: "center" }}
-            >
-              <Save size={16} /> Save Journal Entry
-            </button>
-          </div>
-
-          {/* Add to Custom Collections */}
-          <div className="glass-panel" style={{ padding: "24px", borderRadius: "var(--radius-lg)" }}>
-            <h4 style={{ fontSize: "1rem", fontWeight: 700, color: "#fff", marginBottom: "12px" }}>
-              Custom Collections
-            </h4>
-            {collections.length > 0 ? (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                {collections.map((col) => {
-                  const isIn = Boolean(col.items?.some((ci) => ci.userMediaId === id));
-                  return (
-                    <button
-                      key={col.id}
-                      onClick={() => handleToggleCollection(col.id, isIn)}
-                      style={{
-                        padding: "6px 12px",
-                        borderRadius: "9999px",
-                        fontSize: "0.8rem",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        transition: "all 0.2s",
-                        background: isIn ? "rgba(139, 92, 246, 0.2)" : "rgba(255, 255, 255, 0.04)",
-                        color: isIn ? "var(--accent-purple)" : "var(--text-muted)",
-                        border: isIn ? "1px solid var(--accent-purple)" : "1px solid var(--border-subtle)",
-                      }}
-                    >
-                      {col.name} {isIn ? "✓" : "+"}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p style={{ fontSize: "0.85rem", color: "var(--text-dim)" }}>
-                No collections created yet. Create one in the Collections tab!
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
+      </section>
 
       <ConfirmDialog
         isOpen={isConfirmOpen}
         title="Remove from Library"
-        message={`Are you sure you want to remove "${item.title}" from your library? All associated ratings, notes, and progress logs will be permanently deleted.`}
-        confirmText="Remove from Library"
+        message={`Are you sure you want to remove "${item.title}" from your library? All associated ratings, notes, and session logs will be deleted.`}
+        confirmText="Remove Title"
         confirmVariant="danger"
         loading={deleting}
         onConfirm={executeDelete}
@@ -814,13 +917,13 @@ export default function MediaDetailPage({
         onSessionCreated={() => setHistoryRefreshTrigger((prev) => prev + 1)}
       />
 
-      {/* Opt-In Media Progress Confirmation Dialog */}
       <ConfirmDialog
         isOpen={isProgressPromptOpen && Boolean(completedSessionPrompt)}
         title="Update Media Progress?"
         message={getProgressPromptMessage()}
         confirmText="Confirm Update"
         cancelText="Keep Unchanged"
+        confirmVariant="primary"
         onConfirm={handleConfirmProgressIncrement}
         onCancel={() => {
           setIsProgressPromptOpen(false);

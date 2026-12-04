@@ -1,36 +1,58 @@
 "use client";
 
 import { useState } from "react";
-import { FolderHeart, Plus, Trash2, X, Loader2 } from "lucide-react";
+import Image from "next/image";
+import {
+  FolderHeart,
+  Plus,
+  Trash2,
+  Edit2,
+  Loader2,
+  AlertCircle,
+} from "lucide-react";
 import MediaCard from "@/components/MediaCard";
+import EditMediaModal from "@/components/EditMediaModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { MediaGrid } from "@/components/ui/MediaGrid";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/Toast";
 import { Skeleton, MediaCardSkeleton } from "@/components/Skeleton";
-import { Collection } from "@/lib/types";
+import { Collection, UserMediaItem } from "@/lib/types";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 
 export default function CollectionsPage() {
   const { showToast } = useToast();
   const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
+  const [selectedEditItem, setSelectedEditItem] = useState<UserMediaItem | null>(null);
 
-  // New Collection Modal
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [newColName, setNewColName] = useState("");
-  const [newColDesc, setNewColDesc] = useState("");
-  const [creating, setCreating] = useState(false);
+  // Create / Edit Collection Modal
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingCollection, setEditingCollection] = useState<Collection | null>(null);
+  const [colName, setColName] = useState("");
+  const [colDesc, setColDesc] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   // Delete Confirm Dialog
-  const [collectionToDelete, setCollectionToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [collectionToDelete, setCollectionToDelete] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const {
     data: collectionsData,
     loading,
+    error,
+    errorMessage,
     refetch: fetchCollections,
   } = useApi<Collection[]>(
     async (signal) => {
-      const data = await apiFetch<{ collections: Collection[] }>("/api/collections", { signal });
+      const data = await apiFetch<{ collections: Collection[] }>("/api/collections", {
+        signal,
+      });
       return data.collections || [];
     },
     [],
@@ -58,28 +80,51 @@ export default function CollectionsPage() {
 
   const collections = collectionsData || [];
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingCollection(null);
+    setColName("");
+    setColDesc("");
+    setIsFormOpen(true);
+  };
+
+  const openEditModal = (col: Collection) => {
+    setEditingCollection(col);
+    setColName(col.name);
+    setColDesc(col.description || "");
+    setIsFormOpen(true);
+  };
+
+  const handleSaveCollection = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newColName.trim()) return;
-    setCreating(true);
+    if (!colName.trim()) return;
+    setSubmitting(true);
     try {
-      await apiFetch("/api/collections", {
-        method: "POST",
-        body: {
-          name: newColName.trim(),
-          description: newColDesc.trim() || null,
-        },
-      });
-      showToast(`Created collection "${newColName.trim()}"!`, "success");
-      setNewColName("");
-      setNewColDesc("");
-      setIsCreateOpen(false);
+      if (editingCollection) {
+        await apiFetch(`/api/collections/${editingCollection.id}`, {
+          method: "PATCH",
+          body: {
+            name: colName.trim(),
+            description: colDesc.trim() || null,
+          },
+        });
+        showToast(`Updated "${colName.trim()}"`, "success");
+      } else {
+        await apiFetch("/api/collections", {
+          method: "POST",
+          body: {
+            name: colName.trim(),
+            description: colDesc.trim() || null,
+          },
+        });
+        showToast(`Created collection "${colName.trim()}"`, "success");
+      }
+      setIsFormOpen(false);
       fetchCollections();
     } catch (err) {
-      console.error("Create collection error:", err);
-      showToast(getErrorMessage(err, "Failed to create collection"), "error");
+      console.error("Save collection error:", err);
+      showToast(getErrorMessage(err, "Failed to save collection"), "error");
     } finally {
-      setCreating(false);
+      setSubmitting(false);
     }
   };
 
@@ -87,7 +132,9 @@ export default function CollectionsPage() {
     if (!collectionToDelete) return;
     setDeleting(true);
     try {
-      await apiFetch(`/api/collections/${collectionToDelete.id}`, { method: "DELETE" });
+      await apiFetch(`/api/collections/${collectionToDelete.id}`, {
+        method: "DELETE",
+      });
       showToast(`Deleted collection "${collectionToDelete.name}"`, "info");
       setCollectionToDelete(null);
       fetchCollections();
@@ -100,256 +147,344 @@ export default function CollectionsPage() {
   };
 
   return (
-    <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
-      {/* Top Header */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "16px",
-          marginBottom: "32px",
-        }}
-      >
-        <div>
-          <h1 style={{ fontSize: "2.2rem", fontWeight: 800, color: "#fff", marginBottom: "4px" }}>
-            Custom <span className="gradient-text">Collections</span>
-          </h1>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.95rem" }}>
-            Curate personalized watchlists, reading stacks, and gaming franchises.
-          </p>
-        </div>
-
-        <button
-          onClick={() => setIsCreateOpen(true)}
-          className="btn-primary"
-          style={{ padding: "10px 20px" }}
-        >
-          <Plus size={16} /> New Collection
-        </button>
-      </div>
+    <div className="page-shell">
+      <PageHeader
+        title="Collections"
+        subtitle="Curated shelves for series, marathons, and reading lists."
+        actions={
+          <button type="button" onClick={openCreateModal} className="btn-primary">
+            <Plus size={16} /> New Collection
+          </button>
+        }
+      />
 
       {loading && collections.length === 0 ? (
-        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", gap: "28px" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            <Skeleton height="70px" />
-            <Skeleton height="70px" />
-            <Skeleton height="70px" />
+        <div className="collections-layout">
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <Skeleton height="64px" />
+            <Skeleton height="64px" />
+            <Skeleton height="64px" />
           </div>
-          <div className="glass-panel" style={{ padding: "32px", minHeight: "360px" }}>
-            <Skeleton height="36px" width="40%" style={{ marginBottom: "16px" }} />
-            <Skeleton height="18px" width="60%" style={{ marginBottom: "32px" }} />
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "20px" }}>
+          <div className="surface-card" style={{ padding: "24px" }}>
+            <Skeleton height="28px" width="38%" style={{ marginBottom: "10px" }} />
+            <Skeleton height="16px" width="56%" style={{ marginBottom: "24px" }} />
+            <MediaGrid>
               <MediaCardSkeleton />
               <MediaCardSkeleton />
               <MediaCardSkeleton />
-            </div>
+            </MediaGrid>
           </div>
         </div>
+      ) : error && collections.length === 0 ? (
+        <EmptyState
+          icon={<AlertCircle size={20} style={{ color: "var(--status-dropped)" }} />}
+          title="Could not load collections"
+          description={errorMessage || "Unable to fetch your collections."}
+          action={
+            <button type="button" onClick={() => fetchCollections()} className="btn-secondary">
+              Retry
+            </button>
+          }
+        />
       ) : collections.length === 0 ? (
-        <div
-          className="glass-panel"
-          style={{
-            padding: "60px 24px",
-            textAlign: "center",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-          }}
-        >
-          <div
-            style={{
-              width: "56px",
-              height: "56px",
-              borderRadius: "50%",
-              background: "rgba(139, 92, 246, 0.1)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--accent-purple)",
-              marginBottom: "16px",
-            }}
-          >
-            <FolderHeart size={26} />
-          </div>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "6px" }}>
-            No Collections Created Yet
-          </h3>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", maxWidth: "420px", marginBottom: "20px" }}>
-            Group your favorite anime arcs, movie marathons, book trilogies, or best games into tailored sets!
-          </p>
-          <button onClick={() => setIsCreateOpen(true)} className="btn-primary">
-            <Plus size={16} /> Create First Collection
-          </button>
-        </div>
+        <EmptyState
+          icon={<FolderHeart size={20} />}
+          title="No collections yet"
+          description="Group related films, series, manga, games, or books into curated shelves."
+          action={
+            <button type="button" onClick={openCreateModal} className="btn-primary">
+              <Plus size={15} /> Create Collection
+            </button>
+          }
+        />
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr", gap: "28px", alignItems: "start" }}>
-          {/* Collections List Sidebar */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        <div className="collections-layout">
+          {/* Curated Shelf List */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {collections.map((col) => {
               const isSelected = selectedCollection?.id === col.id;
-              const itemCount = col.items?.length || 0;
+              const items = col.items || [];
+              const previewCovers = items
+                .map((ci) => ci.userMedia?.posterUrl)
+                .filter((u): u is string => Boolean(u))
+                .slice(0, 3);
+
               return (
-                <div
+                <button
                   key={col.id}
+                  type="button"
                   onClick={() => setSelectedCollection(col)}
-                  className="glass-panel"
                   style={{
-                    padding: "16px 20px",
+                    width: "100%",
+                    textAlign: "left",
+                    padding: "12px",
                     cursor: "pointer",
-                    borderRadius: "var(--radius-sm)",
-                    background: isSelected
-                      ? "linear-gradient(90deg, rgba(139, 92, 246, 0.2) 0%, rgba(6, 182, 212, 0.1) 100%)"
-                      : "var(--bg-card)",
-                    border: isSelected ? "1px solid var(--accent-purple)" : "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-card)",
+                    background: isSelected ? "var(--bg-elevated)" : "var(--bg-subtle)",
+                    border: isSelected
+                      ? "1px solid var(--accent-border)"
+                      : "1px solid var(--border-subtle)",
                     display: "flex",
-                    justifyContent: "space-between",
                     alignItems: "center",
-                    transition: "all 0.2s",
+                    gap: "12px",
+                    transition: "border-color 0.15s ease, background-color 0.15s ease",
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <h4 style={{ fontSize: "0.98rem", fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {col.name}
-                    </h4>
-                    <p style={{ fontSize: "0.78rem", color: "var(--text-dim)", marginTop: "2px" }}>
-                      {itemCount} {itemCount === 1 ? "item" : "items"}
-                    </p>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCollectionToDelete({ id: col.id, name: col.name });
+                  {/* Representative Artwork Stack */}
+                  <div
+                    style={{
+                      width: "44px",
+                      height: "52px",
+                      flexShrink: 0,
+                      borderRadius: "4px",
+                      overflow: "hidden",
+                      background: "var(--bg-main)",
+                      border: "1px solid var(--border-subtle)",
+                      display: "grid",
+                      gridTemplateColumns:
+                        previewCovers.length > 1 ? "repeat(2, 1fr)" : "1fr",
+                      gap: "1px",
                     }}
-                    className="btn-icon"
-                    style={{ width: "30px", height: "30px", border: "none", color: "var(--text-dim)" }}
-                    title="Delete Collection"
                   >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+                    {previewCovers.length > 0 ? (
+                      previewCovers.slice(0, 2).map((src, idx) => (
+                        <div key={idx} style={{ position: "relative", width: "100%", height: "100%" }}>
+                          <Image
+                            src={src}
+                            alt=""
+                            fill
+                            sizes="44px"
+                            style={{ objectFit: "cover" }}
+                          />
+                        </div>
+                      ))
+                    ) : (
+                      <div
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          color: "var(--text-muted)",
+                        }}
+                      >
+                        <FolderHeart size={16} />
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-heading)",
+                        fontSize: "0.92rem",
+                        fontWeight: 600,
+                        color: "var(--text-main)",
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
+                      {col.name}
+                    </div>
+                    <div
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "0.74rem",
+                        color: isSelected ? "var(--accent)" : "var(--text-muted)",
+                        marginTop: "2px",
+                      }}
+                    >
+                      {items.length} {items.length === 1 ? "title" : "titles"}
+                    </div>
+                  </div>
+                </button>
               );
             })}
           </div>
 
-          {/* Selected Collection View */}
+          {/* Selected Collection Shelf */}
           {selectedCollection && (
-            <div className="glass-panel" style={{ padding: "32px", borderRadius: "var(--radius-md)" }}>
-              <div style={{ marginBottom: "28px", borderBottom: "1px solid var(--border-subtle)", paddingBottom: "20px" }}>
-                <h2 style={{ fontSize: "1.8rem", fontWeight: 800, color: "#fff" }}>
-                  {selectedCollection.name}
-                </h2>
-                {selectedCollection.description && (
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", marginTop: "6px" }}>
-                    {selectedCollection.description}
-                  </p>
-                )}
+            <section className="surface-card" style={{ padding: "24px" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  flexWrap: "wrap",
+                  gap: "14px",
+                  paddingBottom: "18px",
+                  marginBottom: "22px",
+                  borderBottom: "1px solid var(--border-subtle)",
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                    <h2
+                      style={{
+                        fontSize: "1.375rem",
+                        fontWeight: 700,
+                        color: "var(--text-main)",
+                      }}
+                    >
+                      {selectedCollection.name}
+                    </h2>
+                    <span
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "0.75rem",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      {selectedCollection.items?.length || 0}{" "}
+                      {(selectedCollection.items?.length || 0) === 1 ? "title" : "titles"}
+                    </span>
+                  </div>
+                  {selectedCollection.description && (
+                    <p
+                      style={{
+                        color: "var(--text-secondary)",
+                        fontSize: "0.875rem",
+                        marginTop: "6px",
+                        maxWidth: "65ch",
+                      }}
+                    >
+                      {selectedCollection.description}
+                    </p>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(selectedCollection)}
+                    className="btn-secondary btn-sm"
+                  >
+                    <Edit2 size={13} /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCollectionToDelete({
+                        id: selectedCollection.id,
+                        name: selectedCollection.name,
+                      })
+                    }
+                    className="btn-danger btn-sm"
+                  >
+                    <Trash2 size={13} /> Delete
+                  </button>
+                </div>
               </div>
 
               {selectedCollection.items && selectedCollection.items.length > 0 ? (
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-                    gap: "20px",
-                  }}
-                >
+                <MediaGrid>
                   {selectedCollection.items.map((ci) => (
-                    <MediaCard key={ci.id} item={ci.userMedia} />
+                    <MediaCard
+                      key={ci.id}
+                      item={ci.userMedia}
+                      showTypeTag
+                      onEdit={(it) => setSelectedEditItem(it)}
+                    />
                   ))}
-                </div>
+                </MediaGrid>
               ) : (
-                <div style={{ textAlign: "center", padding: "40px 20px", color: "var(--text-dim)" }}>
-                  No items in this collection yet. Browse your Library or Search to add titles!
-                </div>
+                <EmptyState
+                  compact
+                  icon={<FolderHeart size={18} />}
+                  title="This collection is empty"
+                  description="Open any title from your Library and add it to this collection from its detail page."
+                />
               )}
-            </div>
+            </section>
           )}
         </div>
       )}
 
-      {/* Create Modal */}
-      {isCreateOpen && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.75)",
-            backdropFilter: "blur(8px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 100,
-            padding: "20px",
-          }}
-          onClick={() => setIsCreateOpen(false)}
+      {/* Create / Rename Collection Dialog */}
+      <Dialog
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        title={editingCollection ? "Edit Collection" : "New Collection"}
+        subtitle={
+          editingCollection
+            ? "Update collection name or description."
+            : "Create a shelf to group titles in your library."
+        }
+        maxWidth="460px"
+        disableClose={submitting}
+      >
+        <form
+          onSubmit={handleSaveCollection}
+          style={{ display: "flex", flexDirection: "column", gap: "14px" }}
         >
-          <div
-            className="glass-panel"
-            style={{
-              width: "100%",
-              maxWidth: "480px",
-              backgroundColor: "var(--bg-elevated)",
-              padding: "28px",
-              borderRadius: "var(--radius-lg)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff" }}>Create Collection</h3>
-              <button onClick={() => setIsCreateOpen(false)} className="btn-icon">
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreate} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-                  Collection Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Studio Ghibli Classics, Cozy RPGs"
-                  value={newColName}
-                  onChange={(e) => setNewColName(e.target.value)}
-                  className="input-control"
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-                  Description (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="What brings these titles together?"
-                  value={newColDesc}
-                  onChange={(e) => setNewColDesc(e.target.value)}
-                  className="input-control"
-                />
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "10px" }}>
-                <button type="button" onClick={() => setIsCreateOpen(false)} className="btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" disabled={creating} className="btn-primary">
-                  {creating && <Loader2 size={14} className="spinner" />}
-                  {creating ? "Creating..." : "Create Collection"}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label className="field-label">Collection Name *</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Studio Ghibli, Weekend Reads, Co-op Games"
+              value={colName}
+              onChange={(e) => setColName(e.target.value)}
+              className="input-control"
+            />
           </div>
-        </div>
-      )}
 
-      {/* Delete Confirmation Dialog */}
+          <div>
+            <label className="field-label">Description (Optional)</label>
+            <textarea
+              rows={3}
+              placeholder="Brief note about what belongs on this shelf..."
+              value={colDesc}
+              onChange={(e) => setColDesc(e.target.value)}
+              className="input-control"
+              style={{ resize: "vertical" }}
+            />
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: "10px",
+              paddingTop: "14px",
+              borderTop: "1px solid var(--border-subtle)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setIsFormOpen(false)}
+              className="btn-secondary btn-sm"
+              disabled={submitting}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={submitting} className="btn-primary btn-sm">
+              {submitting && <Loader2 size={14} className="spinner" />}
+              {submitting
+                ? "Saving..."
+                : editingCollection
+                ? "Save Changes"
+                : "Create Collection"}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+
+      <EditMediaModal
+        key={selectedEditItem ? `edit-${selectedEditItem.id}` : "edit-closed"}
+        item={selectedEditItem}
+        isOpen={Boolean(selectedEditItem)}
+        onClose={() => setSelectedEditItem(null)}
+        onUpdated={() => fetchCollections()}
+        onDeleted={() => fetchCollections()}
+      />
+
       <ConfirmDialog
         isOpen={Boolean(collectionToDelete)}
         title="Delete Collection"
-        message={`Are you sure you want to delete "${collectionToDelete?.name}"? The media entries inside this collection will remain safe in your vault.`}
+        message={`Are you sure you want to delete "${collectionToDelete?.name}"? The media titles inside it will remain in your library.`}
         confirmText="Delete Collection"
         confirmVariant="danger"
         loading={deleting}
