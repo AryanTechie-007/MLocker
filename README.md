@@ -103,7 +103,7 @@ Everything lives in `%APPDATA%\media-locker\`:
 Open **Settings** (the gear button next to your account) and go to **Your data**.
 
 - **Export as .zip** downloads `mlocker-export-YYYY-MM-DD.zip` with everything in your account: library items with status, ratings, progress, reviews, and links, plus collections, tracked sessions, and tracking preferences. Inside are JSON files that MLocker reads back, a `library.csv` you can open in any spreadsheet app, and a `README.txt`. The zip is **not encrypted**, so keep it somewhere private.
-- **Choose .zip file** imports an export into the account you're signed in to, for example a new account on another device or a replacement for one you can't log into. First it shows a preview of exactly what will be added, and nothing changes until you click **Import**.
+- **Choose .zip file** (or **Import .zip** at the top of **My Library**) imports an export into the account you're signed in to, for example a new account on another device or a replacement for one you can't log into. First it shows a preview of exactly what will be added, and nothing changes until you click **Import**.
 - Importing **only adds**. Items you already have (matched by source ID, or by type, title, and year) are left untouched. Collections are matched by name. Sessions already present are skipped. Importing the same file twice won't create duplicates.
 - Every record is validated. Invalid records and unsafe links are skipped and listed in the result. Record IDs inside the file are ignored, so an import can never touch another account's data. Uploads are limited to 25 MB, and archives that expand past 128 MB are rejected.
 

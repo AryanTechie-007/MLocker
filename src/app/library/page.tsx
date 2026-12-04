@@ -16,6 +16,11 @@ import MediaCard from "@/components/MediaCard";
 import StatusBadge from "@/components/StatusBadge";
 import EditMediaModal from "@/components/EditMediaModal";
 import AddMediaModal from "@/components/AddMediaModal";
+import {
+  LibraryImportButton,
+  LibraryImportDialog,
+  useLibraryImport,
+} from "@/components/LibraryImport";
 import { MediaCardSkeleton, TableRowSkeleton } from "@/components/Skeleton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CategoryTabs, CategoryTabItem } from "@/components/ui/CategoryTabs";
@@ -135,6 +140,14 @@ function LibraryContent() {
     setSearchQuery("");
   };
 
+  // After an import, clear filters so every newly added title is visible, then reload.
+  const importState = useLibraryImport({
+    onImported: () => {
+      resetFilters();
+      fetchItems();
+    },
+  });
+
   const handleQuickIncrement = async (item: UserMediaItem) => {
     const spec = getQuickIncrementSpec(item);
     if (!spec) return;
@@ -159,14 +172,17 @@ function LibraryContent() {
           items.length !== sortedItems.length ? ` of ${items.length}` : ""
         }`}
         actions={
-          <button
-            type="button"
-            onClick={() => setIsAddModalOpen(true)}
-            className="btn-primary"
-          >
-            <Plus size={16} />
-            Add Media
-          </button>
+          <>
+            <LibraryImportButton state={importState} />
+            <button
+              type="button"
+              onClick={() => setIsAddModalOpen(true)}
+              className="btn-primary"
+            >
+              <Plus size={16} />
+              Add Media
+            </button>
+          </>
         }
       />
 
@@ -315,14 +331,16 @@ function LibraryContent() {
           description={
             hasActiveFilters
               ? "Try adjusting your search or status filter, or add a new entry."
-              : "Add your first movie, series, anime, manga, game, or book to begin tracking."
+              : "Add your first movie, series, anime, manga, game, or book to begin tracking, or import an MLocker export (.zip) to restore a previous library."
           }
           action={
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
-              {hasActiveFilters && (
+              {hasActiveFilters ? (
                 <button type="button" onClick={resetFilters} className="btn-secondary">
                   Reset Filters
                 </button>
+              ) : (
+                <LibraryImportButton state={importState} label="Import from .zip" />
               )}
               <button
                 type="button"
@@ -460,6 +478,8 @@ function LibraryContent() {
           </table>
         </div>
       )}
+
+      <LibraryImportDialog state={importState} />
 
       {/* Edit & Add Modals with explicit keys to guarantee zero stale-state retention */}
       <EditMediaModal
