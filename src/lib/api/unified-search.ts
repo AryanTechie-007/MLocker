@@ -1,6 +1,5 @@
 import { searchMovies } from "./itunes";
 import { searchTV } from "./tvmaze";
-import { searchTMDBMovies, searchTMDBTV, searchTMDBAnime } from "./tmdb";
 import { searchGames } from "./steam";
 import { searchAnime as searchKitsuAnime, searchManga as searchKitsuManga } from "./kitsu";
 import { searchBooks as searchOpenLibraryBooks } from "./openLibrary";
@@ -59,15 +58,8 @@ export function calculateScore(item: MediaSearchResult, query: string): number {
   return score;
 }
 
+// All providers below are free public APIs that need no API key.
 async function getMovies(query: string): Promise<MediaSearchResult[]> {
-  if (process.env.TMDB_API_KEY) {
-    try {
-      const tmdb = await searchTMDBMovies(query);
-      if (tmdb && tmdb.length > 0) return tmdb;
-    } catch (err) {
-      console.error("TMDB Movie Search Error, falling back to iTunes:", err);
-    }
-  }
   try {
     return await searchMovies(query);
   } catch (err) {
@@ -77,14 +69,6 @@ async function getMovies(query: string): Promise<MediaSearchResult[]> {
 }
 
 async function getTVShows(query: string): Promise<MediaSearchResult[]> {
-  if (process.env.TMDB_API_KEY) {
-    try {
-      const tmdb = await searchTMDBTV(query);
-      if (tmdb && tmdb.length > 0) return tmdb;
-    } catch (err) {
-      console.error("TMDB TV Search Error, falling back to TVMaze:", err);
-    }
-  }
   try {
     return await searchTV(query);
   } catch (err) {
@@ -94,15 +78,6 @@ async function getTVShows(query: string): Promise<MediaSearchResult[]> {
 }
 
 async function getAnime(query: string): Promise<MediaSearchResult[]> {
-  // Decision 3: TMDb is primary, Kitsu is fallback
-  if (process.env.TMDB_API_KEY) {
-    try {
-      const tmdb = await searchTMDBAnime(query);
-      if (tmdb && tmdb.length > 0) return tmdb;
-    } catch (err) {
-      console.error("TMDB Anime Search Error, falling back to Kitsu:", err);
-    }
-  }
   try {
     return await searchKitsuAnime(query);
   } catch (err) {

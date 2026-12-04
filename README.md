@@ -6,9 +6,9 @@ A high-performance dark glassmorphism application to track Movies, TV Shows, Ani
 
 ## Features
 
-- **6 Supported Media Types**: Movies (TMDb / iTunes Search), TV Shows (TMDb / TVMaze), Anime (TMDb / Kitsu API), Manga (Kitsu API), Novels/Books (Open Library), and Video Games (Steam API & manual).
+- **6 Supported Media Types**: Movies (iTunes Search), TV Shows (TVMaze), Anime (Kitsu API), Manga (Kitsu API), Novels/Books (Open Library), and Video Games (Steam API & manual).
 - **Desktop Application (Electron)**: Dedicated Electron shell with single-instance lock and system menu integration.
-- **Zero API Keys Required**: Seamlessly integrates with open, free public APIs without requiring third-party developer tokens (TMDb optional for expanded movie/TV/anime metadata).
+- **Zero API Keys Required**: Seamlessly integrates with open, free public APIs without requiring any third-party developer tokens.
 - **Interactive In-Progress Shelf**: One-click quick steppers (`+1 Ep`, `+1 Ch`, `+1h`) on the command center dashboard with auto-completion recognition.
 - **Analytics & Stats Intelligence**: Real-time media type distribution bars, score statistics, playtime summaries, and Hall of Fame showcase.
 - **Custom Collections & Curations**: Group media into curated sets (e.g. "Studio Ghibli Masterpieces", "Top Sci-Fi Novels").

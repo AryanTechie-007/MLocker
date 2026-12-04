@@ -53,8 +53,11 @@
       "next.config.ts",
       "electron/**/*",
       ".next/**/*",
+      "!.next/cache/**/*",
+      "!.next/dev/**/*",
       "public/**/*",
-      "prisma/**/*"
+      "prisma/schema.prisma",
+      "prisma/migrations/**/*"
     ],
     "extraResources": [
       {

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { Tv, ExternalLink, Gamepad2, Sparkles, ChevronDown } from "lucide-react";
 import { WatchProvider, MediaType } from "@/lib/api/types";
-import { getDirectStreamingUrl } from "@/lib/api/tmdb";
+import { getDirectStreamingUrl } from "@/lib/api/streaming-links";
 
 interface Props {
   providers?: WatchProvider[];
