@@ -85,7 +85,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### Where your desktop data is stored (Windows)
 
-Everything lives in `%APPDATA%\Media Locker\`:
+Everything lives in `%APPDATA%\media-locker\`:
 
 | File / folder | Contents |
 |---|---|
@@ -106,6 +106,17 @@ Open **Settings** (the gear button next to your account) and go to **Your data**
 - **Choose .zip file** imports an export into the account you're signed in to, for example a new account on another device or a replacement for one you can't log into. First it shows a preview of exactly what will be added, and nothing changes until you click **Import**.
 - Importing **only adds**. Items you already have (matched by source ID, or by type, title, and year) are left untouched. Collections are matched by name. Sessions already present are skipped. Importing the same file twice won't create duplicates.
 - Every record is validated. Invalid records and unsafe links are skipped and listed in the result. Record IDs inside the file are ignored, so an import can never touch another account's data. Uploads are limited to 25 MB, and archives that expand past 128 MB are rejected.
+
+**Locked out of an account?** If you've forgotten an account's password but still have the database file, you can export that account without signing in. This requires a clone of this repo with `npm install` done. The script copies the database first and never modifies it:
+
+```powershell
+# See which accounts the file contains (newer installs use mlocker.db instead of dev.db)
+npx vite-node scripts/export-account.ts --db "$env:APPDATA\media-locker\dev.db" --list
+# Write that account's export (same format as the Export button)
+npx vite-node scripts/export-account.ts --db "$env:APPDATA\media-locker\dev.db" --email you@example.com --out recovered.zip
+```
+
+Then sign in to the account you want to use and import `recovered.zip` from **Settings → Your data**.
 
 ### Desktop security
 
