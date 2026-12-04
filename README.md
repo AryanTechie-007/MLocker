@@ -52,9 +52,17 @@ npm run electron:pack
 npm run electron:dist
 ```
 
-The installer ships only the built app, `prisma/schema.prisma`, and `prisma/migrations`. Your local
-`prisma/dev.db`, `prisma/backups/`, `.env` files, and the Next.js build cache (`.next/cache`, `.next/dev`)
-are excluded from packaging, and `tests/security/release-packaging.test.ts` fails if that ever regresses.
+The build uses Next's `output: "standalone"`. `npm run electron:prepare` builds the app and then
+runs `scripts/prepare-standalone.mjs`, which copies the static assets into `.next/standalone` and
+deletes the `.env` files Next copies there. electron-builder's `afterPack` hook
+(`scripts/after-pack.cjs`) then places that folder in `resources/standalone`. The installer ships
+only that traced server (~2,300 files instead of ~20,000 loose `node_modules` files, which made
+installs very slow), the Electron main process, `prisma/schema.prisma`, and `prisma/migrations`.
+Your local `prisma/dev.db`, `prisma/backups/`, `.env` files, and the Next.js build cache are never
+packaged, and `tests/security/release-packaging.test.ts` fails if that ever regresses.
+
+`npm start` (`next start`) still works for the web version but prints a warning about standalone
+output; that's expected.
 
 ---
 

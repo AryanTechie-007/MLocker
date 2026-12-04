@@ -99,12 +99,26 @@ async function startProductionServer() {
   process.env.AUTH_SECRET = desktopSecret;
   process.env.AUTH_TRUST_HOST = "true";
 
-  const next = require("next");
-  const appDir = path.join(__dirname, "..");
+  // Packaged builds ship Next's standalone output (server + traced node_modules)
+  // in resources/standalone; see scripts/prepare-standalone.mjs.
+  const standaloneDir = path.join(process.resourcesPath, "standalone");
+  if (!fs.existsSync(path.join(standaloneDir, ".next", "required-server-files.json"))) {
+    throw new Error(`Bundled server not found at ${standaloneDir}`);
+  }
+  const { config } = JSON.parse(
+    fs.readFileSync(path.join(standaloneDir, ".next", "required-server-files.json"), "utf8")
+  );
+  // Same as the generated server.js: use the config serialized at build time
+  // instead of loading (and transpiling) next.config.ts at runtime.
+  process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
+  process.env.NODE_ENV = "production";
+
+  const next = require(path.join(standaloneDir, "node_modules", "next"));
 
   const nextApp = next({
     dev: false,
-    dir: appDir,
+    dir: standaloneDir,
+    conf: config,
     quiet: false,
   });
 

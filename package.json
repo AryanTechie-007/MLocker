@@ -1,6 +1,6 @@
 {
   "name": "media-locker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -11,8 +11,9 @@
     "test": "vitest run",
     "electron:dev": "concurrently -k -s first \"npm run dev\" \"wait-on http://localhost:3000 && electron .\"",
     "electron:start": "electron .",
-    "electron:pack": "npm run build && electron-builder --dir",
-    "electron:dist": "npm run build && electron-builder"
+    "electron:prepare": "npm run build && node scripts/prepare-standalone.mjs",
+    "electron:pack": "npm run electron:prepare && electron-builder --dir",
+    "electron:dist": "npm run electron:prepare && electron-builder"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",
@@ -51,21 +52,12 @@
     },
     "files": [
       "package.json",
-      "next.config.ts",
       "electron/**/*",
-      ".next/**/*",
-      "!.next/cache/**/*",
-      "!.next/dev/**/*",
-      "public/**/*",
       "prisma/schema.prisma",
-      "prisma/migrations/**/*"
+      "prisma/migrations/**/*",
+      "!node_modules/**/*"
     ],
-    "extraResources": [
-      {
-        "from": "node_modules/.prisma",
-        "to": "app/node_modules/.prisma"
-      }
-    ],
+    "afterPack": "./scripts/after-pack.cjs",
     "win": {
       "target": "nsis",
       "icon": "electron/assets/icon.ico"
