@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // The auth proxy buffers request bodies; allow library imports up to the
+    // 25 MB cap enforced in src/lib/data-archive.ts (MAX_ARCHIVE_BYTES).
+    proxyClientMaxBodySize: "26mb",
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "cdn.myanimelist.net" },

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { Dialog } from "@/components/ui/Dialog";
+import DataBackupPanel from "@/components/DataBackupPanel";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
@@ -337,8 +338,8 @@ export default function Navbar() {
           <button
             type="button"
             onClick={openPreferences}
-            title="Preferences"
-            aria-label="Preferences"
+            title="Settings & data"
+            aria-label="Settings and data"
             className="btn-ghost"
             style={{ padding: "7px", color: "var(--text-muted)" }}
           >
@@ -390,8 +391,8 @@ export default function Navbar() {
             onClick={openPreferences}
             className="btn-ghost"
             style={{ padding: "6px" }}
-            title="Preferences"
-            aria-label="Preferences"
+            title="Settings & data"
+            aria-label="Settings and data"
           >
             <Settings size={16} />
           </button>
@@ -437,13 +438,13 @@ export default function Navbar() {
         })}
       </nav>
 
-      {/* Tracking Preferences Dialog (backed by existing /api/tracking/toggle) */}
+      {/* Settings Dialog: tracking preferences + data export/import */}
       <Dialog
         isOpen={isPrefsOpen}
         onClose={() => setIsPrefsOpen(false)}
-        title="Tracking Preferences"
-        subtitle="Manage session tracking behavior for your account."
-        maxWidth="440px"
+        title="Settings"
+        subtitle="Tracking behavior and your library data."
+        maxWidth="480px"
       >
         {prefsLoading ? (
           <p style={{ fontSize: "0.875rem", color: "var(--text-secondary)" }}>
@@ -512,6 +513,20 @@ export default function Navbar() {
                 style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px" }}
               />
             </label>
+
+            <div
+              style={{
+                fontSize: "0.72rem",
+                fontWeight: 600,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+                color: "var(--text-muted)",
+                marginTop: "4px",
+              }}
+            >
+              Your data
+            </div>
+            <DataBackupPanel />
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>

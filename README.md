@@ -13,6 +13,7 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 - **Analytics & Stats Intelligence**: Real-time media type distribution bars, score statistics, playtime summaries, and Hall of Fame showcase.
 - **Custom Collections & Curations**: Group media into curated sets (e.g. "Studio Ghibli Masterpieces", "Top Sci-Fi Novels").
 - **Universal Search & Fast Entry**: Live search across 6 media categories with instant additions directly to your library.
+- **Export / Import**: Back up your whole library as a `.zip` (with a spreadsheet-friendly CSV) and restore it into any account without overwriting what's already there.
 - **Local-First SQLite Database**: All data lives in a local SQLite file via Prisma ORM — nothing is sent to a cloud service.
 - **Secure Auth**: NextAuth v5 credentials with secure bcrypt password hashing and strict relational tenant isolation.
 
@@ -94,8 +95,17 @@ Everything lives in `%APPDATA%\Media Locker\`:
 
 - **Not encrypted.** The database is protected only by your Windows user-account permissions. Anyone with access to your Windows account or disk can read it. The login screen controls access to the app, not to the file.
 - **Kept on uninstall.** Uninstalling leaves this folder in place. Delete it manually to remove your data.
-- **Backing up.** Close the app, then copy the whole folder.
+- **Backing up.** Use **Export** (below), or close the app and copy the whole folder.
 - **Network.** The app runs a local server bound to `127.0.0.1` only. The only outbound traffic is search/metadata requests to the providers listed above, plus the external links you open yourself.
+
+### Exporting and importing your library
+
+Open **Settings** (the gear button next to your account) and go to **Your data**.
+
+- **Export as .zip** downloads `mlocker-export-YYYY-MM-DD.zip` with everything in your account: library items with status, ratings, progress, reviews, and links, plus collections, tracked sessions, and tracking preferences. Inside are JSON files that MLocker reads back, a `library.csv` you can open in any spreadsheet app, and a `README.txt`. The zip is **not encrypted**, so keep it somewhere private.
+- **Choose .zip file** imports an export into the account you're signed in to, for example a new account on another device or a replacement for one you can't log into. First it shows a preview of exactly what will be added, and nothing changes until you click **Import**.
+- Importing **only adds**. Items you already have (matched by source ID, or by type, title, and year) are left untouched. Collections are matched by name. Sessions already present are skipped. Importing the same file twice won't create duplicates.
+- Every record is validated. Invalid records and unsafe links are skipped and listed in the result. Record IDs inside the file are ignored, so an import can never touch another account's data. Uploads are limited to 25 MB, and archives that expand past 128 MB are rejected.
 
 ### Desktop security
 
