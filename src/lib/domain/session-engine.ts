@@ -8,9 +8,15 @@
  */
 
 export const NOMINAL_HEARTBEAT_INTERVAL_SECONDS = 15;
-export const MAX_ACTIVE_GAP_SECONDS = 45; // G_active
+export const MAX_ACTIVE_GAP_SECONDS = 45; // G_active: pulses arriving later than this earn no credit
 export const IDLE_CUTOFF_SECONDS = 60;
 export const PAUSED_INACTIVITY_TIMEOUT_SECONDS = 300; // 5 minutes
+/**
+ * An active session is only sealed when no pulse at all has arrived for this long.
+ * Gaps between MAX_ACTIVE_GAP_SECONDS and this value (a throttled background tab,
+ * a brief network drop) earn zero credit for that pulse but keep the session open.
+ */
+export const ACTIVE_ABANDON_TIMEOUT_SECONDS = 300; // 5 minutes
 export const MAX_SESSION_DURATION_SECONDS = 43200; // 12 hours
 export const MAX_SINGLE_PULSE_CREDIT_SECONDS = 17; // 15s + 2s clock skew tolerance
 export const MAX_MANUAL_SESSION_DURATION_SECONDS = 86400; // 24 hours
@@ -319,8 +325,10 @@ export function evaluateHeartbeat(
   }
 
   // 4. Active session handling
-  if (serverElapsedSeconds > MAX_ACTIVE_GAP_SECONDS) {
-    // Gap exceeded: auto-seal with active_gap, credit 0
+  // Short gaps (> MAX_ACTIVE_GAP_SECONDS) earn zero credit via calculateCreditedSeconds
+  // but keep the session alive; only a silence longer than the abandon timeout seals it.
+  if (serverElapsedSeconds > ACTIVE_ABANDON_TIMEOUT_SECONDS) {
+    // Abandoned: auto-seal with active_gap, credit 0
     return {
       kind: "ACCEPT",
       creditedSeconds: 0,

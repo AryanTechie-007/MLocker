@@ -258,15 +258,76 @@ describe("Pure Domain Session Engine (Milestone 5)", () => {
       }
     });
 
-    it("handles active gap (> 45s) by sealing session with closeReason 'active_gap'", () => {
+    it("keeps an active session open with 0 credit when the gap is between 45s and 300s", () => {
       const session = createMockSession({
         lastSequenceNumber: 1,
         lastClientNonce: "nonce-1",
         activeSeconds: 15,
         lastHeartbeatAt: new Date("2026-11-20T10:00:15.000Z"),
       });
-      // 60s later (gap > 45s)
+      // 60s later (throttled background tab / brief network drop)
       const serverNow = new Date("2026-11-20T10:01:15.000Z");
+
+      const result = evaluateHeartbeat(
+        session,
+        {
+          sessionId: session.id,
+          sequenceNumber: 2,
+          clientNonce: "nonce-2",
+          timestamp: serverNow,
+          durationSeconds: 15,
+        },
+        serverNow
+      );
+
+      expect(result.kind).toBe("ACCEPT");
+      if (result.kind === "ACCEPT") {
+        expect(result.creditedSeconds).toBe(0);
+        expect(result.newActiveSeconds).toBe(15);
+        expect(result.newStatus).toBe("active");
+        expect(result.isSealed).toBe(false);
+      }
+    });
+
+    it("still accepts STOP after a 45-300s gap (no credit) instead of losing it", () => {
+      const session = createMockSession({
+        lastSequenceNumber: 3,
+        lastClientNonce: "nonce-3",
+        activeSeconds: 40,
+        lastHeartbeatAt: new Date("2026-11-20T10:00:00.000Z"),
+      });
+      const serverNow = new Date("2026-11-20T10:02:00.000Z");
+
+      const result = evaluateHeartbeat(
+        session,
+        {
+          sessionId: session.id,
+          sequenceNumber: 4,
+          clientNonce: "nonce-4",
+          timestamp: serverNow,
+          durationSeconds: 10,
+          eventType: "STOP",
+        },
+        serverNow
+      );
+
+      expect(result.kind).toBe("ACCEPT");
+      if (result.kind === "ACCEPT") {
+        expect(result.newActiveSeconds).toBe(40);
+        expect(result.newStatus).toBe("completed");
+        expect(result.closeReason).toBe("user_stop");
+      }
+    });
+
+    it("seals an abandoned active session (> 300s silence) with closeReason 'active_gap'", () => {
+      const session = createMockSession({
+        lastSequenceNumber: 1,
+        lastClientNonce: "nonce-1",
+        activeSeconds: 15,
+        lastHeartbeatAt: new Date("2026-11-20T10:00:15.000Z"),
+      });
+      // 6 minutes later
+      const serverNow = new Date("2026-11-20T10:06:15.000Z");
 
       const result = evaluateHeartbeat(
         session,

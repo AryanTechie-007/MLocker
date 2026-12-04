@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import { MediaSourceItem, ActivitySessionItem } from "@/lib/api/types";
 import { useToast } from "@/components/Toast";
-import { apiFetch, ApiError, getErrorMessage } from "@/lib/api-client";
+import { apiFetch, getErrorMessage } from "@/lib/api-client";
+import {
+  PulseQueue,
+  type PulseEventType,
+  type PulseOutcome,
+} from "@/lib/session-pulse-queue";
+import { NOMINAL_HEARTBEAT_INTERVAL_SECONDS } from "@/lib/domain/session-engine";
 
 interface Props {
   userMediaId: string;
@@ -26,13 +32,30 @@ interface Props {
   }) => void;
 }
 
-interface QueuedPulse {
-  sequenceNumber: number;
-  clientNonce: string;
-  timestamp: string;
-  durationSeconds: number;
-  isFocused: boolean;
-  eventType?: "HEARTBEAT" | "PAUSE" | "RESUME" | "STOP" | "DISCARD";
+const HEARTBEAT_INTERVAL_MS = NOMINAL_HEARTBEAT_INTERVAL_SECONDS * 1000;
+/** Longest stretch a single timer tick may count, so a sleeping machine is never credited. */
+const MAX_TICK_SECONDS = 5;
+/** How long Stop waits for the server's confirmed total before finishing in the background. */
+const STOP_CONFIRM_TIMEOUT_MS = 8000;
+/** The heartbeat API accepts at most 60 seconds per pulse. */
+const MAX_PULSE_SECONDS = 60;
+
+function withTimeout(promise: Promise<PulseOutcome>, ms: number): Promise<PulseOutcome | null> {
+  return Promise.race([
+    promise,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
+
+function formatTime(totalSeconds: number): string {
+  const secs = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (h > 0) {
+    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export default function ActiveSessionTracker({
@@ -49,17 +72,123 @@ export default function ActiveSessionTracker({
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
-  const queueRef = useRef<QueuedPulse[]>([]);
-  const isTransmittingRef = useRef<boolean>(false);
-  const sequenceCounterRef = useRef<number>(0);
   const sessionRef = useRef<ActivitySessionItem | null>(null);
+  const trackingStateRef = useRef<"idle" | "active" | "paused">("idle");
   const isFocusedRef = useRef<boolean>(true);
+  /** Focused seconds counted since the last pulse was queued. */
+  const pendingSecondsRef = useRef<number>(0);
+  const lastPulseAtRef = useRef<number>(0);
+  const showToastRef = useRef(showToast);
+  const queueRef = useRef<PulseQueue | null>(null);
+
+  useEffect(() => {
+    showToastRef.current = showToast;
+  });
 
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
 
   useEffect(() => {
+    trackingStateRef.current = trackingState;
+  }, [trackingState]);
+
+  // One delivery queue per mounted tracker. It keeps delivering after the
+  // session ends in the UI, so STOP / PAUSE / DISCARD are never thrown away.
+  useEffect(() => {
+    const queue = new PulseQueue({
+      send: (body) =>
+        apiFetch<{ activeSeconds?: number; status?: string }>("/api/sessions/heartbeat", {
+          method: "POST",
+          body,
+          skipAuthRedirect: true,
+        }),
+      onSessionEnded: (sessionId, reason) => {
+        if (sessionRef.current?.id !== sessionId) return;
+        sessionRef.current = null;
+        trackingStateRef.current = "idle";
+        setSession(null);
+        setTrackingState("idle");
+        if (reason === "unauthorized") {
+          showToastRef.current("Your login expired. Please sign in again.", "error");
+        } else {
+          showToastRef.current(
+            "The server closed this session (no contact for over 5 minutes, or the 12-hour limit). Time up to that point was saved.",
+            "info"
+          );
+        }
+      },
+    });
+    queueRef.current = queue;
+
+    const handleOnline = () => queue.retryNow();
+    window.addEventListener("online", handleOnline);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      // Leaving the page mid-session: stop it so it doesn't linger as "active".
+      const current = sessionRef.current;
+      if (current && trackingStateRef.current !== "idle") {
+        const seconds = Math.min(MAX_PULSE_SECONDS, Math.round(pendingSecondsRef.current));
+        pendingSecondsRef.current = 0;
+        void queue.enqueue({
+          sessionId: current.id,
+          userMediaId: current.userMediaId,
+          eventType: "STOP",
+          durationSeconds: seconds,
+          isFocused: seconds > 0,
+          timestamp: new Date().toISOString(),
+        });
+        // The queue keeps draining after unmount; it is garbage-collected once empty.
+      } else {
+        queue.dispose();
+      }
+      queueRef.current = null;
+    };
+  }, []);
+
+  // Closing the tab / window: fire a best-effort STOP that survives page unload.
+  useEffect(() => {
+    const handlePageHide = () => {
+      const current = sessionRef.current;
+      const queue = queueRef.current;
+      if (!current || !queue || trackingStateRef.current === "idle") return;
+      if (queue.hasPending(current.id)) return; // would arrive out of order
+      if (typeof navigator === "undefined" || typeof navigator.sendBeacon !== "function") return;
+
+      const seconds = Math.min(MAX_PULSE_SECONDS, Math.round(pendingSecondsRef.current));
+      const body = {
+        sessionId: current.id,
+        userMediaId: current.userMediaId,
+        sequenceNumber: queue.consumeSequence(current.id),
+        clientNonce:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `beacon_${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        durationSeconds: seconds,
+        isFocused: seconds > 0,
+        eventType: "STOP",
+      };
+      navigator.sendBeacon(
+        "/api/sessions/heartbeat",
+        new Blob([JSON.stringify(body)], { type: "application/json" })
+      );
+      pendingSecondsRef.current = 0;
+      sessionRef.current = null;
+      trackingStateRef.current = "idle";
+    };
+
+    window.addEventListener("pagehide", handlePageHide);
+    return () => window.removeEventListener("pagehide", handlePageHide);
+  }, []);
+
+  useEffect(() => {
+    // Seed the ref only; the visible indicator updates on the next focus event
+    // (a session is always started by a click, so the window is focused then).
+    isFocusedRef.current =
+      document.visibilityState === "visible" && document.hasFocus();
+
     const handleFocus = () => {
       setIsWindowFocused(true);
       isFocusedRef.current = true;
@@ -69,7 +198,7 @@ export default function ActiveSessionTracker({
       isFocusedRef.current = false;
     };
     const handleVisibilityChange = () => {
-      const focused = document.visibilityState === "visible";
+      const focused = document.visibilityState === "visible" && document.hasFocus();
       setIsWindowFocused(focused);
       isFocusedRef.current = focused;
     };
@@ -85,170 +214,57 @@ export default function ActiveSessionTracker({
     };
   }, []);
 
-  const formatTime = (secs: number) => {
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
-    const s = secs % 60;
-    if (h > 0) {
-      return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    }
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  };
-
-  const recoverNewSession = useCallback(
-    async (oldSessionId: string) => {
-      try {
-        const data = await apiFetch<{ session: ActivitySessionItem }>("/api/sessions", {
-          method: "POST",
-          body: {
-            userMediaId,
-            sourceType: "web",
-            supersededSessionId: oldSessionId,
-          },
-        });
-        setSession(data.session);
-        sequenceCounterRef.current = 0;
-        setElapsedSeconds(0);
-        setTrackingState("active");
-      } catch (err) {
-        console.error("Recover session error:", err);
-      }
-    },
-    [userMediaId]
-  );
-
-  const processQueue = async () => {
-    if (isTransmittingRef.current || queueRef.current.length === 0) {
-      return;
+  /**
+   * Queues a pulse carrying every focused second counted since the previous pulse.
+   */
+  const sendPulse = useCallback((eventType: PulseEventType): Promise<PulseOutcome> => {
+    const current = sessionRef.current;
+    const queue = queueRef.current;
+    if (!current || !queue) {
+      return Promise.resolve({ delivered: false, reason: "no_session" });
     }
 
-    const currentSession = sessionRef.current;
-    if (!currentSession) {
-      queueRef.current = [];
-      return;
-    }
+    const isFinal = eventType !== "HEARTBEAT";
+    const raw = pendingSecondsRef.current;
+    const seconds = Math.min(MAX_PULSE_SECONDS, isFinal ? Math.round(raw) : Math.floor(raw));
+    // Carry fractional seconds into the next heartbeat; flush everything on pause/stop.
+    pendingSecondsRef.current = isFinal ? 0 : Math.max(0, raw - seconds);
+    lastPulseAtRef.current = Date.now();
 
-    isTransmittingRef.current = true;
-    const pulse = queueRef.current[0];
-
-    try {
-      const data = await apiFetch<{ activeSeconds?: number }>("/api/sessions/heartbeat", {
-        method: "POST",
-        body: {
-          sessionId: currentSession.id,
-          userMediaId,
-          sequenceNumber: pulse.sequenceNumber,
-          clientNonce: pulse.clientNonce,
-          timestamp: pulse.timestamp,
-          durationSeconds: pulse.durationSeconds,
-          isFocused: pulse.isFocused,
-          eventType: pulse.eventType ?? "HEARTBEAT",
-        },
-      });
-
-      queueRef.current.shift();
-      if (data.activeSeconds !== undefined) {
-        setElapsedSeconds(data.activeSeconds);
-      }
-    } catch (err: unknown) {
-      if (err instanceof ApiError) {
-        if (err.status === 401) {
-          showToast("Session expired. Please log in again.", "error");
-          setTrackingState("idle");
-          setSession(null);
-          queueRef.current = [];
-        } else if (err.status === 409) {
-          const errorDetails = err.details as { expectedSequence?: number } | undefined;
-          if (err.code === "SEQUENCE_GAP") {
-            const expectedSeq = errorDetails?.expectedSequence;
-            const foundIndex = queueRef.current.findIndex(
-              (p) => p.sequenceNumber === expectedSeq
-            );
-
-            if (foundIndex > 0) {
-              const missingPulse = queueRef.current.splice(foundIndex, 1)[0];
-              queueRef.current.unshift(missingPulse);
-            } else {
-              showToast(
-                "Sequence gap unrecoverable; rolling into fresh session",
-                "error"
-              );
-              await recoverNewSession(currentSession.id);
-              queueRef.current = [];
-            }
-          } else if (err.code === "SESSION_SEALED") {
-            showToast("Session was sealed due to timeout or shutdown", "info");
-            setTrackingState("idle");
-            setSession(null);
-            queueRef.current = [];
-          } else {
-            queueRef.current.shift();
-          }
-        } else {
-          console.error("Heartbeat server error:", err);
-          queueRef.current.shift();
-        }
-      } else {
-        console.warn("Heartbeat network delivery failure, will retry:", err);
-      }
-    } finally {
-      isTransmittingRef.current = false;
-      if (queueRef.current.length > 0) {
-        setTimeout(processQueue, 50);
-      }
-    }
-  };
-
-  const enqueuePulse = (
-    durationSeconds = 15,
-    eventType:
-      | "HEARTBEAT"
-      | "PAUSE"
-      | "RESUME"
-      | "STOP"
-      | "DISCARD" = "HEARTBEAT"
-  ) => {
-    sequenceCounterRef.current += 1;
-    const pulse: QueuedPulse = {
-      sequenceNumber: sequenceCounterRef.current,
-      clientNonce:
-        typeof crypto !== "undefined" && crypto.randomUUID
-          ? crypto.randomUUID()
-          : `client_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-      timestamp: new Date().toISOString(),
-      durationSeconds,
-      isFocused: isFocusedRef.current,
+    return queue.enqueue({
+      sessionId: current.id,
+      userMediaId: current.userMediaId,
       eventType,
-    };
+      durationSeconds: seconds,
+      isFocused: seconds > 0,
+      timestamp: new Date().toISOString(),
+    });
+  }, []);
 
-    queueRef.current.push(pulse);
-    processQueue();
-  };
-
-  const enqueuePulseRef = useRef(enqueuePulse);
+  // Clock: counts focused seconds while active, and sends a pulse every 15 s of
+  // wall time while active OR paused. Unfocused / paused pulses carry 0 seconds
+  // but keep the session open on the server.
   useEffect(() => {
-    enqueuePulseRef.current = enqueuePulse;
-  });
+    if (trackingState === "idle") return;
 
-  useEffect(() => {
-    if (trackingState !== "active") return;
-
-    let pulseAccumulator = 0;
-
+    let lastTick = Date.now();
     const timer = setInterval(() => {
-      if (isFocusedRef.current) {
-        setElapsedSeconds((prev) => prev + 1);
-        pulseAccumulator += 1;
+      const now = Date.now();
+      const delta = Math.min(MAX_TICK_SECONDS, Math.max(0, (now - lastTick) / 1000));
+      lastTick = now;
+
+      if (trackingState === "active" && isFocusedRef.current) {
+        pendingSecondsRef.current += delta;
+        setElapsedSeconds((prev) => prev + delta);
       }
 
-      if (pulseAccumulator >= 15) {
-        enqueuePulseRef.current(15, "HEARTBEAT");
-        pulseAccumulator = 0;
+      if (now - lastPulseAtRef.current >= HEARTBEAT_INTERVAL_MS) {
+        void sendPulse("HEARTBEAT");
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [trackingState]);
+  }, [trackingState, sendPulse]);
 
   const handleStart = async () => {
     setIsSubmitting(true);
@@ -262,9 +278,12 @@ export default function ActiveSessionTracker({
         },
       });
 
+      queueRef.current?.startSession(data.session.id, data.session.lastSequenceNumber ?? 0);
+      sessionRef.current = data.session;
+      trackingStateRef.current = "active";
+      pendingSecondsRef.current = 0;
+      lastPulseAtRef.current = Date.now();
       setSession(data.session);
-      sequenceCounterRef.current = 0;
-      queueRef.current = [];
       setElapsedSeconds(0);
       setTrackingState("active");
       showToast("Tracking session started", "success");
@@ -277,49 +296,65 @@ export default function ActiveSessionTracker({
   };
 
   const handlePause = () => {
-    enqueuePulse(0, "PAUSE");
+    void sendPulse("PAUSE");
+    trackingStateRef.current = "paused";
     setTrackingState("paused");
     showToast("Session paused", "info");
   };
 
   const handleResume = () => {
-    enqueuePulse(0, "RESUME");
+    void sendPulse("RESUME");
+    trackingStateRef.current = "active";
     setTrackingState("active");
     showToast("Session resumed", "info");
   };
 
+  const endLocally = () => {
+    sessionRef.current = null;
+    trackingStateRef.current = "idle";
+    setSession(null);
+    setTrackingState("idle");
+  };
+
   const handleStop = async () => {
+    const completedSession = sessionRef.current;
+    if (!completedSession) return;
+
     setIsSubmitting(true);
+    const localSeconds = Math.floor(elapsedSeconds);
+    const stopPromise = sendPulse("STOP");
+    endLocally();
+
     try {
-      enqueuePulse(0, "STOP");
-      const completedSecs = elapsedSeconds;
-      const completedSessionId = session?.id;
+      const outcome = await withTimeout(stopPromise, STOP_CONFIRM_TIMEOUT_MS);
 
-      setTrackingState("idle");
-      setSession(null);
-      queueRef.current = [];
+      if (outcome === null) {
+        showToast(
+          "Couldn't reach the app server yet. The session will be saved when the connection returns.",
+          "info"
+        );
+        return;
+      }
+      if (!outcome.delivered) {
+        showToast("This session had already been closed by the server.", "info");
+        return;
+      }
 
+      const savedSeconds = outcome.activeSeconds ?? localSeconds;
       showToast(
-        `Session completed: ${formatTime(completedSecs)} active time recorded`,
+        `Session completed: ${formatTime(savedSeconds)} active time recorded`,
         "success"
       );
-
-      if (onSessionComplete && completedSessionId) {
-        onSessionComplete({
-          id: completedSessionId,
-          activeSeconds: completedSecs,
-        });
-      }
+      onSessionComplete?.({ id: completedSession.id, activeSeconds: savedSeconds });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDiscard = async () => {
-    enqueuePulse(0, "DISCARD");
-    setTrackingState("idle");
-    setSession(null);
-    queueRef.current = [];
+  const handleDiscard = () => {
+    if (!sessionRef.current) return;
+    void sendPulse("DISCARD");
+    endLocally();
     setElapsedSeconds(0);
     showToast("Session discarded without recording time", "info");
   };
@@ -370,7 +405,7 @@ export default function ActiveSessionTracker({
               marginTop: "4px",
             }}
           >
-            Observed active engagement measured while window is in focus. Not proof of watching.
+            Observed active engagement measured while this window is in focus. Not proof of watching.
           </p>
         </div>
 
@@ -399,7 +434,7 @@ export default function ActiveSessionTracker({
               }}
             >
               <EyeOff size={12} />
-              Window unfocused (pulse paused)
+              Window not focused: time not counted, session stays open
             </div>
           )}
           {trackingState === "active" && isWindowFocused && (
