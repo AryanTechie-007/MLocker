@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Lock, Mail, User as UserIcon, ArrowRight } from "lucide-react";
+import { BrandWordmark } from "@/components/ui/BrandMark";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 
 export default function LoginPage() {
@@ -84,27 +85,8 @@ export default function LoginPage() {
       >
         {/* Minimal Brand Header */}
         <div style={{ marginBottom: "24px" }}>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-            <span
-              aria-hidden="true"
-              style={{
-                width: "8px",
-                height: "18px",
-                borderRadius: "2px",
-                background: "var(--accent)",
-                display: "inline-block",
-              }}
-            />
-            <span
-              style={{
-                fontFamily: "var(--font-heading)",
-                fontSize: "1.125rem",
-                fontWeight: 700,
-                color: "var(--text-main)",
-              }}
-            >
-              MLocker
-            </span>
+          <div style={{ marginBottom: "14px" }}>
+            <BrandWordmark iconSize={28} fontSize="1.15rem" gap="10px" />
           </div>
           <h1
             style={{

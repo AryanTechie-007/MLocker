@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { Dialog } from "@/components/ui/Dialog";
+import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 
@@ -185,47 +186,31 @@ export default function Navbar() {
         <div
           style={{
             display: "flex",
+            flexDirection: collapsed ? "column" : "row",
             alignItems: "center",
             justifyContent: collapsed ? "center" : "space-between",
-            gap: "8px",
-            padding: collapsed ? "2px 0 18px 0" : "2px 8px 18px 8px",
+            gap: collapsed ? "10px" : "8px",
+            padding: collapsed ? "0 0 14px 0" : "2px 8px 16px 8px",
             marginBottom: "8px",
             borderBottom: "1px solid var(--border-subtle)",
           }}
         >
-          {!collapsed && (
-            <Link
-              href="/"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                textDecoration: "none",
-              }}
-            >
-              <span
-                aria-hidden="true"
-                style={{
-                  width: "8px",
-                  height: "18px",
-                  borderRadius: "2px",
-                  background: "var(--accent)",
-                  display: "inline-block",
-                }}
-              />
-              <span
-                style={{
-                  fontFamily: "var(--font-heading)",
-                  fontSize: "1.125rem",
-                  fontWeight: 700,
-                  letterSpacing: "-0.02em",
-                  color: "var(--text-main)",
-                }}
-              >
-                MLocker
-              </span>
-            </Link>
-          )}
+          <Link
+            href="/"
+            title="MLocker — Personal Media Archive"
+            aria-label="MLocker home"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              textDecoration: "none",
+            }}
+          >
+            {collapsed ? (
+              <BrandMark size={28} />
+            ) : (
+              <BrandWordmark iconSize={26} fontSize="1.125rem" />
+            )}
+          </Link>
 
           <button
             type="button"
@@ -377,33 +362,14 @@ export default function Navbar() {
       <header className="mobile-top-bar">
         <Link
           href="/"
+          aria-label="MLocker home"
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: "8px",
             textDecoration: "none",
           }}
         >
-          <span
-            aria-hidden="true"
-            style={{
-              width: "7px",
-              height: "16px",
-              borderRadius: "2px",
-              background: "var(--accent)",
-              display: "inline-block",
-            }}
-          />
-          <span
-            style={{
-              fontFamily: "var(--font-heading)",
-              fontWeight: 700,
-              fontSize: "1.05rem",
-              color: "var(--text-main)",
-            }}
-          >
-            MLocker
-          </span>
+          <BrandWordmark iconSize={24} fontSize="1.05rem" gap="8px" />
         </Link>
 
         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
