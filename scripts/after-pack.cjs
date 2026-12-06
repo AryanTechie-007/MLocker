@@ -42,5 +42,9 @@ module.exports = async function afterPack(context) {
   if (!fs.existsSync(engine) || !fs.readdirSync(engine).some((f) => f.endsWith(".node"))) {
     throw new Error("Prisma query engine missing from the packaged standalone server.");
   }
+  const updater = path.join(resourcesDir, "app", "electron", "vendor", "electron-updater.js");
+  if (!fs.existsSync(updater)) {
+    throw new Error("Bundled electron-updater missing. Run `npm run electron:prepare` first.");
+  }
   console.log(`  • copied standalone server  to=${target}`);
 };

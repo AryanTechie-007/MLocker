@@ -1,5 +1,14 @@
 import { isValidSourceUrl } from "@/lib/domain/source-domain";
 
+export interface DesktopUpdateStatus {
+  state: "idle" | "checking" | "downloading" | "up-to-date" | "ready" | "error";
+  version?: string;
+  percent?: number;
+  error?: string;
+  currentVersion: string;
+  enabled: boolean;
+}
+
 declare global {
   interface Window {
     electronAPI?: {
@@ -7,6 +16,12 @@ declare global {
       platform?: string;
       openExternal: (url: string) => Promise<boolean>;
       getAppVersion: () => Promise<string>;
+      updates?: {
+        getStatus: () => Promise<DesktopUpdateStatus>;
+        check: () => Promise<DesktopUpdateStatus>;
+        install: () => Promise<boolean>;
+        onStatus: (callback: (status: DesktopUpdateStatus) => void) => () => void;
+      };
     };
   }
 }

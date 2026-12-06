@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, Menu } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, Menu, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -6,6 +6,21 @@ const crypto = require("crypto");
 const { registerIpcHandlers, setupNavigationGuards } = require("./ipc-handlers");
 const { initializeDatabase, shutdownDatabase } = require("./database");
 const { performShutdownSequence } = require("./shutdown");
+const { createUpdateController } = require("./updater");
+
+// Auto-updates from GitHub Releases. Only active in the packaged app; the
+// library is bundled to a single file by scripts/bundle-updater.mjs.
+const updates = createUpdateController({
+  app,
+  dialog,
+  getWindow: () => mainWindow,
+  loadUpdater: () => require("./vendor/electron-updater.js").autoUpdater,
+  log: (...args) => console.log(...args),
+  disabled:
+    process.env.MLOCKER_DISABLE_UPDATES === "1" ||
+    process.env.MLOCKER_TEST_MODE === "1" ||
+    process.argv.includes("--test-mode"),
+});
 
 // Enforce single instance
 const gotTheLock = app.requestSingleInstanceLock();
@@ -269,6 +284,26 @@ function setupMenu() {
           : [{ role: "close" }]),
       ],
     },
+    {
+      label: "Help",
+      submenu: [
+        {
+          label: "Check for Updates…",
+          enabled: app.isPackaged,
+          click: () => updates.check({ manual: true }),
+        },
+        {
+          label: "About Media Locker",
+          click: () =>
+            dialog.showMessageBox(mainWindow, {
+              type: "info",
+              title: "About Media Locker",
+              message: `Media Locker ${app.getVersion()}`,
+              detail: "Personal media library and session tracker.",
+            }),
+        },
+      ],
+    },
   ];
 
   const menu = Menu.buildFromTemplate(template);
@@ -277,6 +312,9 @@ function setupMenu() {
 
 // IPC Handlers
 registerIpcHandlers(ipcMain, shell, app);
+ipcMain.handle("updates:get-status", () => updates.getStatus());
+ipcMain.handle("updates:check", () => updates.check({ manual: false }));
+ipcMain.handle("updates:install", () => updates.restartAndInstall());
 
 // Second instance focus
 app.on("second-instance", () => {
@@ -328,6 +366,7 @@ app.whenReady().then(async () => {
     }
 
     createMainWindow(targetUrl);
+    updates.start();
   } catch (err) {
     console.error("[Media Locker] Initialization error:", err);
     app.quit();
@@ -365,6 +404,11 @@ app.on("before-quit", async (event) => {
   } catch (err) {
     console.error("[Media Locker] Error during graceful shutdown:", err);
   } finally {
-    app.exit(0);
+    updates.stop();
+    // A downloaded update installs now that the database is closed; the
+    // installer's own quit then ends the app.
+    if (!updates.installPendingUpdate()) {
+      app.exit(0);
+    }
   }
 });

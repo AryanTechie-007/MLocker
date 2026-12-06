@@ -50,3 +50,6 @@ next-env.d.ts
 
 # Desktop builds
 /dist/
+
+# bundled at build time by scripts/bundle-updater.mjs
+/electron/vendor/

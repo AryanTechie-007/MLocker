@@ -11,9 +11,9 @@
     "test": "vitest run",
     "electron:dev": "concurrently -k -s first \"npm run dev\" \"wait-on http://localhost:3000 && electron .\"",
     "electron:start": "electron .",
-    "electron:prepare": "npm run build && node scripts/prepare-standalone.mjs",
-    "electron:pack": "npm run electron:prepare && electron-builder --dir",
-    "electron:dist": "npm run electron:prepare && electron-builder"
+    "electron:prepare": "npm run build && node scripts/prepare-standalone.mjs && node scripts/bundle-updater.mjs",
+    "electron:pack": "npm run electron:prepare && electron-builder --dir --publish never",
+    "electron:dist": "npm run electron:prepare && electron-builder --publish never"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",
@@ -36,6 +36,7 @@
     "concurrently": "^10.0.6",
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
+    "electron-updater": "^6.8.11",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
     "typescript": "^5",
@@ -66,7 +67,16 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
+      "createStartMenuShortcut": true,
+      "artifactName": "Media-Locker-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "AryanTechie-007",
+        "repo": "MLocker",
+        "releaseType": "release"
+      }
+    ]
   }
 }

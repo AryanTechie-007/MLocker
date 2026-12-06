@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { Dialog } from "@/components/ui/Dialog";
+import AppUpdatePanel from "@/components/AppUpdatePanel";
 import DataBackupPanel from "@/components/DataBackupPanel";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
@@ -529,6 +530,8 @@ export default function Navbar() {
               Your data
             </div>
             <DataBackupPanel />
+
+            <AppUpdatePanel />
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
