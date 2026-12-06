@@ -370,7 +370,7 @@ function LibraryContent() {
           description={
             hasActiveFilters
               ? "Try adjusting your search or status filter, or add a new entry."
-              : "Add your first movie, series, anime, manga, game, or book to begin tracking, or import an MLocker export (.zip) to restore a previous library."
+              : "Add your first movie, series, anime, manga, game, or book to begin tracking, or import a backup or a Letterboxd, Goodreads or MyAnimeList export."
           }
           action={
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
@@ -379,7 +379,7 @@ function LibraryContent() {
                   Reset Filters
                 </button>
               ) : (
-                <LibraryImportButton state={importState} label="Import from .zip" />
+                <LibraryImportButton state={importState} label="Import a file" />
               )}
               <button
                 type="button"

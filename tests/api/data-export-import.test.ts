@@ -332,9 +332,9 @@ describe("Library export / import (.zip)", () => {
   });
 
   it.each([
-    ["not a zip", strToU8("hello world"), "not a .zip"],
+    ["an unrecognised file", strToU8("hello world"), "doesn't recognise this file"],
     ["an empty body", new Uint8Array(), "empty"],
-    ["a zip without a manifest", zipOf({ "library.json": { items: [] } }), "not an MLocker export"],
+    ["a zip without a manifest", zipOf({ "library.json": { items: [] } }), "doesn't recognise this file"],
     ["a manifest from the future", zipOf({ "manifest.json": { format: "mlocker-export", version: 99 } }), "newer version"],
     ["broken JSON", zipOf({ "manifest.json": manifest, "library.json": "{oops" }), "not valid JSON"],
     ["a wrongly shaped library", zipOf({ "manifest.json": manifest, "library.json": { items: "nope" } }), "malformed"],

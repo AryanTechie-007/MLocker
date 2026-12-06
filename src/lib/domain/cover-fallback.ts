@@ -61,16 +61,16 @@ function titleMatchRank(target: string, candidate: string): number | null {
 }
 
 /**
- * Picks the best replacement poster URL from search results, or null when no
- * candidate is clearly the same title. Candidates whose poster is on the same
- * host as the failing poster are skipped, since that host is the problem.
+ * The search result that is clearly the same work as `target` and has a usable
+ * poster, or null. Candidates whose poster is on the same host as the target's
+ * (failing) poster are skipped, since that host is the problem.
  */
-export function pickReplacementCover(
+export function pickMatchingCandidate<C extends CoverCandidate>(
   target: CoverTarget,
-  candidates: CoverCandidate[]
-): string | null {
+  candidates: C[]
+): C | null {
   const failingHost = posterHost(target.posterUrl);
-  let best: { url: string; score: number } | null = null;
+  let best: { candidate: C; score: number } | null = null;
 
   for (const candidate of candidates) {
     if (!sameType(target.mediaType, candidate.mediaType)) continue;
@@ -95,8 +95,13 @@ export function pickReplacementCover(
     }
 
     const score = rank * 10 + yearPenalty;
-    if (!best || score < best.score) best = { url: candidate.posterUrl as string, score };
+    if (!best || score < best.score) best = { candidate, score };
   }
 
-  return best?.url ?? null;
+  return best?.candidate ?? null;
+}
+
+/** Best replacement poster URL from search results, or null when nothing clearly matches. */
+export function pickReplacementCover(target: CoverTarget, candidates: CoverCandidate[]): string | null {
+  return pickMatchingCandidate(target, candidates)?.posterUrl ?? null;
 }

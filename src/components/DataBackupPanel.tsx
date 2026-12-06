@@ -82,9 +82,10 @@ export default function DataBackupPanel() {
           Import library
         </div>
         <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", margin: "2px 0 10px" }}>
-          Add items from an MLocker export to this account. Nothing you already have is changed or
-          deleted, and importing the same file twice won&apos;t create duplicates. You can also do
-          this from My Library.
+          Add items from an MLocker backup, or bring your history over from Letterboxd (export
+          .zip or .csv), Goodreads (library .csv) or MyAnimeList (list .xml or .xml.gz). Nothing you
+          already have is changed or deleted, and importing the same file twice won&apos;t create
+          duplicates. You can also do this from My Library.
         </div>
 
         {importState.fileInput}
@@ -92,7 +93,7 @@ export default function DataBackupPanel() {
         {importState.phase === "idle" ? (
           <button type="button" onClick={importState.openPicker} className="btn-secondary btn-sm">
             <Upload size={13} />
-            Choose .zip file
+            Choose file
           </button>
         ) : (
           <LibraryImportBody

@@ -194,12 +194,16 @@ export async function importUserData(
     });
     const byExternal = new Map<string, string>();
     const byTitle = new Map<string, string>();
+    /** type + title regardless of year, for records that don't know the year. */
+    const byTitleAnyYear = new Map<string, string>();
     for (const m of existing) {
       if (m.externalId) byExternal.set(mediaMatchKey(m), m.id);
       byTitle.set(
         mediaMatchKey({ mediaType: m.mediaType, externalId: null, title: m.title, year: m.year }),
         m.id
       );
+      const anyYear = mediaMatchKey({ mediaType: m.mediaType, externalId: null, title: m.title, year: null });
+      if (!byTitleAnyYear.has(anyYear)) byTitleAnyYear.set(anyYear, m.id);
     }
 
     /** file ref -> real UserMedia id in this account */
@@ -210,7 +214,13 @@ export async function importUserData(
     for (const item of data.items) {
       const extKey = item.externalId ? mediaMatchKey(item) : null;
       const titleKey = mediaMatchKey({ ...item, externalId: null });
-      let mediaId = (extKey && byExternal.get(extKey)) || byTitle.get(titleKey);
+      const noYearKey = mediaMatchKey({ ...item, externalId: null, year: null });
+      let mediaId =
+        (extKey && byExternal.get(extKey)) ||
+        byTitle.get(titleKey) ||
+        // A record without a year (e.g. MyAnimeList) matches the title in any year;
+        // a record with a year also matches a library title saved without one.
+        (item.year === null ? byTitleAnyYear.get(noYearKey) : byTitle.get(noYearKey));
 
       if (mediaId) {
         summary.mediaAlreadyPresent += 1;
@@ -247,6 +257,7 @@ export async function importUserData(
         if (summary.sampleTitles.length < 8) summary.sampleTitles.push(item.title);
         if (extKey) byExternal.set(extKey, mediaId);
         byTitle.set(titleKey, mediaId);
+        if (!byTitleAnyYear.has(noYearKey)) byTitleAnyYear.set(noYearKey, mediaId);
       }
       mediaIdByRef.set(item.ref, mediaId);
 

@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
-import { readArchive, ArchiveError, MAX_ARCHIVE_BYTES } from "@/lib/data-archive";
-import { parseImportDocuments, ImportFormatError, ARCHIVE_FILES } from "@/lib/domain/data-export";
+import { ArchiveError, MAX_ARCHIVE_BYTES } from "@/lib/data-archive";
+import { ImportFormatError } from "@/lib/domain/data-export";
+import { ExternalImportError } from "@/lib/domain/external-import";
+import { readImportFile, type ImportSourceFormat } from "@/lib/import-file";
 import { importUserData } from "@/lib/db/data-transfer";
 import {
   unauthorizedResponse,
@@ -12,9 +14,11 @@ import {
 
 /**
  * POST /api/data/import?dryRun=1
- * Body: the raw .zip bytes (Content-Type: application/zip).
+ * Body: the raw file bytes. Accepts an MLocker backup (.zip), a Letterboxd
+ * export (.zip or .csv), a Goodreads library export (.csv) or a MyAnimeList
+ * export (.xml / .xml.gz). Optional X-Import-Filename header: format hint.
  *
- * Merges an MLocker export into the signed-in user's library. With dryRun=1 the
+ * Merges the file into the signed-in user's library. With dryRun=1 the
  * import runs inside a transaction that is rolled back, returning an exact preview.
  */
 export async function POST(req: Request) {
@@ -46,18 +50,15 @@ export async function POST(req: Request) {
       );
     }
 
+    // Only used as a format hint (e.g. "watchlist.csv"); never touches the filesystem.
+    const fileName = (req.headers.get("x-import-filename") || "").slice(0, 200);
+
+    let format: ImportSourceFormat;
     let parsed;
     try {
-      const docs = readArchive(bytes);
-      parsed = parseImportDocuments({
-        manifest: docs[ARCHIVE_FILES.manifest],
-        library: docs[ARCHIVE_FILES.library],
-        collections: docs[ARCHIVE_FILES.collections],
-        sessions: docs[ARCHIVE_FILES.sessions],
-        preferences: docs[ARCHIVE_FILES.preferences],
-      });
+      ({ format, parsed } = readImportFile(bytes, fileName));
     } catch (err) {
-      if (err instanceof ArchiveError || err instanceof ImportFormatError) {
+      if (err instanceof ArchiveError || err instanceof ImportFormatError || err instanceof ExternalImportError) {
         return badRequestResponse(err.message, undefined, "INVALID_IMPORT_FILE");
       }
       throw err;
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
     const dryRun = new URL(req.url).searchParams.get("dryRun") === "1";
     const summary = await importUserData(prisma, userId, parsed, { dryRun });
 
-    return NextResponse.json({ summary });
+    return NextResponse.json({ summary, format });
   } catch (error) {
     console.error("POST /api/data/import error:", error);
     return internalErrorResponse("Failed to import the file. Nothing was changed.");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileArchive, Upload } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/Toast";
@@ -66,12 +66,31 @@ function summaryLines(s: ImportSummary): string[] {
   return lines;
 }
 
+export type ImportSourceFormat = "mlocker" | "letterboxd" | "goodreads" | "myanimelist";
+
+export const FORMAT_LABELS: Record<ImportSourceFormat, string> = {
+  mlocker: "MLocker backup",
+  letterboxd: "Letterboxd export",
+  goodreads: "Goodreads library",
+  myanimelist: "MyAnimeList list",
+};
+
+/** File types the importer understands (see src/lib/import-file.ts). */
+export const IMPORT_ACCEPT = ".zip,.csv,.xml,.gz,application/zip,text/csv,text/xml,application/xml,application/gzip";
+
 const sendImport = (file: File, dryRun: boolean) =>
-  apiFetch<{ summary: ImportSummary }>(`/api/data/import${dryRun ? "?dryRun=1" : ""}`, {
-    method: "POST",
-    body: file,
-    headers: { "Content-Type": "application/zip" },
-  });
+  apiFetch<{ summary: ImportSummary; format?: ImportSourceFormat }>(
+    `/api/data/import${dryRun ? "?dryRun=1" : ""}`,
+    {
+      method: "POST",
+      body: file,
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        // Format hint only (e.g. "watchlist.csv"); header values must be ASCII.
+        "X-Import-Filename": encodeURIComponent(file.name).slice(0, 200),
+      },
+    }
+  );
 
 /**
  * State machine for importing an MLocker export: pick file → dry-run preview →
@@ -87,6 +106,47 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
   const [preview, setPreview] = useState<ImportSummary | null>(null);
   const [result, setResult] = useState<ImportSummary | null>(null);
   const [error, setError] = useState("");
+  const [format, setFormat] = useState<ImportSourceFormat | null>(null);
+  const [enrich, setEnrich] = useState<{ running: boolean; found: number } | null>(null);
+  const enrichingRef = useRef(false);
+  const onImportedRef = useRef(onImported);
+  useEffect(() => {
+    onImportedRef.current = onImported;
+  }, [onImported]);
+
+  /**
+   * Titles from Letterboxd, Goodreads and MyAnimeList arrive without covers.
+   * Look them up a few at a time in the background; this keeps going if the
+   * dialog is closed, and refreshes the library when it finishes.
+   */
+  const findCovers = useCallback(async (summary: ImportSummary) => {
+    if (enrichingRef.current) return;
+    enrichingRef.current = true;
+    setEnrich({ running: true, found: 0 });
+    let cursor: string | null = null;
+    let found = 0;
+    try {
+      for (let round = 0; round < 2000; round++) {
+        const res: { updated: number; nextCursor: string | null; done: boolean } = await apiFetch(
+          "/api/media/enrich",
+          { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cursor }) }
+        );
+        found += res.updated;
+        cursor = res.nextCursor;
+        setEnrich({ running: true, found });
+        if (res.done || !cursor) break;
+      }
+    } catch {
+      // Covers are a nicety; the import itself already succeeded.
+    } finally {
+      enrichingRef.current = false;
+      setEnrich({ running: false, found });
+      if (found > 0) {
+        showToast(`Found covers for ${plural(found, "imported title")}`, "success");
+        onImportedRef.current?.(summary);
+      }
+    }
+  }, [showToast]);
 
   const reset = useCallback(() => {
     setPhase("idle");
@@ -94,6 +154,8 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     setPreview(null);
     setResult(null);
     setError("");
+    setFormat(null);
+    setEnrich((prev) => (prev?.running ? prev : null));
     if (inputRef.current) inputRef.current.value = "";
   }, []);
 
@@ -122,6 +184,7 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     try {
       const data = await sendImport(chosen, true);
       setPreview(data.summary);
+      setFormat(data.format ?? null);
     } catch (err) {
       setError(getErrorMessage(err, "That file could not be read"));
     }
@@ -138,6 +201,9 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
       setPhase("done");
       showToast(`Imported ${plural(data.summary.mediaAdded, "item")}`, "success");
       onImported?.(data.summary);
+      if (data.format && data.format !== "mlocker" && data.summary.mediaAdded > 0) {
+        void findCovers(data.summary);
+      }
     } catch (err) {
       setError(getErrorMessage(err, "Import failed. Nothing was changed."));
       setPhase("preview");
@@ -148,14 +214,14 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     <input
       ref={inputRef}
       type="file"
-      accept=".zip,application/zip"
+      accept={IMPORT_ACCEPT}
       onChange={onFileChosen}
       style={{ display: "none" }}
-      aria-label="Choose an MLocker export .zip file"
+      aria-label="Choose a file to import"
     />
   );
 
-  return { phase, file, preview, result, error, openPicker, confirm, reset, fileInput };
+  return { phase, file, preview, result, error, format, enrich, openPicker, confirm, reset, fileInput };
 }
 
 export type LibraryImportState = ReturnType<typeof useLibraryImport>;
@@ -178,7 +244,7 @@ export function LibraryImportBody({
   state: LibraryImportState;
   doneActions?: React.ReactNode;
 }) {
-  const { phase, file, preview, result, error, confirm, reset } = state;
+  const { phase, file, preview, result, error, format, confirm, reset } = state;
 
   if (phase === "idle") return null;
 
@@ -201,6 +267,11 @@ export function LibraryImportBody({
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {file.name}
           </span>
+          {format && (
+            <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+              · {FORMAT_LABELS[format]}
+            </span>
+          )}
         </div>
       )}
 
@@ -257,6 +328,15 @@ export function LibraryImportBody({
               </ul>
             </details>
           )}
+          {state.enrich && (
+            <div role="status" style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+              {state.enrich.running
+                ? `Finding covers for imported titles… ${state.enrich.found > 0 ? `${state.enrich.found} so far. ` : ""}You can close this.`
+                : state.enrich.found > 0
+                  ? `Found covers for ${plural(state.enrich.found, "title")}.`
+                  : "No more covers could be matched. You can add them from each title's page."}
+            </div>
+          )}
         </>
       )}
 
@@ -299,7 +379,7 @@ export function LibraryImportBody({
 export function LibraryImportButton({
   state,
   className = "btn-secondary",
-  label = "Import .zip",
+  label = "Import",
 }: {
   state: LibraryImportState;
   className?: string;
@@ -310,7 +390,7 @@ export function LibraryImportButton({
       type="button"
       onClick={state.openPicker}
       className={className}
-      title="Import items from an MLocker export (.zip)"
+      title="Import a backup (.zip) or a Letterboxd, Goodreads or MyAnimeList export"
     >
       <Upload size={16} />
       {label}
