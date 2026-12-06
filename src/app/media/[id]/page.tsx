@@ -101,8 +101,16 @@ export default function MediaDetailPage({
   const handleActiveSessionComplete = (session: {
     id: string;
     activeSeconds: number;
+    hoursAdded?: number;
+    hoursPlayed?: number;
   }) => {
     setHistoryRefreshTrigger((prev) => prev + 1);
+    if (typeof session.hoursAdded === "number" && typeof session.hoursPlayed === "number") {
+      // Auto-accumulate is on: the server already added the time.
+      setHoursPlayed(Number(session.hoursPlayed.toFixed(2)));
+      showToast(`Added ${session.hoursAdded} h to Hours Played`, "success");
+      return;
+    }
     if (session.activeSeconds >= 60) {
       setCompletedSessionPrompt(session);
       setIsProgressPromptOpen(true);

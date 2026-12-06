@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { getTrackingPreferences, sessionHours } from "@/lib/db/tracking-preferences";
 import { HeartbeatPayloadSchema } from "@/lib/domain/validation";
 import {
   evaluateHeartbeat,
@@ -163,11 +164,40 @@ export async function POST(req: Request) {
         },
       });
 
+      // 5. A finished game session adds its time to hoursPlayed when the user
+      //    turned on auto-accumulate. Runs once: only the pulse that seals it
+      //    gets here (the CAS above rejects every later one).
+      let hoursAdded: number | null = null;
+      let hoursPlayed: number | null = null;
+      if (evalResult.isSealed && evalResult.newStatus === "completed") {
+        const hours = sessionHours(evalResult.newActiveSeconds);
+        if (hours > 0) {
+          const media = await tx.userMedia.findFirst({
+            where: { id: current.userMediaId, userId },
+            select: { mediaType: true },
+          });
+          if (media?.mediaType === "game") {
+            const prefs = await getTrackingPreferences(tx, userId);
+            if (prefs.autoAccumulateGameHours) {
+              const updated = await tx.userMedia.update({
+                where: { id: current.userMediaId },
+                data: { hoursPlayed: { increment: hours } },
+                select: { hoursPlayed: true },
+              });
+              hoursAdded = hours;
+              hoursPlayed = updated.hoursPlayed;
+            }
+          }
+        }
+      }
+
       return {
         type: "SUCCESS" as const,
         status: evalResult.newStatus,
         activeSeconds: evalResult.newActiveSeconds,
         sequenceNumber: evalResult.newSequenceNumber,
+        hoursAdded,
+        hoursPlayed,
       };
     });
 
@@ -201,6 +231,9 @@ export async function POST(req: Request) {
         status: transactionResult.status,
         activeSeconds: transactionResult.activeSeconds,
         sequenceNumber: transactionResult.sequenceNumber,
+        ...(transactionResult.hoursAdded !== null
+          ? { hoursAdded: transactionResult.hoursAdded, hoursPlayed: transactionResult.hoursPlayed }
+          : {}),
       },
       { status: 200 }
     );

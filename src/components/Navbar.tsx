@@ -21,6 +21,7 @@ import DataBackupPanel from "@/components/DataBackupPanel";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
+import { announceTrackingPrefs } from "@/lib/tracking-prefs-event";
 
 interface SessionUser {
   id?: string;
@@ -137,6 +138,7 @@ export default function Navbar() {
       );
       if (data?.trackingPreferences) {
         setPrefs(data.trackingPreferences);
+        announceTrackingPrefs(data.trackingPreferences);
       }
       showToast("Preferences updated", "success");
     } catch (err) {
@@ -470,7 +472,7 @@ export default function Navbar() {
                   Session Tracking Enabled
                 </div>
                 <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "2px" }}>
-                  Allow active focus time tracking on media detail pages.
+                  Allow the session timer on media pages. When off, only manual sessions can be logged.
                 </div>
               </div>
               <input
@@ -500,7 +502,7 @@ export default function Navbar() {
                   Auto-accumulate Game Hours
                 </div>
                 <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "2px" }}>
-                  Automatically add completed session time to game hours instead of prompting.
+                  When a game session ends, add its time to Hours Played automatically instead of asking.
                 </div>
               </div>
               <input

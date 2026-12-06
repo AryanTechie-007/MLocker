@@ -35,12 +35,17 @@ export interface HeartbeatBody extends PulseInput {
 export interface SendResult {
   activeSeconds?: number;
   status?: string;
+  /** Hours the server added to a game's playtime when this pulse ended the session. */
+  hoursAdded?: number;
+  hoursPlayed?: number;
 }
 
 export interface PulseOutcome {
   delivered: boolean;
   activeSeconds?: number;
   status?: string;
+  hoursAdded?: number;
+  hoursPlayed?: number;
   /** Set when the pulse was not delivered. */
   reason?: string;
 }
@@ -275,6 +280,8 @@ export class PulseQueue {
             delivered: true,
             activeSeconds: result.activeSeconds,
             status: result.status,
+            hoursAdded: result.hoursAdded,
+            hoursPlayed: result.hoursPlayed,
           });
           if (
             result.status &&

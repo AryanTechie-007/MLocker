@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { MediaSourceItem, ActivitySessionItem } from "@/lib/api/types";
 import { useToast } from "@/components/Toast";
-import { apiFetch, getErrorMessage } from "@/lib/api-client";
+import { apiFetch, ApiError, getErrorMessage } from "@/lib/api-client";
+import { TRACKING_PREFS_EVENT, type TrackingPrefsEventDetail } from "@/lib/tracking-prefs-event";
 import {
   PulseQueue,
   type PulseEventType,
@@ -29,6 +30,9 @@ interface Props {
     id: string;
     activeSeconds: number;
     progressEnd?: number | null;
+    /** Set when the server already added this session's time to a game's hours. */
+    hoursAdded?: number;
+    hoursPlayed?: number;
   }) => void;
 }
 
@@ -71,6 +75,8 @@ export default function ActiveSessionTracker({
   const [isWindowFocused, setIsWindowFocused] = useState<boolean>(true);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  /** null while loading; false when the user turned tracking off in Settings. */
+  const [trackingEnabled, setTrackingEnabled] = useState<boolean | null>(null);
 
   const sessionRef = useRef<ActivitySessionItem | null>(null);
   const trackingStateRef = useRef<"idle" | "active" | "paused">("idle");
@@ -88,6 +94,31 @@ export default function ActiveSessionTracker({
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
+
+  // Follow the "Session Tracking Enabled" switch, including changes made in
+  // Settings while this page is open.
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ trackingPreferences: { enabled: boolean } }>("/api/tracking/toggle", {
+      skipAuthRedirect: true,
+    })
+      .then((data) => {
+        if (!cancelled) setTrackingEnabled(data.trackingPreferences.enabled !== false);
+      })
+      .catch(() => {
+        // Leave it unknown: the server still refuses to start when tracking is off.
+        if (!cancelled) setTrackingEnabled(true);
+      });
+    const onPrefs = (e: Event) => {
+      const detail = (e as CustomEvent<TrackingPrefsEventDetail>).detail;
+      if (detail) setTrackingEnabled(detail.enabled !== false);
+    };
+    window.addEventListener(TRACKING_PREFS_EVENT, onPrefs);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(TRACKING_PREFS_EVENT, onPrefs);
+    };
+  }, []);
 
   useEffect(() => {
     trackingStateRef.current = trackingState;
@@ -288,6 +319,11 @@ export default function ActiveSessionTracker({
       setTrackingState("active");
       showToast("Tracking session started", "success");
     } catch (err) {
+      if (err instanceof ApiError && err.code === "TRACKING_DISABLED") {
+        setTrackingEnabled(false);
+        showToast("Session tracking is turned off in Settings.", "info");
+        return;
+      }
       console.error("Start session error:", err);
       showToast(getErrorMessage(err, "Failed to start tracking session"), "error");
     } finally {
@@ -345,7 +381,12 @@ export default function ActiveSessionTracker({
         `Session completed: ${formatTime(savedSeconds)} active time recorded`,
         "success"
       );
-      onSessionComplete?.({ id: completedSession.id, activeSeconds: savedSeconds });
+      onSessionComplete?.({
+        id: completedSession.id,
+        activeSeconds: savedSeconds,
+        hoursAdded: outcome.hoursAdded,
+        hoursPlayed: outcome.hoursPlayed,
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -466,7 +507,13 @@ export default function ActiveSessionTracker({
           borderTop: "1px solid var(--border-subtle)",
         }}
       >
-        {trackingState === "idle" && (
+        {trackingState === "idle" && trackingEnabled === false && (
+          <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", margin: 0 }}>
+            Session tracking is turned off. Turn it on in Settings, or use Log Manual Session.
+          </p>
+        )}
+
+        {trackingState === "idle" && trackingEnabled !== false && (
           <>
             {sources.length > 0 && (
               <select
@@ -486,7 +533,7 @@ export default function ActiveSessionTracker({
             <button
               type="button"
               onClick={handleStart}
-              disabled={isSubmitting}
+              disabled={isSubmitting || trackingEnabled === null}
               className="btn-primary btn-sm"
             >
               <Play size={13} fill="currentColor" />

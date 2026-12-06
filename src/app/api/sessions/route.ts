@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { getTrackingPreferences } from "@/lib/db/tracking-preferences";
 import {
   CreateSessionSchema,
   CreateManualSessionSchema,
@@ -97,6 +98,18 @@ export async function POST(req: Request) {
       if (!source) {
         return notFoundResponse("Media source not found");
       }
+    }
+
+    // Timed sessions only run when the user has tracking turned on.
+    const prefs = await getTrackingPreferences(prisma, userId);
+    if (!prefs.enabled) {
+      return NextResponse.json(
+        {
+          error: "Session tracking is turned off. Turn it on in Settings, or log a manual session.",
+          code: "TRACKING_DISABLED",
+        },
+        { status: 403 }
+      );
     }
 
     // If supersededSessionId provided, seal old session as unrecoverable_sequence_gap

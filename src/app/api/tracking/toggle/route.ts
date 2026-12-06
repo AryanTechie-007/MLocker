@@ -5,16 +5,12 @@ import {
   TrackingPreferencesSchema,
   TrackingToggleSchema,
 } from "@/lib/domain/validation";
+import { getTrackingPreferences } from "@/lib/db/tracking-preferences";
 import {
   unauthorizedResponse,
   validationErrorResponse,
   internalErrorResponse,
 } from "@/lib/api-response";
-
-const DEFAULT_PREFERENCES = {
-  enabled: true,
-  autoAccumulateGameHours: false,
-};
 
 /**
  * GET /api/tracking/toggle
@@ -27,26 +23,8 @@ export async function GET() {
       return unauthorizedResponse();
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { trackingPreferences: true },
-    });
-
-    if (!user || !user.trackingPreferences) {
-      return NextResponse.json({
-        trackingPreferences: DEFAULT_PREFERENCES,
-      });
-    }
-
-    try {
-      const parsed = JSON.parse(user.trackingPreferences);
-      const validated = TrackingPreferencesSchema.parse(parsed);
-      return NextResponse.json({ trackingPreferences: validated });
-    } catch {
-      return NextResponse.json({
-        trackingPreferences: DEFAULT_PREFERENCES,
-      });
-    }
+    const trackingPreferences = await getTrackingPreferences(prisma, userId);
+    return NextResponse.json({ trackingPreferences });
   } catch (error) {
     console.error("GET /api/tracking/toggle error:", error);
     return internalErrorResponse("Failed to fetch preferences");
@@ -56,6 +34,10 @@ export async function GET() {
 /**
  * POST /api/tracking/toggle
  * Updates tracking preferences persisted in User.trackingPreferences.
+ *
+ * - enabled: false blocks new tracked sessions (manual entries still work).
+ * - autoAccumulateGameHours: a finished game session adds its time to
+ *   hoursPlayed on the server instead of asking.
  */
 export async function POST(req: Request) {
   try {
@@ -70,38 +52,15 @@ export async function POST(req: Request) {
       return validationErrorResponse(parseResult.error);
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { trackingPreferences: true },
-    });
-
-    let current = { ...DEFAULT_PREFERENCES };
-    if (user?.trackingPreferences) {
-      try {
-        current = { ...current, ...JSON.parse(user.trackingPreferences) };
-      } catch {}
-    }
-
-    const merged = {
-      ...current,
-      ...(parseResult.data.enabled !== undefined
-        ? { enabled: parseResult.data.enabled }
-        : {}),
-      ...(parseResult.data.autoAccumulateGameHours !== undefined
-        ? {
-            autoAccumulateGameHours:
-              parseResult.data.autoAccumulateGameHours,
-          }
-        : {}),
-    };
-
-    const validated = TrackingPreferencesSchema.parse(merged);
+    const current = await getTrackingPreferences(prisma, userId);
+    const patch = Object.fromEntries(
+      Object.entries(parseResult.data).filter(([, v]) => v !== undefined)
+    );
+    const validated = TrackingPreferencesSchema.parse({ ...current, ...patch });
 
     await prisma.user.update({
       where: { id: userId },
-      data: {
-        trackingPreferences: JSON.stringify(validated),
-      },
+      data: { trackingPreferences: JSON.stringify(validated) },
     });
 
     return NextResponse.json({ trackingPreferences: validated });
