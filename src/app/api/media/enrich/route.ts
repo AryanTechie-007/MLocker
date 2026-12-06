@@ -12,7 +12,7 @@ import {
 } from "@/lib/api-response";
 
 /** Titles imported from other services, which arrive without posters or catalogue ids. */
-export const ENRICHABLE_SOURCES = ["letterboxd", "goodreads", "myanimelist"];
+const ENRICHABLE_SOURCES = ["letterboxd", "goodreads", "myanimelist"];
 /** Catalogue ids worth adopting (they power Up Next and recommendations). */
 const CATALOGUE_SOURCES = new Set(["tmdb", "tvmaze", "kitsu", "steam", "itunes", "openlibrary", "wikipedia"]);
 const BATCH = 4;

@@ -8,7 +8,9 @@
 
 ## Current Project Position
 
-**Current position:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
+**Current position (v1.0.4, 2026-12-06):** Milestones 0–7 are implemented; Milestone 7 (cloud sync) ships without PostgreSQL. See the progress tracker in section 11.
+
+**Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
 The Milestone 4 implementation report ([`test-results/milestone-4-implementation-report.md`](file:///test-results/milestone-4-implementation-report.md)), readiness review ([`test-results/milestone-4-readiness-and-plan.md`](file:///test-results/milestone-4-readiness-and-plan.md)), and final acceptance report ([`test-results/milestone-4-final-acceptance-report.md`](file:///test-results/milestone-4-final-acceptance-report.md)) are complete and approved.
 
@@ -550,7 +552,7 @@ Work in small pull requests. Each milestone must be reviewed and tested before t
 - [x] 100% test suite passing (405/405 tests) with zero regressions.
 - [x] Packaged desktop runtime database checks in CI verify schema version 3.
 
-### Milestone 6 — Browser extension MVP
+### Milestone 6 — Browser extension MVP [COMPLETE — v1.0.4]
 **Tasks**
 - Create a separate extension package/workspace if appropriate.
 - Start with Chromium support.
@@ -569,7 +571,14 @@ Work in small pull requests. Each milestone must be reviewed and tested before t
 - Extension reconnects do not create duplicate sessions.
 - Revoking a device/extension stops its access.
 
-### Milestone 7 — Cloud sync
+**Implementation notes (v1.0.4)**
+- Package: `extension/` (Manifest V3, Chromium 120+), zipped by `npm run extension:pack`. Loaded unpacked; not on a web store.
+- Pairing: one-time 8-character code (10 minutes) exchanged at `POST /api/devices/pair` for an `mlk_` token; only its SHA-256 hash is stored. Tokens are scoped by kind (`extension` / `sync`), revocable from Settings, and accepted by the proxy only on an allowlist of routes.
+- Matching: the extension requests host access per saved site (`optional_host_permissions`), has no content scripts, and only sends start/heartbeat/pause/stop for registered sources. Catalogue sites, shops and dropped titles are never tracked.
+- Reconnects resume the open extension session for the same title and source instead of starting a duplicate.
+- Tests: `tests/unit/extension-companion.test.ts`, `tests/api/extension-devices.test.ts`, `tests/api/extension-background.test.ts` (runs the service worker against the real route handlers).
+
+### Milestone 7 — Cloud sync [COMPLETE WITH DEVIATIONS — v1.0.4]
 **Tasks**
 - Add PostgreSQL deployment configuration and migrations.
 - Implement device registration and revocation.
@@ -586,6 +595,15 @@ Work in small pull requests. Each milestone must be reviewed and tested before t
 - Retried operations do not duplicate records or sessions.
 - Deletes do not reappear from stale devices.
 - Sync errors are visible and recoverable.
+
+**Implementation notes (v1.0.4)**
+- Server: any Media Locker web deployment. Clients pair with a `sync`-kind device code from **Settings → Cloud sync**; the client stores the token AES-256-GCM encrypted with a key derived from `AUTH_SECRET`.
+- Journal: schema v5 adds `SyncChange`, `SyncState` and `SyncConnection`. SQLite triggers journal every insert/update/delete of `UserMedia`, `MediaSource`, `Collection`, `CollectionItem` and finished `ActivitySession` rows, recording the origin device so changes aren't echoed back. Compaction keeps the latest row per entity.
+- Protocol: `POST /api/sync/push` and `GET /api/sync/pull?cursor=` (500 per page, `more` flag). Ids are global cuids. Last writer wins on `updatedAt` (`createdAt` for list entries); ties keep the existing row, so retries are idempotent.
+- Tombstones: **deviation** — deletes stay hard deletes locally and the tombstone is the journal's delete row (stamped no earlier than the deleted row's version) rather than a `deletedAt` column. An upsert older than a tombstone is ignored.
+- Duplicates: the same catalogue title (type + external id) or list entry added on two devices is merged; the server answers `remap` and the client adopts the server's id (children follow by `ON UPDATE CASCADE`; `ActivityEvent` immutability allows only this id change).
+- UI: connect/disconnect, last sync, pending count and last error in Settings; auto-sync on start, every 5 minutes and on window focus.
+- **Not done:** PostgreSQL deployment configuration and migrations. The server runs on SQLite like the desktop app. Web/desktop multi-device behaviour is covered by `tests/api/cloud-sync.test.ts` (two real databases), `tests/unit/sync-domain.test.ts` and `tests/database/migrations-v5.test.ts`.
 
 ### Milestone 8 — Analytics and quality
 **Tasks**
@@ -718,18 +736,16 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **3. Six media categories** | Complete & Formally Approved | Kitsu provider (anime/manga), Open Library provider (novels/books), canonical `novel` identifier & `book` alias, resilient anime fallback, UI controls, 19 suites & 201 tests passing ([`3c88662`](https://github.com/AryanTechie-007/MLocker/commit/3c886626e42d871d58089071d88c75d48caa3a03), [`4765c1d`](https://github.com/AryanTechie-007/MLocker/commit/4765c1d19fd1cdfa7b1d4650a1b52d09a87a4c05), [`20967d6`](https://github.com/AryanTechie-007/MLocker/commit/20967d63f5767c212077e5e4b46d159c9a3ce752), CI run [44593093753](https://github.com/AryanTechie-007/MLocker/actions/runs/44593093753), [`test-results/milestone-3-final-acceptance-report.md`](file:///test-results/milestone-3-final-acceptance-report.md)) |
 | **4. External source manager** | Complete & Formally Approved | `MediaSource` schema v2, domain normalisation, safe external link launcher, 22 suites & 295 tests passing ([`3f89d1a`](https://github.com/AryanTechie-007/MLocker/commit/3f89d1ae63e4a9b3a558cdd5e0c3b6a7c2c09109), CI run [44696686169](https://github.com/AryanTechie-007/MLocker/actions/runs/44696686169), [`test-results/milestone-4-final-acceptance-report.md`](file:///test-results/milestone-4-final-acceptance-report.md)) |
 | **5. Session engine** | Complete & Verified | Schema v3, pure domain FSM engine, dual-bounded time accounting, atomic CAS updates, startup crash recovery sweep, REST APIs, timeline UI, 30 suites & 405 tests passing, independent victory audit confirmed |
-| **6. Browser extension MVP** | Next / Not started | Blocked until Milestone 6 is explicitly started |
-| **7. Cloud sync** | Not started | Blocked on Milestone 6 completion |
-| **8. Analytics and quality** | Not started | Blocked on Milestone 7 completion |
+| **6. Browser extension MVP** | Complete (v1.0.4) | Chromium MV3 companion, scoped revocable device tokens, per-site host permissions ([`162f232`](https://github.com/AryanTechie-007/MLocker/commit/162f232)) |
+| **7. Cloud sync** | Complete with deviations (v1.0.4) | Trigger-journaled LWW sync with tombstones and id remapping; PostgreSQL not yet provided ([`409ddf8`](https://github.com/AryanTechie-007/MLocker/commit/409ddf8)) |
+| **8. Analytics and quality** | Partly done | Tracked-time calendar, weekly totals, streaks, export/import done; performance and end-to-end tests remain |
 | **9. Advanced integrations** | Deferred | Planned post-MVP |
 
 ---
 
-## 12. Next developer deliverable — Milestone 6 Preparation
+## 12. Next developer deliverable
 
-**Current position:** Milestones 0 through 5 are complete, audited, and independently verified. Milestone 6 (Browser Extension MVP) is the next milestone.
-
-Before proceeding with Milestone 6 implementation:
-1. Review the requirements and scope for Milestone 6 (Chromium Manifest V3 extension, registered source domain matching, active window/tab pulse emission, scoped credentials).
-2. Adhere strictly to the privacy and security rules in `AGENTS.md` (no page content scraping, no credential collection, explicit opt-in only).
-3. Ensure all tests continue to pass and no schema modifications occur without proper migration management.
+**Current position (v1.0.4):** Milestones 0 through 7 are implemented. Milestone 7 ships without the PostgreSQL deployment (see its notes). Next candidates:
+1. PostgreSQL configuration and migrations for the sync server (Milestone 7 remainder).
+2. Milestone 8 remainder: performance tests for large libraries, accessibility and end-to-end tests.
+3. Publish the extension to the Chrome Web Store and sign the Windows installer.

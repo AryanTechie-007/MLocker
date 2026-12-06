@@ -15,7 +15,15 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 - **Custom Collections & Curations**: Group media into curated sets (e.g. "Studio Ghibli Masterpieces", "Top Sci-Fi Novels").
 - **Universal Search & Fast Entry**: Live search across 6 media categories with instant additions directly to your library.
 - **Export / Import**: Back up your whole library as a `.zip` (with a spreadsheet-friendly CSV) and restore it into any account without overwriting what's already there.
-- **Local-First SQLite Database**: All data lives in a local SQLite file via Prisma ORM — nothing is sent to a cloud service.
+- **Up Next & Release Reminders**: The dashboard lists the next episode or chapter for what you're in the middle of, and reminds you when a title you're waiting for comes out.
+- **Bulk Actions**: Select several titles in the library and change their status, favourite them, add them to a list or remove them in one go.
+- **Tracked-Time Stats**: A calendar of observed active time, weekly totals, streaks and your most-tracked titles.
+- **Import from Letterboxd, Goodreads and MyAnimeList**: Drop in their export files; covers and details are filled in afterwards from the free catalogues.
+- **Recommendations**: Suggestions drawn from the genres you rate highly, using the same key-free catalogues as search.
+- **Browser Extension (Chromium)**: Counts observed active time on the streaming, reading and game sites saved on your titles. See [Browser extension](#browser-extension).
+- **Optional Cloud Sync**: Keep several Media Locker installs (for example two computers) in sync through a Media Locker server you choose. See [Cloud sync](#cloud-sync).
+- **Automatic Updates (desktop)**: The Windows app checks GitHub Releases and installs new versions when you're ready.
+- **Local-First SQLite Database**: All data lives in a local SQLite file via Prisma ORM. Nothing leaves your computer unless you turn on cloud sync.
 - **Secure Auth**: NextAuth v5 credentials with secure bcrypt password hashing and strict relational tenant isolation.
 
 ---
@@ -105,7 +113,7 @@ Everything lives in `%APPDATA%\media-locker\`:
 - **Not encrypted.** The database is protected only by your Windows user-account permissions. Anyone with access to your Windows account or disk can read it. The login screen controls access to the app, not to the file.
 - **Kept on uninstall.** Uninstalling leaves this folder in place. Delete it manually to remove your data.
 - **Backing up.** Use **Export** (below), or close the app and copy the whole folder.
-- **Network.** The app runs a local server bound to `127.0.0.1` only. The only outbound traffic is search/metadata requests to the providers listed above, plus the external links you open yourself.
+- **Network.** The app runs a local server bound to `127.0.0.1` only. Outbound traffic is search/metadata requests to the providers listed above, update checks against GitHub Releases, the external links you open yourself, and (only if you set it up) the cloud sync server you choose.
 
 ### Exporting and importing your library
 
@@ -131,3 +139,33 @@ Then sign in to the account you want to use and import `recovered.zip` from **Se
 
 - Electron windows run with `contextIsolation: true`, `sandbox: true`, and `nodeIntegration: false`; the preload exposes only `openExternal` (http/https only) and `getAppVersion` via `window.electronAPI`.
 - In-app navigation is restricted to the app's own origin; external links open in your default browser.
+
+---
+
+## Browser extension
+
+The extension in [`extension/`](extension/) is a Manifest V3 companion for Chrome, Edge and other Chromium browsers (version 120 or later). It records **observed active time**: time a tab on one of your saved sites was the active tab of a focused window while you weren't idle. It is not proof that you watched or read every second.
+
+- **Install:** download `media-locker-extension-<version>.zip` from the [latest release](https://github.com/AryanTechie-007/MLocker/releases/latest), unzip it, open `chrome://extensions`, turn on **Developer mode** and choose **Load unpacked**.
+- **Pair:** in Media Locker open **Settings → Browser extension → Pair a browser**, then enter the address and the one-time code in the extension's settings. The code works once and expires after 10 minutes.
+- **Sites:** the extension only asks for access to the sites saved as links on your titles, and only when you allow it. It never reads page content, keystrokes or your browsing history, and URLs of other sites are never stored or sent.
+- **Control:** pause tracking from the toolbar popup, or remove the browser in Media Locker's settings, which stops its token immediately.
+- **Desktop app:** the extension talks to the local Media Locker at `http://127.0.0.1:<port>`, so the app needs to be running.
+
+## Cloud sync
+
+Cloud sync keeps the same library on several Media Locker installs. One Media Locker acts as the server: the web app deployed somewhere the other installs can reach (`npm run build && npm start` behind HTTPS). Desktop installs pair with it as clients; the desktop app itself only listens on `127.0.0.1`, so it can't be the server for other computers.
+
+1. On the server, open **Settings → Cloud sync → Add a device** to get a one-time code.
+2. On the other install, open **Settings → Cloud sync**, enter the server's address (https, or http only for `localhost`) and the code, and choose **Connect**.
+
+What syncs: titles, their links, lists, list entries and finished tracked sessions. Running sessions stay on the device running them until they finish. Accounts, passwords and tracking preferences are not synced.
+
+How conflicts are handled:
+- Every install keeps working offline. Changes are journaled locally and sent the next time it can reach the server (on start, every five minutes, when the window regains focus, or with **Sync now**).
+- The most recent edit to a row wins. A delete is remembered, so an older copy from a device that was offline can't bring a deleted title back.
+- If two installs added the same catalogue title, they end up sharing one entry.
+- The device token is stored encrypted on the client and can be revoked from the server's settings at any time.
+
+Limitations: the server is another Media Locker running on SQLite; a PostgreSQL deployment is not available yet. A sync server that should be reachable from other computers needs to be deployed behind HTTPS by you.
+
