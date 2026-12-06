@@ -7,6 +7,7 @@ import Navbar, {
   getSidebarSnapshot,
   getSidebarServerSnapshot,
 } from "@/components/Navbar";
+import ReleaseReminders from "@/components/ReleaseReminders";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       data-sidebar-collapsed={collapsed ? "true" : "false"}
     >
       <Navbar />
+      {!isAuthRoute && <ReleaseReminders />}
       <main className="main-content">{children}</main>
     </div>
   );

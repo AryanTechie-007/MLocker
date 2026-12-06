@@ -18,6 +18,7 @@ import {
 import { signOut } from "next-auth/react";
 import { Dialog } from "@/components/ui/Dialog";
 import AppUpdatePanel from "@/components/AppUpdatePanel";
+import ReminderSettings from "@/components/ReminderSettings";
 import DataBackupPanel from "@/components/DataBackupPanel";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
@@ -516,6 +517,8 @@ export default function Navbar() {
                 style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px" }}
               />
             </label>
+
+            <ReminderSettings />
 
             <div
               style={{

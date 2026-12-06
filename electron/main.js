@@ -326,6 +326,10 @@ app.on("second-instance", () => {
 
 // Application startup
 app.whenReady().then(async () => {
+  // Windows shows notifications (release reminders) under this app id, which
+  // matches the installer's AppUserModelID.
+  if (process.platform === "win32") app.setAppUserModelId("com.medialocker.app");
+
   // Test-scoped graceful shutdown trigger for automated CI / testing environments
   if (process.env.MLOCKER_TEST_MODE === "1" || process.argv.includes("--test-mode")) {
     const signalFile = path.join(app.getPath("userData"), "shutdown.signal");

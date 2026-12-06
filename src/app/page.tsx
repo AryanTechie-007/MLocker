@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus, Play, AlertCircle, Search } from "lucide-react";
 import MediaCard from "@/components/MediaCard";
+import UpNextSection from "@/components/UpNextSection";
 import AddMediaModal from "@/components/AddMediaModal";
 import EditMediaModal from "@/components/EditMediaModal";
 import { useToast } from "@/components/Toast";
@@ -177,6 +178,8 @@ export default function Dashboard() {
               />
             )}
           </section>
+
+          <UpNextSection onProgress={() => fetchData()} />
 
           {/* C. Recently Added */}
           <section style={{ marginBottom: "40px" }}>
