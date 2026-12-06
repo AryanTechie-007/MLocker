@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -11,7 +11,9 @@ import {
   Plus,
   Edit2,
   AlertCircle,
+  CheckSquare,
 } from "lucide-react";
+import BulkActionBar from "@/components/BulkActionBar";
 import MediaCard from "@/components/MediaCard";
 import StatusBadge from "@/components/StatusBadge";
 import EditMediaModal from "@/components/EditMediaModal";
@@ -52,6 +54,10 @@ function LibraryContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("updatedAt");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+
+  // Bulk selection
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Modals
   const [selectedEditItem, setSelectedEditItem] = useState<UserMediaItem | null>(null);
@@ -147,6 +153,26 @@ function LibraryContent() {
       fetchItems();
     },
   });
+
+  // Only act on selected titles that are still in the library and visible.
+  const visibleSelected = useMemo(
+    () => sortedItems.filter((i) => selectedIds.has(i.id)).map((i) => i.id),
+    [sortedItems, selectedIds]
+  );
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  };
 
   const handleQuickIncrement = async (item: UserMediaItem) => {
     const spec = getQuickIncrementSpec(item);
@@ -279,6 +305,19 @@ function LibraryContent() {
                 Favorites Only
               </button>
 
+              <button
+                type="button"
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+                className="card-action-btn"
+                data-active={selectMode ? "true" : "false"}
+                aria-pressed={selectMode}
+                disabled={items.length === 0}
+                style={{ height: "30px", padding: "0 10px", fontSize: "0.78rem" }}
+              >
+                <CheckSquare size={12} />
+                {selectMode ? "Selecting" : "Select"}
+              </button>
+
               {hasActiveFilters && (
                 <button
                   type="button"
@@ -362,6 +401,11 @@ function LibraryContent() {
               onQuickIncrement={
                 item.status === "in_progress" ? handleQuickIncrement : undefined
               }
+              selection={
+                selectMode
+                  ? { selected: selectedIds.has(item.id), onToggle: toggleSelected }
+                  : undefined
+              }
             />
           ))}
         </MediaGrid>
@@ -387,6 +431,19 @@ function LibraryContent() {
                   letterSpacing: "0.04em",
                 }}
               >
+                {selectMode && (
+                  <th style={{ padding: "12px 0 12px 16px", width: 28 }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all shown titles"
+                      checked={sortedItems.length > 0 && visibleSelected.length === sortedItems.length}
+                      onChange={(e) =>
+                        setSelectedIds(e.target.checked ? new Set(sortedItems.map((i) => i.id)) : new Set())
+                      }
+                      style={{ accentColor: "var(--accent)" }}
+                    />
+                  </th>
+                )}
                 <th style={{ padding: "12px 16px", fontWeight: 500 }}>Title</th>
                 <th style={{ padding: "12px 14px", fontWeight: 500 }}>Type</th>
                 <th style={{ padding: "12px 14px", fontWeight: 500 }}>Status</th>
@@ -403,8 +460,22 @@ function LibraryContent() {
                 return (
                   <tr
                     key={item.id}
-                    style={{ borderBottom: "1px solid var(--border-subtle)" }}
+                    style={{
+                      borderBottom: "1px solid var(--border-subtle)",
+                      background: selectMode && selectedIds.has(item.id) ? "var(--bg-subtle)" : undefined,
+                    }}
                   >
+                    {selectMode && (
+                      <td style={{ padding: "12px 0 12px 16px" }}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${item.title}`}
+                          checked={selectedIds.has(item.id)}
+                          onChange={() => toggleSelected(item.id)}
+                          style={{ accentColor: "var(--accent)" }}
+                        />
+                      </td>
+                    )}
                     <td style={{ padding: "12px 16px", fontWeight: 600 }}>
                       <Link
                         href={`/media/${item.id}`}
@@ -477,6 +548,20 @@ function LibraryContent() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {selectMode && (
+        <BulkActionBar
+          selectedIds={visibleSelected}
+          visibleCount={sortedItems.length}
+          onSelectAll={() => setSelectedIds(new Set(sortedItems.map((i) => i.id)))}
+          onClear={() => setSelectedIds(new Set())}
+          onDone={exitSelectMode}
+          onChanged={(action) => {
+            if (action === "delete") setSelectedIds(new Set());
+            fetchItems();
+          }}
+        />
       )}
 
       <LibraryImportDialog state={importState} />

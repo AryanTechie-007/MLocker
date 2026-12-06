@@ -12,6 +12,7 @@ import {
   BookOpen,
   BookMarked,
   Edit2,
+  Check,
 } from "lucide-react";
 import { useToast } from "./Toast";
 import { ProgressIndicator } from "@/components/ui/ProgressIndicator";
@@ -33,6 +34,8 @@ interface MediaCardProps {
   onToggleFavorite?: (id: string, current: boolean) => void;
   onQuickIncrement?: (item: UserMediaItem) => Promise<void> | void;
   showTypeTag?: boolean;
+  /** Bulk-selection mode: clicking the card toggles selection instead of opening it. */
+  selection?: { selected: boolean; onToggle: (id: string) => void };
 }
 
 export default function MediaCard({
@@ -41,6 +44,7 @@ export default function MediaCard({
   onToggleFavorite,
   onQuickIncrement,
   showTypeTag = false,
+  selection,
 }: MediaCardProps) {
   const { showToast } = useToast();
   const poster = usePosterFallback(item.id, item.posterUrl);
@@ -117,7 +121,25 @@ export default function MediaCard({
   };
 
   return (
-    <article className="media-card">
+    <article
+      className="media-card"
+      data-selectable={selection ? "true" : undefined}
+      data-selected={selection?.selected ? "true" : undefined}
+    >
+      {selection && (
+        <button
+          type="button"
+          className="media-card-select"
+          role="checkbox"
+          aria-checked={selection.selected}
+          aria-label={`Select ${item.title}`}
+          onClick={() => selection.onToggle(item.id)}
+        >
+          <span className="media-card-select-box" aria-hidden="true">
+            {selection.selected ? <Check size={14} strokeWidth={3} /> : null}
+          </span>
+        </button>
+      )}
       {/* Artwork-first Poster Link (zero overlays or floating controls) */}
       <Link
         href={`/media/${item.id}`}

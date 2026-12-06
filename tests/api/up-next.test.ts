@@ -7,7 +7,7 @@ vi.mock("@/lib/get-user", () => ({
   getOrCreateUserId: vi.fn(async () => currentMockUserId),
 }));
 
-const tv = vi.fn(async () => ({
+const tv = vi.fn(async (_id: string) => ({
   status: "Running",
   episodes: [
     { season: 1, number: 1, name: "Pilot", airstamp: "2025-01-01T00:00:00Z", type: "regular" },

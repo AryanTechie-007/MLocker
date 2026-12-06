@@ -345,3 +345,21 @@ export type TrackingPreferencesInput = z.infer<
   typeof TrackingPreferencesSchema
 >;
 export type TrackingToggleInput = z.infer<typeof TrackingToggleSchema>;
+
+// ─── Bulk library actions ────────────────────────────────────────────────
+export const MAX_BULK_ITEMS = 500;
+
+const BulkIdsSchema = z
+  .array(SafeIdSchema)
+  .min(1, "Select at least one title")
+  .max(MAX_BULK_ITEMS, `At most ${MAX_BULK_ITEMS} titles at a time`)
+  .transform((ids) => Array.from(new Set(ids)));
+
+export const BulkMediaActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("setStatus"), ids: BulkIdsSchema, status: MediaStatusEnum }),
+  z.object({ action: z.literal("setFavorite"), ids: BulkIdsSchema, isFavorite: z.boolean() }),
+  z.object({ action: z.literal("addToCollection"), ids: BulkIdsSchema, collectionId: SafeIdSchema }),
+  z.object({ action: z.literal("delete"), ids: BulkIdsSchema }),
+]);
+
+export type BulkMediaAction = z.infer<typeof BulkMediaActionSchema>;
