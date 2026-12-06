@@ -127,7 +127,7 @@ describe("Milestone 2: Database Lifecycle & SQLite Migration Suite", () => {
       setSchemaVersion(db, 1);
 
       const customMigrations = [
-        ...MIGRATIONS,
+        ...MIGRATIONS.filter((m) => m.version <= 3),
         {
           version: 4,
           name: "20261121000001_add_notes",
@@ -180,7 +180,7 @@ describe("Milestone 2: Database Lifecycle & SQLite Migration Suite", () => {
       ).run();
 
       const customMigrations = [
-        ...MIGRATIONS,
+        ...MIGRATIONS.filter((m) => m.version <= 3),
         {
           version: 4,
           name: "20261121000002_add_flag",
@@ -215,7 +215,7 @@ describe("Milestone 2: Database Lifecycle & SQLite Migration Suite", () => {
       setSchemaVersion(db, 1);
 
       const invalidMigrations = [
-        ...MIGRATIONS,
+        ...MIGRATIONS.filter((m) => m.version <= 3),
         {
           version: 4,
           name: "20261121000003_bad_syntax",

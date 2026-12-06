@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Media Locker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="popup">
+  <div class="row" style="justify-content: space-between">
+    <h1>Media Locker</h1>
+    <button id="settings" title="Settings">Settings</button>
+  </div>
+
+  <section id="disconnected" hidden>
+    <p id="disconnected-text">Connect this browser to Media Locker to count time on your saved sites.</p>
+    <button id="connect" class="primary">Connect</button>
+  </section>
+
+  <section id="connected" hidden>
+    <div class="card">
+      <div class="row"><span id="dot" class="dot"></span><span id="state"></span></div>
+      <div id="now" class="title" style="margin-top: 6px"></div>
+      <div id="time" class="muted"></div>
+      <div class="row" style="margin-top: 10px">
+        <button id="pause"></button>
+        <button id="stop" hidden>Finish session</button>
+      </div>
+    </div>
+
+    <div id="choose" class="card" hidden>
+      <p>Several of your titles use <span id="choose-domain"></span>. Which one is this?</p>
+      <select id="choose-select"></select>
+      <div class="row" style="margin-top: 8px"><button id="choose-save" class="primary">Track this title</button></div>
+    </div>
+
+    <div id="grant" class="card" hidden>
+      <p><span id="grant-count"></span> of your saved sites need access before they can be tracked.</p>
+      <button id="grant-button" class="primary">Allow access</button>
+      <p class="muted">Access is limited to those sites. Other sites stay invisible to the extension.</p>
+    </div>
+
+    <p id="error" class="error" hidden></p>
+    <p class="muted">Counts observed active time on your saved sites, not proof of watching.</p>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getUserId } from "@/lib/get-user";
+import { getTrackingAuth } from "@/lib/device-auth";
+import { ACTIVE_ABANDON_TIMEOUT_SECONDS } from "@/lib/domain/session-engine";
 import { getTrackingPreferences } from "@/lib/db/tracking-preferences";
 import {
   CreateSessionSchema,
@@ -9,6 +10,7 @@ import {
 } from "@/lib/domain/validation";
 import {
   unauthorizedResponse,
+  forbiddenResponse,
   notFoundResponse,
   validationErrorResponse,
   internalErrorResponse,
@@ -16,10 +18,12 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const userId = await getUserId();
-    if (!userId) {
+    // A paired browser extension may start timed sessions with its token.
+    const auth = await getTrackingAuth(req);
+    if (!auth) {
       return unauthorizedResponse();
     }
+    const userId = auth.userId;
 
     const rawBody = await req.json().catch(() => null);
     if (!rawBody || typeof rawBody !== "object") {
@@ -40,6 +44,9 @@ export async function POST(req: Request) {
       (rawBody.startedAt !== undefined && rawBody.endedAt !== undefined);
 
     if (isManual) {
+      if (auth.deviceId) {
+        return forbiddenResponse("Paired devices can only record timed sessions");
+      }
       const parseResult = CreateManualSessionSchema.safeParse(rawBody);
       if (!parseResult.success) {
         return validationErrorResponse(parseResult.error);
@@ -110,6 +117,27 @@ export async function POST(req: Request) {
         },
         { status: 403 }
       );
+    }
+
+    // Sessions from a paired device are always "extension" sessions, and a
+    // device that lost its state (browser restart, service worker reload)
+    // picks its recent session back up instead of starting a duplicate.
+    if (auth.deviceId) {
+      data.sourceType = "extension";
+      const resumable = await prisma.activitySession.findFirst({
+        where: {
+          userId,
+          userMediaId: data.userMediaId,
+          sourceId: data.sourceId ?? null,
+          sourceType: "extension",
+          status: { in: ["active", "paused"] },
+          lastHeartbeatAt: { gte: new Date(Date.now() - ACTIVE_ABANDON_TIMEOUT_SECONDS * 1000) },
+        },
+        orderBy: { lastHeartbeatAt: "desc" },
+      });
+      if (resumable) {
+        return NextResponse.json({ session: resumable, resumed: true }, { status: 200 });
+      }
     }
 
     // If supersededSessionId provided, seal old session as unrecoverable_sequence_gap

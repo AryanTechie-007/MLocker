@@ -363,3 +363,24 @@ export const BulkMediaActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export type BulkMediaAction = z.infer<typeof BulkMediaActionSchema>;
+
+// ---------------------------------------------------------------------------
+// Paired devices (browser extension)
+// ---------------------------------------------------------------------------
+
+export const DeviceNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Name is required")
+  .max(60, "Name is too long")
+  .regex(/^[^\u0000-\u001f<>]*$/, "Name contains unsupported characters");
+
+export const CreateDeviceSchema = z
+  .object({ name: DeviceNameSchema.optional() })
+  .nullish()
+  .transform((v) => ({ name: v?.name ?? "Browser extension" }));
+
+export const PairDeviceSchema = z.object({
+  code: z.string().trim().min(1, "Pairing code is required").max(20),
+  name: DeviceNameSchema.optional().default("Browser extension"),
+});

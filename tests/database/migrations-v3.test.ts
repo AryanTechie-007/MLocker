@@ -38,8 +38,8 @@ describe("Milestone 5: Schema Version 3 Migration & Immutability Trigger Suite",
     } catch {}
   });
 
-  it("registers migration 3 in MIGRATIONS with authentic checksum and bumps LATEST_SCHEMA_VERSION to 3", () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(3);
+  it("registers migration 3 in MIGRATIONS with authentic checksum (LATEST_SCHEMA_VERSION is at least 3)", () => {
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(3);
     const m3 = MIGRATIONS.find((m) => m.version === 3);
     expect(m3).toBeDefined();
     expect(m3?.name).toBe("20261121000000_session_engine");

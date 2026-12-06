@@ -20,6 +20,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import AppUpdatePanel from "@/components/AppUpdatePanel";
 import ReminderSettings from "@/components/ReminderSettings";
 import DataBackupPanel from "@/components/DataBackupPanel";
+import ExtensionDevicesPanel from "@/components/ExtensionDevicesPanel";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
@@ -519,6 +520,20 @@ export default function Navbar() {
             </label>
 
             <ReminderSettings />
+
+            <div
+              style={{
+                fontSize: "0.72rem",
+                fontWeight: 600,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+                color: "var(--text-muted)",
+                marginTop: "4px",
+              }}
+            >
+              Browser extension
+            </div>
+            <ExtensionDevicesPanel />
 
             <div
               style={{

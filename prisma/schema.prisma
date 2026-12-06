@@ -18,6 +18,7 @@ model User {
   collections         Collection[]
   sessions            ActivitySession[]
   activityEvents      ActivityEvent[]
+  devices             Device[]
   createdAt           DateTime          @default(now())
 }
 
@@ -162,4 +163,23 @@ model ActivityEvent {
   @@index([userId, userMediaId])
   @@index([sessionId])
   @@index([timestamp])
+}
+
+/// A paired client that acts for a user with a scoped, revocable token
+/// (the browser extension). Only a SHA-256 hash of the token is stored.
+model Device {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind             String    @default("extension") // "extension"
+  name             String
+  tokenHash        String?   @unique
+  pairingCodeHash  String?   @unique
+  pairingExpiresAt DateTime?
+  pairedAt         DateTime?
+  lastSeenAt       DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
 }

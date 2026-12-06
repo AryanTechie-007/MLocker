@@ -46,5 +46,13 @@ module.exports = async function afterPack(context) {
   if (!fs.existsSync(updater)) {
     throw new Error("Bundled electron-updater missing. Run `npm run electron:prepare` first.");
   }
+  // The embedded migration runner reads these at startup.
+  const migrationsSource = path.join(context.packager.projectDir, "prisma", "migrations");
+  const migrationsTarget = path.join(resourcesDir, "app", "prisma", "migrations");
+  for (const dir of fs.readdirSync(migrationsSource, { withFileTypes: true })) {
+    if (dir.isDirectory() && !fs.existsSync(path.join(migrationsTarget, dir.name, "migration.sql"))) {
+      throw new Error(`Migration ${dir.name} missing from the packaged app.`);
+    }
+  }
   console.log(`  • copied standalone server  to=${target}`);
 };

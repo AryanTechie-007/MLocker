@@ -1,0 +1,59 @@
+# Media Locker Companion (browser extension)
+
+Counts **observed active time** on the streaming, reading and game sites you
+saved on your titles in Media Locker ("Where to watch / read / play" links).
+
+## Install
+
+1. Download `media-locker-extension-<version>.zip` from the
+   [latest release](https://github.com/AryanTechie-007/MLocker/releases/latest) and unzip it.
+2. Open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**
+   and click **Load unpacked**. Choose the unzipped folder.
+3. In Media Locker open **Settings → Browser extension → Pair a browser**.
+4. In the extension's settings page enter the Media Locker address
+   (`http://localhost:3000` for the desktop app) and the pairing code.
+5. Click **Allow access to these sites**. Chrome asks you to confirm access to
+   exactly your saved sites.
+
+Supported: Chrome, Edge, Brave and other Chromium browsers, version 120 or later.
+
+## How tracking works
+
+- A session runs while the active tab is on one of your saved sites, its window
+  has focus and you're not idle (60 seconds without input).
+- The extension sends a heartbeat every 15 seconds. It pauses when you switch
+  tabs or windows or go idle, resumes when you come back, and finishes the
+  session after about five minutes away.
+- If several of your titles use the same site (e.g. Netflix), a title whose
+  saved link matches the page's path wins; otherwise the toolbar popup asks
+  which title you're on and remembers it for that site.
+- Restarting the browser or the extension picks the open session back up
+  instead of starting a duplicate.
+
+## Privacy
+
+- Permissions: `storage`, `idle`, `alarms`, plus host access that you grant
+  for Media Locker's address and for your saved sites only. Without host access
+  Chrome doesn't show the extension other sites' addresses at all.
+- No content scripts: page content, form fields and keystrokes are never read.
+- Only the matched title and timing are sent, to the Media Locker you paired with.
+- The token is scoped to tracking: it can list your trackable sites and send
+  session heartbeats, nothing else. Remove the browser in Media Locker's
+  settings to revoke it immediately.
+
+## Known limitations
+
+- Playback state is not detected: a paused video in a focused tab still counts
+  until the idle timer (60 s without input) kicks in.
+- Background tabs (audio playing while you work elsewhere) are not counted.
+- Firefox and Safari are not supported yet.
+- Chrome may stop the extension's service worker between events; it wakes on
+  tab and focus changes and every 30 seconds, so a heartbeat can occasionally
+  arrive late and earn less credit.
+
+## Development
+
+`extension/lib/match.js` and `extension/lib/tracker.js` are pure modules covered
+by `tests/unit/extension-companion.test.ts`; `tests/api/extension-background.test.ts`
+runs the service worker against the real API with a fake `chrome`.
+`npm run extension:pack` builds the release zip into `dist/`.

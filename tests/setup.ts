@@ -26,34 +26,17 @@ if (DatabaseSync) {
     db.exec("PRAGMA journal_mode = WAL");
     db.exec("PRAGMA foreign_keys = ON");
 
-    const migration1Path = path.resolve(
-      __dirname,
-      "../prisma/migrations/20261119000000_init/migration.sql"
-    );
-    const sql1 = fs.readFileSync(migration1Path, "utf8");
-    db.exec(sql1);
-
-    const migration2Path = path.resolve(
-      __dirname,
-      "../prisma/migrations/20261120000000_media_source/migration.sql"
-    );
-    if (fs.existsSync(migration2Path)) {
-      const sql2 = fs.readFileSync(migration2Path, "utf8");
-      db.exec(sql2);
-      db.exec("PRAGMA user_version = 2");
-    } else {
-      db.exec("PRAGMA user_version = 1");
+    // Every migration in order, as the desktop app's runner applies them.
+    const migrationsDir = path.resolve(__dirname, "../prisma/migrations");
+    const names = fs
+      .readdirSync(migrationsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort();
+    for (const name of names) {
+      db.exec(fs.readFileSync(path.join(migrationsDir, name, "migration.sql"), "utf8"));
     }
-
-    const migration3Path = path.resolve(
-      __dirname,
-      "../prisma/migrations/20261121000000_session_engine/migration.sql"
-    );
-    if (fs.existsSync(migration3Path)) {
-      const sql3 = fs.readFileSync(migration3Path, "utf8");
-      db.exec(sql3);
-      db.exec("PRAGMA user_version = 3");
-    }
+    db.exec(`PRAGMA user_version = ${names.length}`);
     db.close();
   } catch (err: any) {
     console.error("[Test Setup] Failed initializing isolated test database:", err.message);

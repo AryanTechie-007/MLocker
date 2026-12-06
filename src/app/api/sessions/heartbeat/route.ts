@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getUserId } from "@/lib/get-user";
+import { getTrackingAuth } from "@/lib/device-auth";
 import { getTrackingPreferences, sessionHours } from "@/lib/db/tracking-preferences";
 import { HeartbeatPayloadSchema } from "@/lib/domain/validation";
 import {
@@ -20,10 +20,11 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const userId = await getUserId();
-    if (!userId) {
+    const auth = await getTrackingAuth(req);
+    if (!auth) {
       return unauthorizedResponse();
     }
+    const userId = auth.userId;
 
     const rawBody = await req.json().catch(() => null);
     const parseResult = HeartbeatPayloadSchema.safeParse(rawBody);

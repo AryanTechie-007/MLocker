@@ -1,0 +1,171 @@
+import { describe, it, expect, vi } from "vitest";
+
+vi.mock("next-auth", () => ({
+  default: vi.fn(() => ({ auth: vi.fn((fn: unknown) => fn) })),
+}));
+vi.mock("@/lib/auth", () => ({ auth: vi.fn((fn: unknown) => fn) }));
+
+import { hostOf, domainMatches, pickSource, originPatterns, normalizeServerUrl } from "../../extension/lib/match.js";
+import { decide, afterEvent, fromStartedSession, PAUSE_STOP_SECONDS } from "../../extension/lib/tracker.js";
+import { handleProxyRequest } from "@/proxy";
+import { normalizePairingCode, newPairingCode, newDeviceToken, hashSecret } from "@/lib/device-auth";
+import manifest from "../../extension/manifest.json";
+
+const src = (over: Record<string, string>) => ({
+  sourceId: "s1",
+  userMediaId: "m1",
+  title: "Show",
+  url: "https://www.netflix.com/",
+  domain: "netflix.com",
+  ...over,
+});
+
+describe("extension: URL matching", () => {
+  it("normalises hosts like the server does", () => {
+    expect(hostOf("https://www.Netflix.com/watch/1")).toBe("netflix.com");
+    expect(hostOf("https://www.com/")).toBe("www.com");
+    expect(hostOf("chrome://settings")).toBeNull();
+    expect(hostOf("not a url")).toBeNull();
+    expect(domainMatches("tv.apple.com", "apple.com")).toBe(true);
+    expect(domainMatches("notnetflix.com", "netflix.com")).toBe(false);
+  });
+
+  it("matches only registered domains", () => {
+    const sources = [src({})];
+    expect(pickSource("https://www.netflix.com/watch/123", sources)).toMatchObject({ kind: "match", source: { userMediaId: "m1" } });
+    expect(pickSource("https://www.youtube.com/watch?v=1", sources)).toBeNull();
+    expect(pickSource("https://evil-netflix.com/", sources)).toBeNull();
+  });
+
+  it("resolves several titles on one site by saved path, then by the user's choice", () => {
+    const sources = [
+      src({ sourceId: "a", userMediaId: "m1", title: "Dark", url: "https://www.netflix.com/title/80100172" }),
+      src({ sourceId: "b", userMediaId: "m2", title: "Ozark", url: "https://www.netflix.com/title/80117552" }),
+    ];
+    expect(pickSource("https://www.netflix.com/title/80117552", sources)).toMatchObject({ kind: "match", source: { title: "Ozark" } });
+    const ambiguous = pickSource("https://www.netflix.com/watch/999", sources);
+    expect(ambiguous).toMatchObject({ kind: "ambiguous", domain: "netflix.com" });
+    expect(pickSource("https://www.netflix.com/watch/999", sources, { "netflix.com": "m1" })).toMatchObject({
+      kind: "match",
+      source: { title: "Dark" },
+    });
+  });
+
+  it("asks for access to exactly the saved sites", () => {
+    expect(originPatterns([src({}), src({ domain: "crunchyroll.com" }), src({ domain: "bad domain" })])).toEqual([
+      "*://*.crunchyroll.com/*",
+      "*://*.netflix.com/*",
+      "*://crunchyroll.com/*",
+      "*://netflix.com/*",
+    ]);
+  });
+
+  it("only allows plain http for this computer", () => {
+    expect(normalizeServerUrl("localhost:3000")).toBe("http://localhost:3000");
+    expect(normalizeServerUrl("https://locker.example.com/path")).toBe("https://locker.example.com");
+    expect(normalizeServerUrl("http://locker.example.com")).toBeNull();
+    expect(normalizeServerUrl("javascript:alert(1)")).toBeNull();
+  });
+
+  it("requests no broad permissions up front", () => {
+    expect(manifest.manifest_version).toBe(3);
+    expect(manifest.permissions.sort()).toEqual(["alarms", "idle", "storage"]);
+    expect(manifest).not.toHaveProperty("host_permissions");
+    expect(manifest).not.toHaveProperty("content_scripts");
+  });
+});
+
+describe("extension: session state machine", () => {
+  const match = { sourceId: "s1", userMediaId: "m1", title: "Show" };
+  const base = { now: 100_000, ready: true, paused: false, trackingEnabled: true, focused: true, idleState: "active", match };
+  const active = { sessionId: "x", userMediaId: "m1", sourceId: "s1", title: "Show", seq: 3, activeSeconds: 30, status: "active" as const, lastPulseAt: 85_000, pausedAt: null };
+
+  it("starts, pulses every 15 s and waits in between", () => {
+    expect(decide(null, base)).toEqual([{ type: "start", match }]);
+    expect(decide(active, base)).toEqual([{ type: "event", event: "HEARTBEAT", durationSeconds: 15 }]);
+    expect(decide({ ...active, lastPulseAt: 95_000 }, base)).toEqual([]);
+  });
+
+  it("pauses when the window loses focus, the user goes idle, tracking is paused or the tab leaves the site", () => {
+    for (const obs of [
+      { ...base, focused: false },
+      { ...base, idleState: "idle" },
+      { ...base, idleState: "locked" },
+      { ...base, paused: true },
+      { ...base, trackingEnabled: false },
+      { ...base, match: null },
+    ]) {
+      expect(decide(active, obs)).toEqual([{ type: "event", event: "PAUSE", durationSeconds: 15 }]);
+    }
+  });
+
+  it("resumes within five minutes and stops after", () => {
+    const paused = { ...active, status: "paused" as const, pausedAt: 90_000 };
+    expect(decide(paused, base)).toEqual([{ type: "event", event: "RESUME", durationSeconds: 0 }]);
+    const later = { ...base, now: 90_000 + (PAUSE_STOP_SECONDS + 1) * 1000 };
+    expect(decide(paused, later)).toEqual([
+      { type: "event", event: "STOP", durationSeconds: 0 },
+      { type: "start", match },
+    ]);
+    expect(decide(paused, { ...later, focused: false })).toEqual([{ type: "event", event: "STOP", durationSeconds: 0 }]);
+  });
+
+  it("finishes the old title before starting a new one", () => {
+    const other = { ...match, sourceId: "s2", userMediaId: "m2", title: "Other" };
+    expect(decide(active, { ...base, match: other })).toEqual([
+      { type: "event", event: "STOP", durationSeconds: 15 },
+      { type: "start", match: other },
+    ]);
+  });
+
+  it("follows the server's answers", () => {
+    const paused = afterEvent(active, "PAUSE", { status: "paused", activeSeconds: 45 }, 200_000);
+    expect(paused).toMatchObject({ seq: 4, status: "paused", pausedAt: 200_000, activeSeconds: 45 });
+    expect(afterEvent(active, "HEARTBEAT", { status: "completed" }, 1)).toBeNull();
+    expect(afterEvent(active, "STOP", { status: "completed" }, 1)).toBeNull();
+    // A resumed session continues from the server's sequence number.
+    expect(fromStartedSession({ id: "s", lastSequenceNumber: 7, status: "active", activeSeconds: 99 }, match, 5)).toMatchObject({
+      sessionId: "s",
+      seq: 7,
+      activeSeconds: 99,
+    });
+  });
+});
+
+describe("device credentials", () => {
+  it("makes unguessable tokens and typo-tolerant pairing codes", () => {
+    const code = newPairingCode();
+    expect(code).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    expect(normalizePairingCode(code.toLowerCase().replace("-", " "))).toBe(code);
+    expect(normalizePairingCode("ABCD-EF0O")).toBeNull();
+    expect(normalizePairingCode("short")).toBeNull();
+    const t = newDeviceToken();
+    expect(t).toMatch(/^mlk_[A-Za-z0-9_-]{43}$/);
+    expect(newDeviceToken()).not.toBe(t);
+    expect(hashSecret(t)).toHaveLength(64);
+  });
+});
+
+describe("proxy: device token routes", () => {
+  const req = (pathname: string, authorization?: string) => ({
+    auth: null,
+    nextUrl: { pathname, search: "", origin: "http://localhost:3000" },
+    url: `http://localhost:3000${pathname}`,
+    headers: { get: (name: string) => (name.toLowerCase() === "authorization" ? authorization ?? null : null) },
+  });
+  const token = `Bearer ${newDeviceToken()}`;
+
+  it("lets a device token through to the tracking routes only", () => {
+    expect(handleProxyRequest(req("/api/sessions/heartbeat", token)).status).toBe(200);
+    expect(handleProxyRequest(req("/api/extension/sources", token)).status).toBe(200);
+    expect(handleProxyRequest(req("/api/media", token)).status).toBe(401);
+    expect(handleProxyRequest(req("/api/data/export", token)).status).toBe(401);
+    expect(handleProxyRequest(req("/api/sessions/heartbeat", "Bearer nope")).status).toBe(401);
+    expect(handleProxyRequest(req("/api/sessions/heartbeat")).status).toBe(401);
+  });
+
+  it("leaves pairing reachable without sign-in", () => {
+    expect(handleProxyRequest(req("/api/extension/pair")).status).toBe(200);
+    expect(handleProxyRequest(req("/api/extension/devices")).status).toBe(401);
+  });
+});

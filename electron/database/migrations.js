@@ -253,6 +253,11 @@ const MEDIA_SOURCE_MIGRATION_CHECKSUM = getMigrationChecksum(MEDIA_SOURCE_MIGRAT
 const SESSION_ENGINE_MIGRATION_SQL = resolveMigrationSql("20261121000000_session_engine");
 const SESSION_ENGINE_MIGRATION_CHECKSUM = getMigrationChecksum(SESSION_ENGINE_MIGRATION_SQL);
 
+// Later migrations have no embedded copy: prisma/migrations ships inside the
+// installer (package.json build.files) and scripts/after-pack.cjs checks it.
+const DEVICES_MIGRATION_SQL = resolveMigrationSql("20261206000000_devices");
+const DEVICES_MIGRATION_CHECKSUM = getMigrationChecksum(DEVICES_MIGRATION_SQL);
+
 /**
  * Ordered registry of migrations.
  */
@@ -275,6 +280,12 @@ const MIGRATIONS = [
     sql: SESSION_ENGINE_MIGRATION_SQL,
     checksum: SESSION_ENGINE_MIGRATION_CHECKSUM,
   },
+  {
+    version: 4,
+    name: "20261206000000_devices",
+    sql: DEVICES_MIGRATION_SQL,
+    checksum: DEVICES_MIGRATION_CHECKSUM,
+  },
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -288,6 +299,8 @@ module.exports = {
   MEDIA_SOURCE_MIGRATION_CHECKSUM,
   SESSION_ENGINE_MIGRATION_SQL,
   SESSION_ENGINE_MIGRATION_CHECKSUM,
+  DEVICES_MIGRATION_SQL,
+  DEVICES_MIGRATION_CHECKSUM,
   resolveMigrationSql,
   getMigrationChecksum,
 };

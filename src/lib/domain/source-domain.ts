@@ -134,6 +134,9 @@ const WEB_METADATA_DOMAINS = [
   "kitsu.io",
   "myanimelist.net",
   "anilist.co",
+  "letterboxd.com",
+  "boxd.it",
+  "goodreads.com",
   "wikipedia.org",
   "wikidata.org",
   "github.com",
@@ -298,6 +301,15 @@ function isAmazonStore(domain: string): boolean {
     ".cn",
   ]);
   return validAmazonTlds.has(tld);
+}
+
+/**
+ * True for catalogue / information sites (IMDb, Letterboxd, MyAnimeList…):
+ * pages about a title, not places to watch, read or play it. Activity
+ * tracking ignores them.
+ */
+export function isCatalogueDomain(domain: string): boolean {
+  return matchesAnyDomain(domain, WEB_METADATA_DOMAINS);
 }
 
 /**

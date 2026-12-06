@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Media Locker Companion</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="options">
+  <h1>Media Locker Companion</h1>
+  <p class="muted">Counts time on the streaming, reading and game sites you saved on your titles in Media Locker.</p>
+
+  <section id="pair-section" class="card">
+    <h2 style="margin-top: 0">Connect to Media Locker</h2>
+    <ol>
+      <li>In Media Locker, open <b>Settings → Browser extension</b> and click <b>Pair a browser</b>.</li>
+      <li>Type the code it shows below. Codes work once and expire after 10 minutes.</li>
+    </ol>
+    <label for="server">Media Locker address</label>
+    <input id="server" value="http://localhost:3000" autocomplete="off" spellcheck="false" />
+    <p class="muted">The desktop app runs at <code>http://localhost:3000</code>. For a hosted Media Locker, use its <code>https://</code> address.</p>
+    <label for="code">Pairing code</label>
+    <input id="code" placeholder="ABCD-EF23" autocomplete="off" spellcheck="false" maxlength="12" />
+    <label for="name">Name for this browser</label>
+    <input id="name" value="Chrome" maxlength="60" />
+    <div class="row" style="margin-top: 12px">
+      <button id="pair" class="primary">Connect</button>
+    </div>
+    <p id="pair-error" class="error" hidden></p>
+  </section>
+
+  <section id="connected-section" class="card" hidden>
+    <h2 style="margin-top: 0">Connected</h2>
+    <p>Connected to <code id="connected-server"></code> as <b id="connected-name"></b>.</p>
+    <p id="sites-line"></p>
+    <div class="row">
+      <button id="grant" class="primary">Allow access to these sites</button>
+      <button id="refresh">Reload saved sites</button>
+      <button id="disconnect">Disconnect</button>
+    </div>
+    <p id="grant-note" class="muted"></p>
+    <ul id="site-list" class="muted"></ul>
+  </section>
+
+  <h2>What this extension does</h2>
+  <ul>
+    <li>It only looks at tabs on sites you saved under “Where to watch / read / play” on your titles, and only after you allow access to those sites here.</li>
+    <li>While such a tab is in front, the window has focus and you're not idle, it tells Media Locker every 15 seconds. It pauses when you switch away or go idle for a minute, and finishes the session after about five minutes away.</li>
+    <li>It never reads page content, form fields or keystrokes, and it doesn't collect your browsing history. Other sites' addresses are not visible to it.</li>
+    <li>What's recorded is observed active time, not proof that you watched or read every second.</li>
+    <li>You can pause it from the toolbar button, and remove this browser in Media Locker at any time; its access stops immediately.</li>
+  </ul>
+  <p class="muted">Requires Chrome, Edge or another Chromium browser, version 120 or later.</p>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

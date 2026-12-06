@@ -11,7 +11,21 @@ export interface ProxyRequestLike {
     origin: string;
   };
   url: string;
+  headers?: { get(name: string): string | null };
 }
+
+/**
+ * Routes a paired device (the browser extension) may call with its own
+ * token instead of a sign-in cookie. Each verifies the token itself; the
+ * proxy only lets the request through to it.
+ */
+export const DEVICE_TOKEN_ROUTES = new Set([
+  "/api/extension/sources",
+  "/api/sessions",
+  "/api/sessions/heartbeat",
+]);
+/** Routes a device calls before it has a token. */
+export const DEVICE_PUBLIC_ROUTES = new Set(["/api/extension/pair"]);
 
 /**
  * Pure handler for route authorization and unauthenticated redirects (S-5)
@@ -20,9 +34,12 @@ export function handleProxyRequest(req: ProxyRequestLike): NextResponse {
   const isLoggedIn = Boolean(req.auth);
   const { pathname } = req.nextUrl;
 
+  const hasDeviceToken = /^Bearer mlk_[A-Za-z0-9_-]{20,}$/.test(req.headers?.get("authorization") ?? "");
   const isPublicRoute =
     pathname.startsWith("/login") ||
-    pathname.startsWith("/api/auth");
+    pathname.startsWith("/api/auth") ||
+    DEVICE_PUBLIC_ROUTES.has(pathname) ||
+    (hasDeviceToken && DEVICE_TOKEN_ROUTES.has(pathname));
 
   if (!isLoggedIn && !isPublicRoute) {
     if (pathname.startsWith("/api/")) {
