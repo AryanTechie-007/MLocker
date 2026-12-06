@@ -30,7 +30,25 @@
     <div id="choose" class="card" hidden>
       <p>Several of your titles use <span id="choose-domain"></span>. Which one is this?</p>
       <select id="choose-select"></select>
-      <div class="row" style="margin-top: 8px"><button id="choose-save" class="primary">Track this title</button></div>
+      <div class="row" style="margin-top: 8px">
+        <button id="choose-save" class="primary">Track this title</button>
+        <button id="choose-link-toggle">Link another title</button>
+      </div>
+    </div>
+
+    <div id="link-toggle-row" class="row" style="margin: 6px 0" hidden>
+      <button id="link-toggle">Link this tab to a different title</button>
+    </div>
+
+    <div id="link" class="card" hidden>
+      <p id="link-heading">Link <strong id="link-domain"></strong> to a title to track time automatically across chapters and episodes:</p>
+      <input id="link-filter" type="search" placeholder="Filter your library..." autocomplete="off" />
+      <select id="link-select" style="margin-top: 6px"></select>
+      <div class="row" style="margin-top: 8px">
+        <button id="link-save" class="primary">Link &amp; track</button>
+        <button id="link-cancel" hidden>Cancel</button>
+      </div>
+      <p id="link-empty" class="muted" hidden>Add a title in Media Locker first, then open this popup to link it.</p>
     </div>
 
     <div id="grant" class="card" hidden>

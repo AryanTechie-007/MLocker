@@ -15,7 +15,7 @@ vi.mock("@/lib/get-user", () => ({
 import { POST as createDevice } from "@/app/api/devices/route";
 import { DELETE as revokeDevice } from "@/app/api/devices/[id]/route";
 import { POST as pair } from "@/app/api/devices/pair/route";
-import { GET as listSources } from "@/app/api/extension/sources/route";
+import { GET as listSources, POST as linkSource } from "@/app/api/extension/sources/route";
 import { POST as startSession } from "@/app/api/sessions/route";
 import { POST as heartbeat } from "@/app/api/sessions/heartbeat/route";
 
@@ -35,13 +35,18 @@ function fakeChrome() {
     },
     set: async (patch: Record<string, unknown>) => Object.assign(store, structuredClone(patch)),
   });
-  const env = { focused: true, url: "https://www.netflix.com/watch/1" as string | null, idle: "active" };
+  const env = {
+    focused: true,
+    url: "https://www.netflix.com/watch/1" as string | null,
+    title: "" as string | undefined,
+    idle: "active",
+  };
   const badge = { text: "" };
   const chrome = {
     storage: { local: area(local), session: area(session), onChanged: on("storage") },
     windows: { getLastFocused: async () => ({ id: 1, focused: env.focused }), onFocusChanged: on("focus") },
     tabs: {
-      query: async () => [{ id: 7, url: env.url ?? undefined }],
+      query: async () => [{ id: 7, url: env.url ?? undefined, title: env.title }],
       onActivated: on("tabActivated"),
       onUpdated: on("tabUpdated"),
       onRemoved: on("tabRemoved"),
@@ -67,7 +72,7 @@ async function routeFetch(input: RequestInfo | URL, init?: RequestInit) {
   const req = new Request(url, { method: init?.method ?? "GET", headers: init?.headers, body: init?.body });
   switch (url.pathname) {
     case "/api/extension/sources":
-      return listSources(req);
+      return req.method === "POST" ? linkSource(req) : listSources(req);
     case "/api/sessions":
       return startSession(req);
     case "/api/sessions/heartbeat":
@@ -165,5 +170,127 @@ describe("extension service worker against the API", () => {
 
     const session = await prisma.activitySession.findFirstOrThrow({ where: { userId: user.id } });
     expect(session).toMatchObject({ sourceType: "extension", activeSeconds: 40 });
+  });
+
+  it("links the active tab from the popup and tracks across chapters and titles", async () => {
+    const otherUser = await prisma.user.create({ data: { email: `ext_other_${stamp}@test.local` } });
+    const otherMedia = await prisma.userMedia.create({
+      data: { userId: otherUser.id, mediaType: "manga", title: "Secret Manga", status: "in_progress" },
+    });
+    const manga1 = await prisma.userMedia.create({
+      data: { userId: user.id, mediaType: "manga", title: "Sora no Otoshimono", status: "in_progress" },
+    });
+    const manga2 = await prisma.userMedia.create({
+      data: { userId: user.id, mediaType: "manga", title: "Naruto", status: "in_progress" },
+    });
+
+    try {
+      currentMockUserId = user.id;
+      const extCodeRes = await createDevice(new Request("http://x/api/devices", { method: "POST", body: "{}" }));
+      const { pairingCode: extCode } = await extCodeRes.json();
+      const rejectedSyncRes = await createDevice(
+        new Request("http://x/api/devices", { method: "POST", body: JSON.stringify({ kind: "sync" }) })
+      );
+      expect(rejectedSyncRes.status).toBe(400);
+      currentMockUserId = null;
+
+      const extPaired = await (
+        await pair(new Request("http://x/api/devices/pair", { method: "POST", body: JSON.stringify({ code: extCode }) }))
+      ).json();
+
+      // Security & validation checks on POST /api/extension/sources
+      expect(
+        (
+          await linkSource(
+            new Request("http://x/api/extension/sources", {
+              method: "POST",
+              body: JSON.stringify({ userMediaId: manga1.id, url: "https://mangadex.org/chapter/ch-1" }),
+            })
+          )
+        ).status
+      ).toBe(401);
+      expect(
+        (
+          await linkSource(
+            new Request("http://x/api/extension/sources", {
+              method: "POST",
+              headers: { Authorization: "Bearer mlk_invalid_device_token_1234567890" },
+              body: JSON.stringify({ userMediaId: manga1.id, url: "https://mangadex.org/chapter/ch-1" }),
+            })
+          )
+        ).status
+      ).toBe(401);
+      expect(
+        (
+          await linkSource(
+            new Request("http://x/api/extension/sources", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${extPaired.token}` },
+              body: JSON.stringify({ userMediaId: otherMedia.id, url: "https://mangadex.org/chapter/ch-1" }),
+            })
+          )
+        ).status
+      ).toBe(404);
+      expect(
+        (
+          await linkSource(
+            new Request("http://x/api/extension/sources", {
+              method: "POST",
+              headers: { Authorization: `Bearer ${extPaired.token}` },
+              body: JSON.stringify({ userMediaId: manga1.id, url: "https://www.imdb.com/title/tt0123456" }),
+            })
+          )
+        ).status
+      ).toBe(400);
+
+      const fake = fakeChrome();
+      (globalThis as unknown as { chrome: unknown }).chrome = fake.chrome;
+      global.fetch = vi.fn(routeFetch) as typeof fetch;
+      Object.assign(fake.local, { serverUrl: SERVER, token: extPaired.token, deviceName: "Test" });
+
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-06T13:00:00Z"));
+      vi.resetModules();
+      await import("../../extension/background.js");
+
+      // Unlinked reader tab: status suggests Sora no Otoshimono from tab title.
+      fake.env.url = "https://mangadex.org/chapter/1111";
+      fake.env.title = "Chapter 1 - Sora no Otoshimono - MangaDex";
+      let status = await fake.message({ type: "paired" });
+      expect(status.activeTab).toMatchObject({ domain: "mangadex.org", suggestedUserMediaId: manga1.id });
+
+      // 1-click link starts tracking immediately.
+      status = await fake.message({ type: "linkSource", userMediaId: manga1.id, url: fake.env.url, name: "mangadex.org" });
+      expect(status.current).toMatchObject({ userMediaId: manga1.id, title: "Sora no Otoshimono", status: "active" });
+
+      // Link a second manga on the same site, then move to Sora chapter 2 (different UUID URL).
+      await linkSource(
+        new Request("http://x/api/extension/sources", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${extPaired.token}` },
+          body: JSON.stringify({ userMediaId: manga2.id, url: "https://mangadex.org/chapter/9999" }),
+        })
+      );
+      await fake.message({ type: "refresh" });
+
+      vi.setSystemTime(new Date("2026-12-06T13:00:15Z"));
+      fake.env.url = "https://mangadex.org/chapter/2222";
+      fake.env.title = "Chapter 2 - Sora no Otoshimono - MangaDex";
+      status = await fake.message({ type: "status" });
+      expect(status.current).toMatchObject({ userMediaId: manga1.id, title: "Sora no Otoshimono", activeSeconds: 15 });
+
+      // Switch to Naruto on the same domain: tab title automatically switches sessions.
+      vi.setSystemTime(new Date("2026-12-06T13:00:30Z"));
+      fake.env.url = "https://mangadex.org/chapter/9999";
+      fake.env.title = "Chapter 50 - Naruto - MangaDex";
+      status = await fake.message({ type: "status" });
+      expect(status.current).toMatchObject({ userMediaId: manga2.id, title: "Naruto", status: "active" });
+    } finally {
+      await prisma.activityEvent.deleteMany({ where: { userId: otherUser.id } });
+      await prisma.activitySession.deleteMany({ where: { userId: otherUser.id } });
+      await prisma.mediaSource.deleteMany({ where: { userMedia: { userId: otherUser.id } } });
+      await prisma.userMedia.deleteMany({ where: { userId: otherUser.id } });
+      await prisma.user.delete({ where: { id: otherUser.id } });
+    }
   });
 });

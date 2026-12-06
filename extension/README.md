@@ -19,27 +19,27 @@ Supported: Chrome, Edge, Brave and other Chromium browsers, version 120 or later
 
 ## How tracking works
 
+- **Quick-link from the popup:** While on any site you want to track, open the Media Locker toolbar popup, pick the title from your library (pre-suggested from the tab title when possible), and click **Link & track** to save the link, grant Chrome permission for that site, and start tracking immediately.
 - A session runs while the active tab is on one of your saved sites, its window
   has focus and you're not idle (60 seconds without input).
 - The extension sends a heartbeat every 15 seconds. It pauses when you switch
   tabs or windows or go idle, resumes when you come back, and finishes the
   session after about five minutes away.
-- If several of your titles use the same site (e.g. Netflix), a title whose
-  saved link matches the page's path wins; otherwise the toolbar popup asks
-  which title you're on and remembers it for that site.
+- **Cross-chapter & multi-title matching:** If several of your titles use the same site (e.g. a manga reader or streaming site), the extension matches automatically by:
+  1. Your saved series path or sibling chapter/episode path (e.g. `/manga/sora-no-otoshimono/chapter-1` → `chapter-2`), then
+  2. The browser tab's title on already-approved sites (e.g. MangaDex `/chapter/<uuid>` tabs whose title names the series), then
+  3. The toolbar popup's manual picker as a fallback.
 - Restarting the browser or the extension picks the open session back up
   instead of starting a duplicate.
 
 ## Privacy
 
-- Permissions: `storage`, `idle`, `alarms`, plus host access that you grant
+- Permissions: `activeTab` (reads the active tab only when you click the toolbar icon), `storage`, `idle`, `alarms`, plus host access that you grant
   for Media Locker's address and for your saved sites only. Without host access
   Chrome doesn't show the extension other sites' addresses at all.
 - No content scripts: page content, form fields and keystrokes are never read.
 - Only the matched title and timing are sent, to the Media Locker you paired with.
-- The token is scoped to tracking: it can list your trackable sites and send
-  session heartbeats, nothing else. Remove the browser in Media Locker's
-  settings to revoke it immediately.
+- The token is scoped to tracking: it can list your trackable sites/titles, link a site to a title you choose, and send session heartbeats, nothing else. Remove the browser in Media Locker's settings to revoke it immediately.
 
 ## Known limitations
 

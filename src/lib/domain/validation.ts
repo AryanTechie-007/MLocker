@@ -177,6 +177,17 @@ export const CreateMediaSourceSchema = z.object({
   sourceType: SourceTypeEnum.optional().default("web"),
 });
 
+export const ExtensionLinkSourceSchema = z.object({
+  userMediaId: SafeIdSchema,
+  url: SourceUrlSchema,
+  name: z
+    .string()
+    .trim()
+    .min(1, "Source name cannot be empty")
+    .max(100, "Source name cannot exceed 100 characters")
+    .optional(),
+});
+
 export const UpdateMediaSourceSchema = z.object({
   name: z
     .string()
@@ -375,7 +386,7 @@ export const DeviceNameSchema = z
   .max(60, "Name is too long")
   .regex(/^[^\u0000-\u001f<>]*$/, "Name contains unsupported characters");
 
-export const DEVICE_KINDS = ["extension", "sync"] as const;
+export const DEVICE_KINDS = ["extension"] as const;
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
 
 export const CreateDeviceSchema = z
@@ -383,7 +394,7 @@ export const CreateDeviceSchema = z
   .nullish()
   .transform((v) => {
     const kind: DeviceKind = v?.kind ?? "extension";
-    return { kind, name: v?.name ?? (kind === "sync" ? "Synced device" : "Browser extension") };
+    return { kind, name: v?.name ?? "Browser extension" };
   });
 
 export const PairDeviceSchema = z.object({

@@ -2,10 +2,10 @@
   "manifest_version": 3,
   "name": "Media Locker Companion",
   "short_name": "Media Locker",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Counts time on the streaming, reading and game sites you saved in Media Locker. Nothing else is looked at or sent.",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "idle", "alarms"],
+  "permissions": ["activeTab", "storage", "idle", "alarms"],
   "optional_host_permissions": ["*://*/*"],
   "background": {
     "service_worker": "background.js",

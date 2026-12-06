@@ -43,7 +43,7 @@ $("pair").addEventListener("click", () => {
   showError("");
   const serverUrl = normalizeServerUrl($("server").value);
   if (!serverUrl) {
-    showError("Enter the Media Locker address, e.g. http://localhost:3000 or https://… for a hosted one.");
+    showError("Enter the local Media Locker address, e.g. http://localhost:3000.");
     return;
   }
   const code = $("code").value.trim();
@@ -72,7 +72,7 @@ $("pair").addEventListener("click", () => {
         return;
       }
       if (body.device && body.device.kind !== "extension") {
-        showError("That code is for syncing another Media Locker. Create one under Settings → Browser extension.");
+        showError("That pairing code is not valid for the browser extension.");
         return;
       }
       await chrome.storage.local.set({ serverUrl, token: body.token, deviceName: name, sources: [], choices: {} });

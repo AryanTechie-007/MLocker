@@ -8,7 +8,7 @@
 
 ## Current Project Position
 
-**Current position (v1.0.4, 2026-12-06):** Milestones 0–7 are implemented; Milestone 7 (cloud sync) ships without PostgreSQL. See the progress tracker in section 11.
+**Current position (v1.0.5, 2026-12-07):** Local-only architecture enforced (`20261207010000_local_only`, schema v6). Cloud sync configuration and server sync endpoints were removed in v1.0.5; Milestone 6 (Browser Extension) includes 1-click popup linking and cross-chapter/tab-title matching. See the progress tracker in section 11.
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -578,32 +578,8 @@ Work in small pull requests. Each milestone must be reviewed and tested before t
 - Reconnects resume the open extension session for the same title and source instead of starting a duplicate.
 - Tests: `tests/unit/extension-companion.test.ts`, `tests/api/extension-devices.test.ts`, `tests/api/extension-background.test.ts` (runs the service worker against the real route handlers).
 
-### Milestone 7 — Cloud sync [COMPLETE WITH DEVIATIONS — v1.0.4]
-**Tasks**
-- Add PostgreSQL deployment configuration and migrations.
-- Implement device registration and revocation.
-- Implement local outbox and sync cursor/revision tracking.
-- Implement upload/download APIs.
-- Add conflict handling, tombstones, retry/backoff and idempotency.
-- Add sync status UI.
-- Test offline edits and multi-device conflicts.
-
-**Acceptance criteria**
-- Desktop works without internet and syncs later.
-- Web sees cloud-synced changes.
-- Two desktop installations can sync the same account.
-- Retried operations do not duplicate records or sessions.
-- Deletes do not reappear from stale devices.
-- Sync errors are visible and recoverable.
-
-**Implementation notes (v1.0.4)**
-- Server: any Media Locker web deployment. Clients pair with a `sync`-kind device code from **Settings → Cloud sync**; the client stores the token AES-256-GCM encrypted with a key derived from `AUTH_SECRET`.
-- Journal: schema v5 adds `SyncChange`, `SyncState` and `SyncConnection`. SQLite triggers journal every insert/update/delete of `UserMedia`, `MediaSource`, `Collection`, `CollectionItem` and finished `ActivitySession` rows, recording the origin device so changes aren't echoed back. Compaction keeps the latest row per entity.
-- Protocol: `POST /api/sync/push` and `GET /api/sync/pull?cursor=` (500 per page, `more` flag). Ids are global cuids. Last writer wins on `updatedAt` (`createdAt` for list entries); ties keep the existing row, so retries are idempotent.
-- Tombstones: **deviation** — deletes stay hard deletes locally and the tombstone is the journal's delete row (stamped no earlier than the deleted row's version) rather than a `deletedAt` column. An upsert older than a tombstone is ignored.
-- Duplicates: the same catalogue title (type + external id) or list entry added on two devices is merged; the server answers `remap` and the client adopts the server's id (children follow by `ON UPDATE CASCADE`; `ActivityEvent` immutability allows only this id change).
-- UI: connect/disconnect, last sync, pending count and last error in Settings; auto-sync on start, every 5 minutes and on window focus.
-- **Not done:** PostgreSQL deployment configuration and migrations. The server runs on SQLite like the desktop app. Web/desktop multi-device behaviour is covered by `tests/api/cloud-sync.test.ts` (two real databases), `tests/unit/sync-domain.test.ts` and `tests/database/migrations-v5.test.ts`.
+### Milestone 7 — Cloud sync [REMOVED IN v1.0.5 — LOCAL-ONLY]
+Cloud sync configuration, server sync APIs (`/api/sync/*`), sync device pairing, and the SQLite change journal triggers/tables (`SyncChange`, `SyncState`, `SyncConnection`) were removed in v1.0.5 (`20261207010000_local_only`, schema v6) per project owner direction so all user library and session data stays strictly local on the user's system. Use **Settings → Your data** (`.zip` export/import) for manual backups or transfers.
 
 ### Milestone 8 — Analytics and quality
 **Tasks**
@@ -736,8 +712,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **3. Six media categories** | Complete & Formally Approved | Kitsu provider (anime/manga), Open Library provider (novels/books), canonical `novel` identifier & `book` alias, resilient anime fallback, UI controls, 19 suites & 201 tests passing ([`3c88662`](https://github.com/AryanTechie-007/MLocker/commit/3c886626e42d871d58089071d88c75d48caa3a03), [`4765c1d`](https://github.com/AryanTechie-007/MLocker/commit/4765c1d19fd1cdfa7b1d4650a1b52d09a87a4c05), [`20967d6`](https://github.com/AryanTechie-007/MLocker/commit/20967d63f5767c212077e5e4b46d159c9a3ce752), CI run [44593093753](https://github.com/AryanTechie-007/MLocker/actions/runs/44593093753), [`test-results/milestone-3-final-acceptance-report.md`](file:///test-results/milestone-3-final-acceptance-report.md)) |
 | **4. External source manager** | Complete & Formally Approved | `MediaSource` schema v2, domain normalisation, safe external link launcher, 22 suites & 295 tests passing ([`3f89d1a`](https://github.com/AryanTechie-007/MLocker/commit/3f89d1ae63e4a9b3a558cdd5e0c3b6a7c2c09109), CI run [44696686169](https://github.com/AryanTechie-007/MLocker/actions/runs/44696686169), [`test-results/milestone-4-final-acceptance-report.md`](file:///test-results/milestone-4-final-acceptance-report.md)) |
 | **5. Session engine** | Complete & Verified | Schema v3, pure domain FSM engine, dual-bounded time accounting, atomic CAS updates, startup crash recovery sweep, REST APIs, timeline UI, 30 suites & 405 tests passing, independent victory audit confirmed |
-| **6. Browser extension MVP** | Complete (v1.0.4) | Chromium MV3 companion, scoped revocable device tokens, per-site host permissions ([`162f232`](https://github.com/AryanTechie-007/MLocker/commit/162f232)) |
-| **7. Cloud sync** | Complete with deviations (v1.0.4) | Trigger-journaled LWW sync with tombstones and id remapping; PostgreSQL not yet provided ([`409ddf8`](https://github.com/AryanTechie-007/MLocker/commit/409ddf8)) |
+| **6. Browser extension MVP** | Complete (v1.0.5) | Chromium MV3 companion, scoped revocable extension tokens, `activeTab` 1-click link, cross-chapter & tab-title matching |
+| **7. Cloud sync** | Removed (v1.0.5) | Removed in favor of 100% local-only storage; schema v6 drops sync triggers and tables |
 | **8. Analytics and quality** | Partly done | Tracked-time calendar, weekly totals, streaks, export/import done; performance and end-to-end tests remain |
 | **9. Advanced integrations** | Deferred | Planned post-MVP |
 
@@ -745,7 +721,6 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 
 ## 12. Next developer deliverable
 
-**Current position (v1.0.4):** Milestones 0 through 7 are implemented. Milestone 7 ships without the PostgreSQL deployment (see its notes). Next candidates:
-1. PostgreSQL configuration and migrations for the sync server (Milestone 7 remainder).
-2. Milestone 8 remainder: performance tests for large libraries, accessibility and end-to-end tests.
-3. Publish the extension to the Chrome Web Store and sign the Windows installer.
+**Current position (v1.0.5):** Local-only desktop & web app with Chromium browser extension. Next candidates:
+1. Milestone 8 remainder: performance tests for large libraries, accessibility and end-to-end tests.
+2. Publish the extension to the Chrome Web Store and sign the Windows installer.

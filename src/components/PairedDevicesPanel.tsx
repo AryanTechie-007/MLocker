@@ -9,7 +9,7 @@ import { useApi } from "@/lib/use-api";
 
 interface DeviceRow {
   id: string;
-  kind: "extension" | "sync";
+  kind: "extension";
   name: string;
   pending: boolean;
   createdAt: string;
@@ -55,20 +55,12 @@ const COPY = {
     removeTitle: "Disconnect this browser?",
     removeBody: "will stop tracking right away. You can pair it again later.",
   },
-  sync: {
-    connected: "Device connected",
-    button: "Add a device",
-    enterHere: "On the other Media Locker, open Settings → Cloud sync and enter this address and code:",
-    removeTitle: "Stop syncing this device?",
-    removeBody: "will stop syncing right away. Its own copy of your library stays on it.",
-  },
 } as const;
 
 /**
- * Settings: pair and manage devices of one kind: browser extensions, or other
- * Media Locker installations that sync with this account.
+ * Settings: pair and manage browser extensions connected to this account.
  */
-export default function PairedDevicesPanel({ kind }: { kind: "extension" | "sync" }) {
+export default function PairedDevicesPanel({ kind = "extension" }: { kind?: "extension" }) {
   const copy = COPY[kind];
   const { showToast } = useToast();
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string } | null>(null);
@@ -128,13 +120,6 @@ export default function PairedDevicesPanel({ kind }: { kind: "extension" | "sync
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-      {kind === "sync" ? (
-        <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-          Other Media Locker installations (for example the desktop app on another computer) can keep a copy of
-          this library in sync with this account. Each device keeps working offline and catches up when it can
-          reach this server.
-        </div>
-      ) : (
       <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
         The browser extension counts time on the streaming, reading and game sites saved on your titles, in Chrome,
         Edge or another Chromium browser. It only looks at those sites and never reads page content.{" "}
@@ -143,7 +128,6 @@ export default function PairedDevicesPanel({ kind }: { kind: "extension" | "sync
         </a>
         , unzip it, then in <code>chrome://extensions</code> turn on Developer mode and choose Load unpacked.
       </div>
-      )}
 
       {pairing && countdown !== "expired" ? (
         <div style={boxStyle} role="status">

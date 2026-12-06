@@ -20,7 +20,7 @@ const deviceSelect = {
   pairingExpiresAt: true,
 } as const;
 
-/** GET /api/devices: the user's paired (and pending) devices: browser extensions and synced installations. */
+/** GET /api/devices: the user's paired (and pending) browser extensions. */
 export async function GET() {
   try {
     const userId = await getUserId();
@@ -29,6 +29,7 @@ export async function GET() {
     const devices = await prisma.device.findMany({
       where: {
         userId,
+        kind: "extension",
         revokedAt: null,
         OR: [{ pairedAt: { not: null } }, { pairingExpiresAt: { gt: now } }],
       },
@@ -49,9 +50,9 @@ export async function GET() {
 }
 
 /**
- * POST /api/devices { name?, kind?: "extension" | "sync" }
+ * POST /api/devices { name? }
  * Starts pairing: returns a one-time code (valid 10 minutes) to type into the
- * extension or the other Media Locker. Only its hash is stored.
+ * browser extension. Only its hash is stored.
  */
 export async function POST(req: Request) {
   try {

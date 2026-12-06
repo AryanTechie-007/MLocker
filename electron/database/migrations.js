@@ -261,6 +261,9 @@ const DEVICES_MIGRATION_CHECKSUM = getMigrationChecksum(DEVICES_MIGRATION_SQL);
 const SYNC_MIGRATION_SQL = resolveMigrationSql("20261207000000_sync");
 const SYNC_MIGRATION_CHECKSUM = getMigrationChecksum(SYNC_MIGRATION_SQL);
 
+const LOCAL_ONLY_MIGRATION_SQL = resolveMigrationSql("20261207010000_local_only");
+const LOCAL_ONLY_MIGRATION_CHECKSUM = getMigrationChecksum(LOCAL_ONLY_MIGRATION_SQL);
+
 /**
  * Ordered registry of migrations.
  */
@@ -295,6 +298,12 @@ const MIGRATIONS = [
     sql: SYNC_MIGRATION_SQL,
     checksum: SYNC_MIGRATION_CHECKSUM,
   },
+  {
+    version: 6,
+    name: "20261207010000_local_only",
+    sql: LOCAL_ONLY_MIGRATION_SQL,
+    checksum: LOCAL_ONLY_MIGRATION_CHECKSUM,
+  },
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -312,6 +321,8 @@ module.exports = {
   DEVICES_MIGRATION_CHECKSUM,
   SYNC_MIGRATION_SQL,
   SYNC_MIGRATION_CHECKSUM,
+  LOCAL_ONLY_MIGRATION_SQL,
+  LOCAL_ONLY_MIGRATION_CHECKSUM,
   resolveMigrationSql,
   getMigrationChecksum,
 };

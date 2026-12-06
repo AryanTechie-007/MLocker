@@ -1,6 +1,7 @@
 /* global chrome */
 const $ = (id) => document.getElementById(id);
 let latest = null;
+let linkPanelExpanded = false;
 
 const send = (message) => chrome.runtime.sendMessage(message);
 
@@ -9,6 +10,27 @@ function formatSeconds(total) {
   if (mins < 1) return "under a minute";
   const h = Math.floor(mins / 60);
   return h ? `${h} h ${mins % 60} min` : `${mins} min`;
+}
+
+function renderLinkOptions(titles, suggestedId, filterText) {
+  const query = String(filterText || "").trim().toLowerCase();
+  const filtered = query ? titles.filter((t) => t.title.toLowerCase().includes(query)) : titles;
+  const select = $("link-select");
+  const prev = select.value;
+  select.replaceChildren(
+    ...filtered.map((t) => {
+      const opt = document.createElement("option");
+      opt.value = t.userMediaId;
+      opt.textContent = `${t.title} (${t.mediaType})`;
+      return opt;
+    })
+  );
+  if (prev && filtered.some((t) => t.userMediaId === prev)) {
+    select.value = prev;
+  } else if (suggestedId && filtered.some((t) => t.userMediaId === suggestedId)) {
+    select.value = suggestedId;
+  }
+  $("link-save").disabled = filtered.length === 0;
 }
 
 function render(s) {
@@ -64,6 +86,21 @@ function render(s) {
     );
   }
 
+  const canLinkTab = Boolean(s.activeTab && s.activeTab.url);
+  const titles = Array.isArray(s.libraryTitles) ? s.libraryTitles : [];
+  const defaultLinkOpen = canLinkTab && !c && !s.ambiguous;
+  const showLinkPanel = canLinkTab && (defaultLinkOpen || linkPanelExpanded);
+  $("link-toggle-row").hidden = !canLinkTab || !c || showLinkPanel;
+  $("link").hidden = !showLinkPanel;
+  $("link-cancel").hidden = defaultLinkOpen;
+  if (showLinkPanel) {
+    $("link-domain").textContent = s.activeTab.domain;
+    $("link-empty").hidden = titles.length > 0;
+    $("link-filter").hidden = titles.length === 0;
+    $("link-select").hidden = titles.length === 0;
+    renderLinkOptions(titles, s.activeTab.suggestedUserMediaId, $("link-filter").value);
+  }
+
   $("grant").hidden = s.sitesGranted || s.origins.length === 0;
   $("grant-count").textContent = String(s.siteCount);
   $("error").hidden = !s.lastError;
@@ -81,6 +118,48 @@ $("stop").addEventListener("click", async () => render(await send({ type: "stop"
 $("choose-save").addEventListener("click", async () => {
   if (!latest || !latest.ambiguous) return;
   render(await send({ type: "choose", domain: latest.ambiguous.domain, userMediaId: $("choose-select").value }));
+});
+$("choose-link-toggle").addEventListener("click", () => {
+  linkPanelExpanded = true;
+  if (latest) render(latest);
+});
+$("link-toggle").addEventListener("click", () => {
+  linkPanelExpanded = true;
+  if (latest) render(latest);
+});
+$("link-cancel").addEventListener("click", () => {
+  linkPanelExpanded = false;
+  if (latest) render(latest);
+});
+$("link-filter").addEventListener("input", () => {
+  if (!latest || !latest.activeTab) return;
+  renderLinkOptions(latest.libraryTitles || [], latest.activeTab.suggestedUserMediaId, $("link-filter").value);
+});
+$("link-save").addEventListener("click", () => {
+  if (!latest || !latest.activeTab) return;
+  const userMediaId = $("link-select").value;
+  const { url, domain, origins } = latest.activeTab;
+  if (!userMediaId || !url) return;
+  $("link-save").disabled = true;
+  // Must be called straight from the click before any await so Chrome shows the prompt.
+  chrome.permissions.request({ origins }).then(async (granted) => {
+    if (!granted) {
+      $("error").hidden = false;
+      $("error").textContent = `Access to ${domain} is required before Media Locker can track it.`;
+      $("link-save").disabled = false;
+      return;
+    }
+    const res = await send({ type: "linkSource", userMediaId, url, name: domain });
+    $("link-save").disabled = false;
+    if (res && res.error) {
+      $("error").hidden = false;
+      $("error").textContent = res.error;
+      return;
+    }
+    linkPanelExpanded = false;
+    $("link-filter").value = "";
+    render(res);
+  });
 });
 $("grant-button").addEventListener("click", () => {
   // Must be called straight from the click for Chrome to show the prompt.

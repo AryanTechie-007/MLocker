@@ -5,7 +5,14 @@ vi.mock("next-auth", () => ({
 }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn((fn: unknown) => fn) }));
 
-import { hostOf, domainMatches, pickSource, originPatterns, normalizeServerUrl } from "../../extension/lib/match.js";
+import {
+  hostOf,
+  domainMatches,
+  pickSource,
+  matchTitleInList,
+  originPatterns,
+  normalizeServerUrl,
+} from "../../extension/lib/match.js";
 import { decide, afterEvent, fromStartedSession, PAUSE_STOP_SECONDS } from "../../extension/lib/tracker.js";
 import { handleProxyRequest } from "@/proxy";
 import { normalizePairingCode, newPairingCode, newDeviceToken, hashSecret } from "@/lib/device-auth";
@@ -51,6 +58,69 @@ describe("extension: URL matching", () => {
     });
   });
 
+  it("keeps tracking across chapter URLs under the same series path or matching tab title", () => {
+    const sources = [
+      src({
+        sourceId: "s1",
+        userMediaId: "m1",
+        title: "Sora no Otoshimono",
+        url: "https://reader.example.com/manga/sora-no-otoshimono/chapter-1",
+        domain: "reader.example.com",
+      }),
+      src({
+        sourceId: "s2",
+        userMediaId: "m2",
+        title: "Naruto",
+        url: "https://reader.example.com/manga/naruto/chapter-5",
+        domain: "reader.example.com",
+      }),
+    ];
+
+    // Moving from chapter-1 to chapter-2 under the same multi-segment series path matches automatically.
+    expect(pickSource("https://reader.example.com/manga/sora-no-otoshimono/chapter-2", sources)).toMatchObject({
+      kind: "match",
+      source: { userMediaId: "m1" },
+    });
+
+    // Opaque URLs (/chapter/<uuid>) resolve via tab title even if another choice was previously saved.
+    expect(
+      pickSource(
+        "https://reader.example.com/chapter/9b8f12c0",
+        sources,
+        { "reader.example.com": "m2" },
+        "Chapter 14 - Sora no Otoshimono | Reader"
+      )
+    ).toMatchObject({
+      kind: "match",
+      source: { userMediaId: "m1" },
+    });
+
+    // Switching to another title updates automatically via tab title instead of sticking to the old choice.
+    expect(
+      pickSource(
+        "https://reader.example.com/chapter/aa112233",
+        sources,
+        { "reader.example.com": "m1" },
+        "Naruto Chapter 412 - Reader"
+      )
+    ).toMatchObject({
+      kind: "match",
+      source: { userMediaId: "m2" },
+    });
+  });
+
+  it("prefers the most specific matching title when one title is a prefix of another", () => {
+    const items = [
+      { userMediaId: "m1", title: "Sora no Otoshimono" },
+      { userMediaId: "m2", title: "Sora no Otoshimono Forte" },
+    ];
+    expect(matchTitleInList("Watch Sora no Otoshimono Forte Episode 1", items)).toMatchObject({ userMediaId: "m2" });
+    expect(matchTitleInList("Read Sora no Otoshimono Chapter 10", items)).toMatchObject({ userMediaId: "m1" });
+    // Word-boundary check prevents short title false positives inside unrelated words.
+    expect(matchTitleInList("Chapter 10 Discussion", [{ userMediaId: "m3", title: "Ch" }])).toBeNull();
+    expect(matchTitleInList("Something Else", [{ userMediaId: "m4", title: "It" }])).toBeNull();
+  });
+
   it("asks for access to exactly the saved sites", () => {
     expect(originPatterns([src({}), src({ domain: "crunchyroll.com" }), src({ domain: "bad domain" })])).toEqual([
       "*://*.crunchyroll.com/*",
@@ -69,7 +139,7 @@ describe("extension: URL matching", () => {
 
   it("requests no broad permissions up front", () => {
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.permissions.sort()).toEqual(["alarms", "idle", "storage"]);
+    expect(manifest.permissions.sort()).toEqual(["activeTab", "alarms", "idle", "storage"]);
     expect(manifest).not.toHaveProperty("host_permissions");
     expect(manifest).not.toHaveProperty("content_scripts");
   });

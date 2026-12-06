@@ -10,11 +10,12 @@
  * (without host access to a site, Chrome doesn't even show its URL to the
  * extension).
  */
-import { pickSource, originPatterns } from "./lib/match.js";
+import { pickSource, originPatterns, hostOf, matchTitleInList } from "./lib/match.js";
 import { decide, afterEvent, fromStartedSession } from "./lib/tracker.js";
 
 const IDLE_SECONDS = 60;
-const SOURCES_TTL_MS = 10 * 60 * 1000;
+const SOURCES_TTL_MS = 2 * 60 * 1000;
+const POPUP_REFRESH_TTL_MS = 15 * 1000;
 const TICK_MS = 15 * 1000;
 const REQUEST_TIMEOUT_MS = 10 * 1000;
 
@@ -25,6 +26,7 @@ const DEFAULTS = {
   paused: false,
   choices: {},
   sources: [],
+  libraryTitles: [],
   trackingEnabled: true,
   sourcesFetchedAt: 0,
   lastError: null,
@@ -71,8 +73,10 @@ async function refreshSources(cfg) {
   const r = await api(cfg, "/api/extension/sources");
   if (!r.ok) throw new HttpError(r.status, r.body);
   const sources = Array.isArray(r.body?.sources) ? r.body.sources : [];
+  const libraryTitles = Array.isArray(r.body?.titles) ? r.body.titles : [];
   const patch = {
     sources,
+    libraryTitles,
     trackingEnabled: r.body?.tracking?.enabled !== false,
     sourcesFetchedAt: Date.now(),
     lastError: null,
@@ -86,20 +90,27 @@ async function observe(cfg) {
   const ready = Boolean(cfg.serverUrl && cfg.token);
   let focused = false;
   let url = null;
+  let tabTitle = "";
   const win = await chrome.windows.getLastFocused().catch(() => null);
   if (win && win.focused) {
     focused = true;
     const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
-    // tab.url is only present for sites the user granted access to.
+    // tab.url / tab.title are only present for approved sites, or activeTab on popup click.
     url = tab && tab.url ? tab.url : null;
+    tabTitle = tab && tab.title ? tab.title : "";
   }
   const idleState = await chrome.idle.queryState(IDLE_SECONDS);
-  const picked = ready && url ? pickSource(url, cfg.sources, cfg.choices) : null;
+  const picked = ready && url ? pickSource(url, cfg.sources, cfg.choices, tabTitle) : null;
   const match =
     picked && picked.kind === "match"
       ? { sourceId: picked.source.sourceId, userMediaId: picked.source.userMediaId, title: picked.source.title }
       : null;
-  return { obs: { now, ready, paused: cfg.paused, trackingEnabled: cfg.trackingEnabled, focused, idleState, match }, picked };
+  return {
+    obs: { now, ready, paused: cfg.paused, trackingEnabled: cfg.trackingEnabled, focused, idleState, match },
+    picked,
+    url,
+    tabTitle,
+  };
 }
 
 async function runActions(cfg, current, actions) {
@@ -190,7 +201,7 @@ async function evaluate() {
   if (cfg.token && Date.now() - cfg.sourcesFetchedAt > SOURCES_TTL_MS) {
     cfg = await refreshSources(cfg).catch(() => cfg);
   }
-  const { obs, picked } = await observe(cfg);
+  const { obs, picked, url, tabTitle } = await observe(cfg);
   let current = await getCurrent();
   try {
     current = await runActions(cfg, current, decide(current, obs));
@@ -207,7 +218,7 @@ async function evaluate() {
   if (!cfg.token) current = null;
   await setCurrent(current);
   await updateBadge(cfg, obs, picked, current);
-  return { cfg, obs, picked, current };
+  return { cfg, obs, picked, current, url, tabTitle };
 }
 
 // One evaluation at a time: events arrive in bursts (tab switch + focus change).
@@ -227,8 +238,31 @@ async function endSession() {
   await setCurrent(null);
 }
 
+function buildActiveTabInfo(cfg, url, tabTitle) {
+  if (!cfg.token || !url) return null;
+  const domain = hostOf(url);
+  if (!domain) return null;
+  try {
+    if (cfg.serverUrl && new URL(url).origin === cfg.serverUrl) return null;
+  } catch {
+    return null;
+  }
+  const suggested = matchTitleInList(tabTitle, cfg.libraryTitles || []);
+  return {
+    url,
+    title: tabTitle || domain,
+    domain,
+    origins: originPatterns([{ domain }]),
+    suggestedUserMediaId: suggested ? suggested.userMediaId : null,
+  };
+}
+
 async function status() {
-  const { cfg, picked, current } = await schedule();
+  const existingCfg = await getConfig();
+  if (existingCfg.token && Date.now() - existingCfg.sourcesFetchedAt > POPUP_REFRESH_TTL_MS) {
+    await refreshSources(existingCfg).catch(() => {});
+  }
+  const { cfg, picked, current, url, tabTitle } = await schedule();
   const origins = originPatterns(cfg.sources);
   const granted = origins.length ? await chrome.permissions.contains({ origins }) : true;
   return {
@@ -245,6 +279,8 @@ async function status() {
     sitesGranted: granted,
     current,
     ambiguous: picked && picked.kind === "ambiguous" ? { domain: picked.domain, options: picked.options.map((o) => ({ userMediaId: o.userMediaId, title: o.title })) } : null,
+    activeTab: buildActiveTabInfo(cfg, url, tabTitle),
+    libraryTitles: cfg.libraryTitles || [],
   };
 }
 
@@ -263,6 +299,29 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         }
         return status();
       }
+      case "linkSource": {
+        const cfg = await getConfig();
+        if (!cfg.token) throw new Error("Not connected to Media Locker.");
+        if (typeof message.userMediaId !== "string" || typeof message.url !== "string") {
+          throw new Error("Choose a title and valid site URL.");
+        }
+        const r = await api(cfg, "/api/extension/sources", {
+          method: "POST",
+          body: JSON.stringify({
+            userMediaId: message.userMediaId,
+            url: message.url,
+            name: typeof message.name === "string" && message.name.trim() ? message.name.trim() : undefined,
+          }),
+        });
+        if (!r.ok) throw new HttpError(r.status, r.body);
+        const domain = hostOf(message.url);
+        if (domain) {
+          await setConfig({ choices: { ...cfg.choices, [domain]: message.userMediaId } });
+        }
+        const nextCfg = await getConfig();
+        await refreshSources(nextCfg);
+        return status();
+      }
       case "refresh": {
         const cfg = await getConfig();
         if (cfg.token) await refreshSources(cfg).catch((e) => setConfig({ lastError: e.message }));
@@ -276,7 +335,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         return status();
       case "disconnect":
         await endSession();
-        await setConfig({ token: null, sources: [], choices: {}, sourcesFetchedAt: 0, lastError: null });
+        await setConfig({ token: null, sources: [], libraryTitles: [], choices: {}, sourcesFetchedAt: 0, lastError: null });
         return status();
       default:
         return null;

@@ -19,7 +19,6 @@ model User {
   sessions            ActivitySession[]
   activityEvents      ActivityEvent[]
   devices             Device[]
-  syncConnection      SyncConnection?
   createdAt           DateTime          @default(now())
 }
 
@@ -166,14 +165,13 @@ model ActivityEvent {
   @@index([timestamp])
 }
 
-/// A paired client that acts for a user with a scoped, revocable token: the
-/// browser extension ("extension") or another Media Locker that syncs with
-/// this one ("sync"). Only a SHA-256 hash of the token is stored.
+/// A paired browser extension that acts for a user with a scoped, revocable
+/// token. Only a SHA-256 hash of the token is stored.
 model Device {
   id               String    @id @default(cuid())
   userId           String
   user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind             String    @default("extension") // "extension" | "sync"
+  kind             String    @default("extension") // "extension"
   name             String
   tokenHash        String?   @unique
   pairingCodeHash  String?   @unique
@@ -184,42 +182,4 @@ model Device {
   createdAt        DateTime  @default(now())
 
   @@index([userId])
-}
-
-/// Sync change journal. Rows are written by database triggers (see the
-/// 20261207000000_sync migration) whenever a synced row changes, so every
-/// code path is captured. Deletes stay here as tombstones.
-model SyncChange {
-  id        Int      @id @default(autoincrement())
-  entity    String   // "UserMedia" | "MediaSource" | "Collection" | "CollectionItem" | "ActivitySession"
-  entityId  String
-  userId    String?
-  op        String   // "upsert" | "delete"
-  origin    String?  // null: changed here. Otherwise who it came from (a device id, or "remote")
-  changedAt DateTime
-
-  @@index([userId, id])
-  @@index([entity, entityId])
-}
-
-/// Key/value bookkeeping for sync. The "applying" row marks changes that are
-/// being applied from elsewhere, so the triggers record their origin.
-model SyncState {
-  key   String @id
-  value String
-}
-
-/// This installation's link to a sync server, per local user.
-model SyncConnection {
-  userId      String    @id
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  serverUrl   String
-  deviceId    String
-  deviceName  String
-  tokenCipher String    // device token, AES-256-GCM encrypted with a key derived from AUTH_SECRET
-  cursor      Int       @default(0) // last server change id pulled
-  pushedUpTo  Int       @default(0) // last local change id pushed
-  lastSyncAt  DateTime?
-  lastError   String?
-  createdAt   DateTime  @default(now())
 }

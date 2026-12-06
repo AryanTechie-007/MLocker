@@ -7,7 +7,15 @@ import os from "node:os";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { DatabaseSync } = require("node:sqlite");
 
-import { MIGRATIONS, LATEST_SCHEMA_VERSION, SYNC_MIGRATION_SQL, SYNC_MIGRATION_CHECKSUM, getMigrationChecksum } from "../../electron/database/migrations";
+import {
+  MIGRATIONS,
+  LATEST_SCHEMA_VERSION,
+  SYNC_MIGRATION_SQL,
+  SYNC_MIGRATION_CHECKSUM,
+  LOCAL_ONLY_MIGRATION_SQL,
+  LOCAL_ONLY_MIGRATION_CHECKSUM,
+  getMigrationChecksum,
+} from "../../electron/database/migrations";
 import { runMigrations, getSchemaVersion } from "../../electron/database/migrator";
 
 type Db = SqliteDb;
@@ -103,5 +111,46 @@ describe("Schema version 5: sync journal", () => {
     db.exec(`DELETE FROM "SyncState" WHERE "key" = 'rekey'`);
     expect((db.prepare(`SELECT "userMediaId" FROM "ActivityEvent" WHERE "id" = 'e1'`).get() as Record<string, unknown>).userMediaId).toBe("m2");
     expect((db.prepare(`SELECT "userMediaId" FROM "ActivitySession" WHERE "id" = 's1'`).get() as Record<string, unknown>).userMediaId).toBe("m2");
+  });
+
+  it("upgrades from v5 to v6 by removing all cloud sync tables, triggers, and sync devices while keeping user data", () => {
+    expect(LATEST_SCHEMA_VERSION).toBe(6);
+    const m6 = MIGRATIONS.find((m) => m.version === 6);
+    expect(m6?.name).toBe("20261207010000_local_only");
+    expect(m6?.checksum).toBe(getMigrationChecksum(LOCAL_ONLY_MIGRATION_SQL));
+    expect(LOCAL_ONLY_MIGRATION_CHECKSUM).toBe(m6?.checksum);
+
+    runMigrations(db, { targetVersion: 5, migrations: MIGRATIONS, logger: () => {} });
+    db.exec(`INSERT INTO "User" ("id", "email") VALUES ('u1', 'a@test.local')`);
+    db.exec(`INSERT INTO "UserMedia" ("id", "userId", "mediaType", "title", "status", "updatedAt") VALUES ('m1', 'u1', 'movie', 'Kept', 'completed', 1700000000000)`);
+    db.exec(`INSERT INTO "Device" ("id", "userId", "kind", "name") VALUES ('d_ext', 'u1', 'extension', 'Chrome'), ('d_sync', 'u1', 'sync', 'Remote')`);
+    db.exec(`INSERT INTO "SyncConnection" ("userId", "serverUrl", "deviceId", "deviceName", "tokenCipher") VALUES ('u1', 'https://sync.example.com', 'd_sync', 'Remote', 'cipher')`);
+
+    const result = runMigrations(db, { targetVersion: 6, migrations: MIGRATIONS, logger: () => {} });
+    expect(result.finalVersion).toBe(6);
+    expect(getSchemaVersion(db)).toBe(6);
+
+    const tables = (
+      db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all() as { name: string }[]
+    ).map((t) => t.name);
+    expect(tables).not.toContain("SyncChange");
+    expect(tables).not.toContain("SyncState");
+    expect(tables).not.toContain("SyncConnection");
+
+    const syncTriggers = db
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_%'`)
+      .all();
+    expect(syncTriggers).toEqual([]);
+
+    expect((db.prepare(`SELECT "title" FROM "UserMedia" WHERE "id" = 'm1'`).get() as Record<string, unknown>).title).toBe("Kept");
+    const devices = db.prepare(`SELECT "id", "kind" FROM "Device"`).all() as { id: string; kind: string }[];
+    expect(devices).toEqual([{ id: "d_ext", kind: "extension" }]);
+
+    // Strict ActivityEvent immutability is restored even on id updates.
+    db.exec(`INSERT INTO "ActivitySession" ("id", "userId", "userMediaId", "startedAt", "status", "updatedAt") VALUES ('s1', 'u1', 'm1', 1, 'completed', 1)`);
+    db.exec(
+      `INSERT INTO "ActivityEvent" ("id", "sessionId", "userId", "userMediaId", "eventType", "sequenceNumber", "clientNonce", "timestamp", "durationSeconds", "isFocused") VALUES ('e1', 's1', 'u1', 'm1', 'START', 1, 'n1', 1, 0, 1)`
+    );
+    expect(() => db.exec(`UPDATE "UserMedia" SET "id" = 'm2' WHERE "id" = 'm1'`)).toThrow(/immutable/);
   });
 });
