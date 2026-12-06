@@ -5,8 +5,8 @@ import { hashSecret, newDeviceToken, normalizePairingCode } from "@/lib/device-a
 import { validationErrorResponse, internalErrorResponse } from "@/lib/api-response";
 
 /**
- * POST /api/extension/pair { code, name? }
- * Called by the extension (no sign-in cookie). Exchanges a valid, unexpired,
+ * POST /api/devices/pair { code, name? }
+ * Called by the extension or another Media Locker (no sign-in cookie). Exchanges a valid, unexpired,
  * unused pairing code for a device token, which is returned once. The code
  * stops working as soon as it is used.
  */
@@ -45,11 +45,11 @@ export async function POST(req: Request) {
 
     const device = await prisma.device.findUnique({
       where: { tokenHash: hashSecret(token) },
-      select: { id: true, name: true },
+      select: { id: true, name: true, kind: true },
     });
     return NextResponse.json({ token, device }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/extension/pair error:", error);
+    console.error("POST /api/devices/pair error:", error);
     return internalErrorResponse("Pairing failed");
   }
 }

@@ -9,6 +9,7 @@ import { useApi } from "@/lib/use-api";
 
 interface DeviceRow {
   id: string;
+  kind: "extension" | "sync";
   name: string;
   pending: boolean;
   createdAt: string;
@@ -46,8 +47,29 @@ function useCountdown(until: string | null): string | null {
   return left === 0 ? "expired" : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 }
 
-/** Settings: pair the browser extension and manage paired browsers. */
-export default function ExtensionDevicesPanel() {
+const COPY = {
+  extension: {
+    connected: "Browser connected",
+    button: "Pair a browser",
+    enterHere: "In the extension's settings, enter this address and code:",
+    removeTitle: "Disconnect this browser?",
+    removeBody: "will stop tracking right away. You can pair it again later.",
+  },
+  sync: {
+    connected: "Device connected",
+    button: "Add a device",
+    enterHere: "On the other Media Locker, open Settings → Cloud sync and enter this address and code:",
+    removeTitle: "Stop syncing this device?",
+    removeBody: "will stop syncing right away. Its own copy of your library stays on it.",
+  },
+} as const;
+
+/**
+ * Settings: pair and manage devices of one kind: browser extensions, or other
+ * Media Locker installations that sync with this account.
+ */
+export default function PairedDevicesPanel({ kind }: { kind: "extension" | "sync" }) {
+  const copy = COPY[kind];
   const { showToast } = useToast();
   const [pairing, setPairing] = useState<{ code: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,10 +78,11 @@ export default function ExtensionDevicesPanel() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
   const { data, refetch } = useApi<DeviceRow[]>(
-    async (signal) => (await apiFetch<{ devices: DeviceRow[] }>("/api/extension/devices", { signal })).devices,
+    async (signal) => (await apiFetch<{ devices: DeviceRow[] }>("/api/devices", { signal })).devices,
     []
   );
-  const paired = (data ?? []).filter((d) => !d.pending);
+  const mine = (data ?? []).filter((d) => d.kind === kind);
+  const paired = mine.filter((d) => !d.pending);
 
   // While a code is showing, notice when the extension uses it.
   useEffect(() => {
@@ -67,22 +90,22 @@ export default function ExtensionDevicesPanel() {
     const t = setInterval(() => refetch(), 3000);
     return () => clearInterval(t);
   }, [pairing, refetch]);
-  const pendingCount = (data ?? []).filter((d) => d.pending).length;
+  const pendingCount = mine.filter((d) => d.pending).length;
   const [prevPaired, setPrevPaired] = useState(paired.length);
   if (paired.length !== prevPaired) {
     setPrevPaired(paired.length);
     if (pairing && paired.length > prevPaired) {
       setPairing(null);
-      showToast("Browser connected", "success");
+      showToast(copy.connected, "success");
     }
   }
 
   const startPairing = async () => {
     setBusy(true);
     try {
-      const res = await apiFetch<{ pairingCode: string; expiresAt: string }>("/api/extension/devices", {
+      const res = await apiFetch<{ pairingCode: string; expiresAt: string }>("/api/devices", {
         method: "POST",
-        body: {},
+        body: { kind },
       });
       setPairing({ code: res.pairingCode, expiresAt: res.expiresAt });
       refetch();
@@ -95,7 +118,7 @@ export default function ExtensionDevicesPanel() {
 
   const remove = async (device: DeviceRow) => {
     try {
-      await apiFetch(`/api/extension/devices/${device.id}`, { method: "DELETE" });
+      await apiFetch(`/api/devices/${device.id}`, { method: "DELETE" });
       showToast(`${device.name} disconnected`, "success");
       refetch();
     } catch (err) {
@@ -105,6 +128,13 @@ export default function ExtensionDevicesPanel() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      {kind === "sync" ? (
+        <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+          Other Media Locker installations (for example the desktop app on another computer) can keep a copy of
+          this library in sync with this account. Each device keeps working offline and catches up when it can
+          reach this server.
+        </div>
+      ) : (
       <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
         The browser extension counts time on the streaming, reading and game sites saved on your titles, in Chrome,
         Edge or another Chromium browser. It only looks at those sites and never reads page content.{" "}
@@ -113,11 +143,12 @@ export default function ExtensionDevicesPanel() {
         </a>
         , unzip it, then in <code>chrome://extensions</code> turn on Developer mode and choose Load unpacked.
       </div>
+      )}
 
       {pairing && countdown !== "expired" ? (
         <div style={boxStyle} role="status">
           <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-            In the extension&apos;s settings, enter this address and code:
+            {copy.enterHere}
           </div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.8rem", marginTop: 6 }}>{origin}</div>
           <div
@@ -136,7 +167,7 @@ export default function ExtensionDevicesPanel() {
       ) : (
         <div>
           <button type="button" className="btn-secondary btn-sm" onClick={startPairing} disabled={busy}>
-            <Puzzle size={13} /> {busy ? "Creating code…" : pendingCount && pairing ? "New code" : "Pair a browser"}
+            <Puzzle size={13} /> {busy ? "Creating code…" : pendingCount && pairing ? "New code" : copy.button}
           </button>
         </div>
       )}
@@ -159,8 +190,8 @@ export default function ExtensionDevicesPanel() {
 
       <ConfirmDialog
         isOpen={Boolean(removing)}
-        title="Disconnect this browser?"
-        message={`${removing?.name ?? "It"} will stop tracking right away. You can pair it again later.`}
+        title={copy.removeTitle}
+        message={`${removing?.name ?? "It"} ${copy.removeBody}`}
         confirmText="Disconnect"
         confirmVariant="danger"
         onConfirm={() => {

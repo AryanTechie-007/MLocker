@@ -5,7 +5,7 @@ import { SafeIdSchema } from "@/lib/domain/validation";
 import { unauthorizedResponse, notFoundResponse, validationErrorResponse, internalErrorResponse } from "@/lib/api-response";
 
 /**
- * DELETE /api/extension/devices/:id
+ * DELETE /api/devices/:id
  * Revokes a paired device: its token stops working immediately. A pending
  * pairing code is cancelled.
  */
@@ -23,7 +23,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     if (result.count === 0) return notFoundResponse("Device not found");
     return NextResponse.json({ revoked: true });
   } catch (error) {
-    console.error("DELETE /api/extension/devices/[id] error:", error);
+    console.error("DELETE /api/devices/[id] error:", error);
     return internalErrorResponse("Failed to remove device");
   }
 }

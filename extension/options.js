@@ -60,7 +60,7 @@ $("pair").addEventListener("click", () => {
     }
     $("pair").disabled = true;
     try {
-      const res = await fetch(`${serverUrl}/api/extension/pair`, {
+      const res = await fetch(`${serverUrl}/api/devices/pair`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "omit",
@@ -69,6 +69,10 @@ $("pair").addEventListener("click", () => {
       const body = await res.json().catch(() => null);
       if (!res.ok || !body || !body.token) {
         showError((body && body.error) || `Media Locker answered ${res.status}.`);
+        return;
+      }
+      if (body.device && body.device.kind !== "extension") {
+        showError("That code is for syncing another Media Locker. Create one under Settings → Browser extension.");
         return;
       }
       await chrome.storage.local.set({ serverUrl, token: body.token, deviceName: name, sources: [], choices: {} });

@@ -165,7 +165,7 @@ describe("proxy: device token routes", () => {
   });
 
   it("leaves pairing reachable without sign-in", () => {
-    expect(handleProxyRequest(req("/api/extension/pair")).status).toBe(200);
-    expect(handleProxyRequest(req("/api/extension/devices")).status).toBe(401);
+    expect(handleProxyRequest(req("/api/devices/pair")).status).toBe(200);
+    expect(handleProxyRequest(req("/api/devices")).status).toBe(401);
   });
 });

@@ -7,9 +7,9 @@ vi.mock("@/lib/get-user", () => ({
   getOrCreateUserId: vi.fn(async () => currentMockUserId),
 }));
 
-import { GET as listDevices, POST as createDevice } from "@/app/api/extension/devices/route";
-import { DELETE as revokeDevice } from "@/app/api/extension/devices/[id]/route";
-import { POST as pair } from "@/app/api/extension/pair/route";
+import { GET as listDevices, POST as createDevice } from "@/app/api/devices/route";
+import { DELETE as revokeDevice } from "@/app/api/devices/[id]/route";
+import { POST as pair } from "@/app/api/devices/pair/route";
 import { GET as listSources } from "@/app/api/extension/sources/route";
 import { POST as startSession } from "@/app/api/sessions/route";
 import { POST as heartbeat } from "@/app/api/sessions/heartbeat/route";
@@ -22,13 +22,13 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 async function newCode(): Promise<string> {
-  const res = await createDevice(new Request("http://localhost/api/extension/devices", json({ name: "Laptop Chrome" })));
+  const res = await createDevice(new Request("http://localhost/api/devices", json({ name: "Laptop Chrome" })));
   expect(res.status).toBe(201);
   return (await res.json()).pairingCode;
 }
 
 async function pairWith(code: string, name = "Chrome") {
-  return pair(new Request("http://localhost/api/extension/pair", json({ code, name })));
+  return pair(new Request("http://localhost/api/devices/pair", json({ code, name })));
 }
 
 describe("Browser extension pairing and scoped tokens", () => {
@@ -74,7 +74,7 @@ describe("Browser extension pairing and scoped tokens", () => {
 
   it("needs a signed-in user to create a pairing code", async () => {
     currentMockUserId = null;
-    const res = await createDevice(new Request("http://localhost/api/extension/devices", json({})));
+    const res = await createDevice(new Request("http://localhost/api/devices", json({})));
     expect(res.status).toBe(401);
   });
 

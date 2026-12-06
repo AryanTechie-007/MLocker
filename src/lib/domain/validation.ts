@@ -375,10 +375,16 @@ export const DeviceNameSchema = z
   .max(60, "Name is too long")
   .regex(/^[^\u0000-\u001f<>]*$/, "Name contains unsupported characters");
 
+export const DEVICE_KINDS = ["extension", "sync"] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number];
+
 export const CreateDeviceSchema = z
-  .object({ name: DeviceNameSchema.optional() })
+  .object({ name: DeviceNameSchema.optional(), kind: z.enum(DEVICE_KINDS).optional() })
   .nullish()
-  .transform((v) => ({ name: v?.name ?? "Browser extension" }));
+  .transform((v) => {
+    const kind: DeviceKind = v?.kind ?? "extension";
+    return { kind, name: v?.name ?? (kind === "sync" ? "Synced device" : "Browser extension") };
+  });
 
 export const PairDeviceSchema = z.object({
   code: z.string().trim().min(1, "Pairing code is required").max(20),

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import type { DeviceKind } from "@/lib/domain/validation";
 
 /**
  * Scoped, revocable credentials for paired devices (the browser extension).
@@ -50,15 +51,18 @@ function bearerToken(req: Request): string | null {
   return m ? m[1] : "";
 }
 
-/** The device a bearer token belongs to, or null if missing, unknown or revoked. */
-export async function authenticateDevice(req: Request): Promise<DeviceAuth | null> {
+/**
+ * The device a bearer token belongs to, or null if missing, unknown, revoked
+ * or of another kind (an extension token can't sync, a sync token can't track).
+ */
+export async function authenticateDevice(req: Request, kind: DeviceKind): Promise<DeviceAuth | null> {
   const token = bearerToken(req);
   if (!token || !token.startsWith(DEVICE_TOKEN_PREFIX) || token.length > 200) return null;
   const device = await prisma.device.findUnique({
     where: { tokenHash: hashSecret(token) },
-    select: { id: true, userId: true, revokedAt: true, lastSeenAt: true },
+    select: { id: true, userId: true, kind: true, revokedAt: true, lastSeenAt: true },
   });
-  if (!device || device.revokedAt) return null;
+  if (!device || device.revokedAt || device.kind !== kind) return null;
   const now = Date.now();
   if (!device.lastSeenAt || now - device.lastSeenAt.getTime() > LAST_SEEN_THROTTLE_MS) {
     await prisma.device.updateMany({ where: { id: device.id, revokedAt: null }, data: { lastSeenAt: new Date(now) } });
@@ -72,7 +76,7 @@ export async function authenticateDevice(req: Request): Promise<DeviceAuth | nul
  * token alone, so a revoked device never falls back to a browser session.
  */
 export async function getTrackingAuth(req: Request): Promise<{ userId: string; deviceId: string | null } | null> {
-  if (bearerToken(req) !== null) return authenticateDevice(req);
+  if (bearerToken(req) !== null) return authenticateDevice(req, "extension");
   const userId = await getUserId();
   return userId ? { userId, deviceId: null } : null;
 }

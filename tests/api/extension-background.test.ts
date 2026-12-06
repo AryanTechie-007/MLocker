@@ -12,9 +12,9 @@ vi.mock("@/lib/get-user", () => ({
   getOrCreateUserId: vi.fn(async () => currentMockUserId),
 }));
 
-import { POST as createDevice } from "@/app/api/extension/devices/route";
-import { DELETE as revokeDevice } from "@/app/api/extension/devices/[id]/route";
-import { POST as pair } from "@/app/api/extension/pair/route";
+import { POST as createDevice } from "@/app/api/devices/route";
+import { DELETE as revokeDevice } from "@/app/api/devices/[id]/route";
+import { POST as pair } from "@/app/api/devices/pair/route";
 import { GET as listSources } from "@/app/api/extension/sources/route";
 import { POST as startSession } from "@/app/api/sessions/route";
 import { POST as heartbeat } from "@/app/api/sessions/heartbeat/route";
@@ -107,10 +107,10 @@ describe("extension service worker against the API", () => {
   it("tracks a saved site, pauses when the window loses focus and stops when revoked", async () => {
     // Pair as the app + extension would.
     currentMockUserId = user.id;
-    const codeRes = await createDevice(new Request("http://x/api/extension/devices", { method: "POST", body: "{}" }));
+    const codeRes = await createDevice(new Request("http://x/api/devices", { method: "POST", body: "{}" }));
     const { pairingCode } = await codeRes.json();
     currentMockUserId = null;
-    const paired = await (await pair(new Request("http://x/api/extension/pair", { method: "POST", body: JSON.stringify({ code: pairingCode }) }))).json();
+    const paired = await (await pair(new Request("http://x/api/devices/pair", { method: "POST", body: JSON.stringify({ code: pairingCode }) }))).json();
 
     const fake = fakeChrome();
     (globalThis as unknown as { chrome: unknown }).chrome = fake.chrome;

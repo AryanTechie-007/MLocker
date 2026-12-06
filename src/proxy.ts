@@ -15,7 +15,8 @@ export interface ProxyRequestLike {
 }
 
 /**
- * Routes a paired device (the browser extension) may call with its own
+ * Routes a paired device (the browser extension, or another Media Locker
+ * syncing with this one) may call with its own
  * token instead of a sign-in cookie. Each verifies the token itself; the
  * proxy only lets the request through to it.
  */
@@ -23,9 +24,12 @@ export const DEVICE_TOKEN_ROUTES = new Set([
   "/api/extension/sources",
   "/api/sessions",
   "/api/sessions/heartbeat",
+  "/api/sync/push",
+  "/api/sync/pull",
+  "/api/sync/disconnect",
 ]);
 /** Routes a device calls before it has a token. */
-export const DEVICE_PUBLIC_ROUTES = new Set(["/api/extension/pair"]);
+export const DEVICE_PUBLIC_ROUTES = new Set(["/api/devices/pair"]);
 
 /**
  * Pure handler for route authorization and unauthenticated redirects (S-5)

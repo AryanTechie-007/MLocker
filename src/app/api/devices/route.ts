@@ -20,7 +20,7 @@ const deviceSelect = {
   pairingExpiresAt: true,
 } as const;
 
-/** GET /api/extension/devices: the user's paired (and pending) browser extensions. */
+/** GET /api/devices: the user's paired (and pending) devices: browser extensions and synced installations. */
 export async function GET() {
   try {
     const userId = await getUserId();
@@ -43,15 +43,15 @@ export async function GET() {
       })),
     });
   } catch (error) {
-    console.error("GET /api/extension/devices error:", error);
+    console.error("GET /api/devices error:", error);
     return internalErrorResponse("Failed to load devices");
   }
 }
 
 /**
- * POST /api/extension/devices { name? }
+ * POST /api/devices { name?, kind?: "extension" | "sync" }
  * Starts pairing: returns a one-time code (valid 10 minutes) to type into the
- * extension. Only its hash is stored.
+ * extension or the other Media Locker. Only its hash is stored.
  */
 export async function POST(req: Request) {
   try {
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     const device = await prisma.device.create({
       data: {
         userId,
-        kind: "extension",
+        kind: parsed.data.kind,
         name: parsed.data.name,
         pairingCodeHash: hashSecret(code),
         pairingExpiresAt: expiresAt,
@@ -85,7 +85,7 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ device: { ...device, pending: true }, pairingCode: code, expiresAt }, { status: 201 });
   } catch (error) {
-    console.error("POST /api/extension/devices error:", error);
+    console.error("POST /api/devices error:", error);
     return internalErrorResponse("Failed to start pairing");
   }
 }

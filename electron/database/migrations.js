@@ -258,6 +258,9 @@ const SESSION_ENGINE_MIGRATION_CHECKSUM = getMigrationChecksum(SESSION_ENGINE_MI
 const DEVICES_MIGRATION_SQL = resolveMigrationSql("20261206000000_devices");
 const DEVICES_MIGRATION_CHECKSUM = getMigrationChecksum(DEVICES_MIGRATION_SQL);
 
+const SYNC_MIGRATION_SQL = resolveMigrationSql("20261207000000_sync");
+const SYNC_MIGRATION_CHECKSUM = getMigrationChecksum(SYNC_MIGRATION_SQL);
+
 /**
  * Ordered registry of migrations.
  */
@@ -286,6 +289,12 @@ const MIGRATIONS = [
     sql: DEVICES_MIGRATION_SQL,
     checksum: DEVICES_MIGRATION_CHECKSUM,
   },
+  {
+    version: 5,
+    name: "20261207000000_sync",
+    sql: SYNC_MIGRATION_SQL,
+    checksum: SYNC_MIGRATION_CHECKSUM,
+  },
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -301,6 +310,8 @@ module.exports = {
   SESSION_ENGINE_MIGRATION_CHECKSUM,
   DEVICES_MIGRATION_SQL,
   DEVICES_MIGRATION_CHECKSUM,
+  SYNC_MIGRATION_SQL,
+  SYNC_MIGRATION_CHECKSUM,
   resolveMigrationSql,
   getMigrationChecksum,
 };
