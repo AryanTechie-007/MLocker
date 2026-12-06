@@ -30,6 +30,7 @@ export default function SessionHistory({
   const [sessions, setSessions] = useState<ActivitySessionItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [totalCount, setTotalCount] = useState<number>(0);
+  const [serverTotalSeconds, setServerTotalSeconds] = useState<number | null>(null);
   const [sessionToDelete, setSessionToDelete] = useState<ActivitySessionItem | null>(null);
 
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -38,11 +39,12 @@ export default function SessionHistory({
 
   const fetchSessions = useCallback(async () => {
     try {
-      const data = await apiFetch<{ sessions: ActivitySessionItem[]; total: number }>(
+      const data = await apiFetch<{ sessions: ActivitySessionItem[]; total: number; totalActiveSeconds?: number }>(
         `/api/media/${userMediaId}/sessions?limit=50`
       );
       setSessions(data.sessions || []);
       setTotalCount(data.total || 0);
+      setServerTotalSeconds(data.totalActiveSeconds ?? null);
     } catch (err) {
       console.error("Fetch sessions error:", err);
       showToast(getErrorMessage(err, "Failed to load session history"), "error");
@@ -53,13 +55,14 @@ export default function SessionHistory({
 
   useEffect(() => {
     let ignore = false;
-    apiFetch<{ sessions: ActivitySessionItem[]; total: number }>(
+    apiFetch<{ sessions: ActivitySessionItem[]; total: number; totalActiveSeconds?: number }>(
       `/api/media/${userMediaId}/sessions?limit=50`
     )
       .then((data) => {
         if (!ignore) {
           setSessions(data.sessions || []);
           setTotalCount(data.total || 0);
+          setServerTotalSeconds(data.totalActiveSeconds ?? null);
           setLoading(false);
         }
       })
@@ -189,7 +192,10 @@ export default function SessionHistory({
     }
   };
 
-  const totalActiveSeconds = sessions.reduce((acc, s) => acc + s.activeSeconds, 0);
+  // Prefer the server's all-time total; the list only holds the latest 50 sessions.
+  const totalActiveSeconds =
+    serverTotalSeconds ??
+    sessions.filter((s) => s.status !== "abandoned").reduce((acc, s) => acc + s.activeSeconds, 0);
 
   return (
     <div className="surface-card" style={{ padding: "20px" }}>

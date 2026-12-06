@@ -16,6 +16,7 @@ import {
 } from "recharts";
 import { AlertCircle, BarChart3 } from "lucide-react";
 import { Skeleton, StatCardSkeleton } from "@/components/Skeleton";
+import ActivitySection from "@/components/ActivitySection";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { apiFetch } from "@/lib/api-client";
@@ -276,6 +277,8 @@ export default function StatsPage() {
           </div>
         ))}
       </section>
+
+      <ActivitySection />
 
       {/* Row 1: Category Distribution & Rating Histogram */}
       <div className="charts-grid">

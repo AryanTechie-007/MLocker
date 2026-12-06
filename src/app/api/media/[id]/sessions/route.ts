@@ -56,7 +56,7 @@ export async function GET(
       ...(status ? { status } : {}),
     };
 
-    const [sessions, total] = await Promise.all([
+    const [sessions, total, timeTotal] = await Promise.all([
       prisma.activitySession.findMany({
         where,
         orderBy: { startedAt: "desc" },
@@ -64,9 +64,18 @@ export async function GET(
         skip: offset,
       }),
       prisma.activitySession.count({ where }),
+      // All-time observed time for this title, not just the page returned.
+      prisma.activitySession.aggregate({
+        where: { userMediaId, userId, status: { not: "abandoned" } },
+        _sum: { activeSeconds: true },
+      }),
     ]);
 
-    return NextResponse.json({ sessions, total });
+    return NextResponse.json({
+      sessions,
+      total,
+      totalActiveSeconds: timeTotal._sum.activeSeconds ?? 0,
+    });
   } catch (error) {
     console.error("GET /api/media/[id]/sessions error:", error);
     return internalErrorResponse("Failed to fetch sessions");
