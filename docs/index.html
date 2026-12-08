@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Media Locker — Personal Media Archive &amp; Active-Time Tracker</title>
+  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games — available as a Windows desktop app, web app, and Chromium companion extension." />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-main: #17191B;
+      --bg-sidebar: #141617;
+      --bg-elevated: #222522;
+      --bg-subtle: #1D201F;
+      --border: #2A2D28;
+      --border-strong: #464B43;
+      --text-main: #EAE7DF;
+      --text-secondary: #A7A79E;
+      --text-muted: #8A8E85;
+      --accent: #C7A96B;
+      --accent-hover: #D6BC87;
+      --accent-soft: rgba(199, 169, 107, 0.14);
+      --accent-border: rgba(199, 169, 107, 0.36);
+      --accent-contrast: #141617;
+      --green: #6FA682;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-hover); }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(20, 22, 23, 0.85);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 0;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      color: var(--text-main);
+    }
+
+    .brand img {
+      width: 32px;
+      height: 32px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover {
+      color: var(--text-main);
+    }
+
+    .hero {
+      text-align: center;
+      padding: 72px 0 56px;
+      background: radial-gradient(circle at top center, rgba(199, 169, 107, 0.14), transparent 58%);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-hover);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 auto 16px;
+      max-width: 780px;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: var(--text-main);
+    }
+
+    .subtitle {
+      margin: 0 auto 30px;
+      max-width: 660px;
+      font-size: 17px;
+      color: var(--text-secondary);
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+    }
+
+    .btn:hover {
+      background: #292D29;
+      border-color: var(--accent-border);
+      color: var(--text-main);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-contrast);
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--accent-contrast);
+    }
+
+    .note {
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    section {
+      padding: 48px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-title {
+      margin: 0 0 8px;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+
+    .section-desc {
+      margin: 0 0 28px;
+      color: var(--text-secondary);
+      max-width: 680px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      color: var(--text-main);
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .tag {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--text-main);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 42px;
+      color: var(--text-muted);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <nav>
+        <a class="brand" href="./">
+          <img src="assets/icon.svg" alt="Media Locker emblem" />
+          <span>Media Locker</span>
+        </a>
+        <div class="nav-links">
+          <a href="#categories">Categories</a>
+          <a href="#features">Features</a>
+          <a href="#install">Install</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="https://github.com/AryanTechie-007/MLocker">GitHub</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <div class="hero">
+        <div class="pill">v1.0.6 · 100% Local-First · Zero API Keys Required</div>
+        <h1>One personal archive for everything you watch, read, and play.</h1>
+        <p class="subtitle">
+          Track Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games in a warm, dark editorial library. Runs strictly locally on SQLite with an Electron desktop app, Next.js web app, and Chromium companion extension.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.0.6/Media-Locker-Setup-1.0.6.exe">
+            Download Windows Installer (v1.0.6)
+          </a>
+          <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.0.6/media-locker-extension-1.0.6.zip">
+            Download Browser Extension (.zip)
+          </a>
+          <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases">
+            All Releases
+          </a>
+        </div>
+        <p class="note">
+          Windows 64-bit installer (<code>Media-Locker-Setup-1.0.6.exe</code>) · Automatic updates via GitHub Releases · Local database stored in <code>%APPDATA%\media-locker\</code>
+        </p>
+      </div>
+
+      <section id="categories">
+        <h2 class="section-title">Six Media Categories, Key-Free Catalogues</h2>
+        <p class="section-desc">
+          Search and add titles immediately with zero third-party API keys or developer tokens, plus automatic poster self-healing if an image host goes offline.
+        </p>
+        <div class="grid">
+          <div class="card">
+            <h3>Movies</h3>
+            <p>Episode-free status, release year, personal 0–100 ratings, reviews, and storefront or streaming links.</p>
+            <span class="tag">iTunes + Wikipedia</span>
+          </div>
+          <div class="card">
+            <h3>TV Shows</h3>
+            <p>Track watched episodes, Up Next schedule cues, and release reminders from your own library.</p>
+            <span class="tag">TVMaze + Wikipedia</span>
+          </div>
+          <div class="card">
+            <h3>Anime</h3>
+            <p>Full episode progress tracking, category-based recommendations, and MyAnimeList XML import support.</p>
+            <span class="tag">Kitsu API</span>
+          </div>
+          <div class="card">
+            <h3>Manga</h3>
+            <p>Chapter progress counters with quick <code>+1 Ch</code> steppers and series-level extension matching.</p>
+            <span class="tag">Kitsu API</span>
+          </div>
+          <div class="card">
+            <h3>Novels &amp; Books</h3>
+            <p>Track chapters, ratings, and notes, or import your Goodreads library CSV directly.</p>
+            <span class="tag">Open Library + Apple Books + Wikipedia</span>
+          </div>
+          <div class="card">
+            <h3>Video Games</h3>
+            <p>Track playtime hours, storefront links, backlog status, and manual unlisted entries.</p>
+            <span class="tag">Steam Store + Wikipedia</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="features">
+        <h2 class="section-title">Built for Privacy, Speed, and Ownership</h2>
+        <p class="section-desc">
+          Your library, collections, and tracked sessions stay on your machine — never synced to any remote server.
+        </p>
+        <div class="grid">
+          <div class="card">
+            <h3>100% Local-First SQLite</h3>
+            <p>All data lives in your local SQLite database with automatic pre-migration backups and WAL integrity safeguards.</p>
+          </div>
+          <div class="card">
+            <h3>Chromium Companion Extension</h3>
+            <p>Counts observed active time on sites saved on your titles, with 1-click popup linking and automatic chapter/episode URL matching.</p>
+          </div>
+          <div class="card">
+            <h3>Import &amp; .zip Backups</h3>
+            <p>Export your entire library, collections, sessions, and CSV to a single <code>.zip</code>, or import from Letterboxd, Goodreads, and MyAnimeList.</p>
+          </div>
+          <div class="card">
+            <h3>Tracked-Time Analytics</h3>
+            <p>53-week activity heatmap, weekly/monthly totals, streaks, media distribution bars, and top tracked titles.</p>
+          </div>
+          <div class="card">
+            <h3>Collections &amp; Bulk Actions</h3>
+            <p>Curate custom sets, filter by status or category, and select multiple titles to update status, favourites, or lists at once.</p>
+          </div>
+          <div class="card">
+            <h3>Hardened Desktop Shell</h3>
+            <p>Electron app with context isolation, sandboxed renderer, <code>127.0.0.1</code>-bound local server, and signed-off GitHub Release updates.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="install">
+        <h2 class="section-title">Quick Setup</h2>
+        <p class="section-desc">
+          Install the desktop app in under a minute and optionally connect the Chromium companion extension.
+        </p>
+        <div class="steps">
+          <div class="card">
+            <div class="step-num">1</div>
+            <h3>Install Desktop App</h3>
+            <p>Run <code>Media-Locker-Setup-1.0.6.exe</code>. If Windows SmartScreen appears for the unsigned installer, choose <strong>More info → Run anyway</strong>.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">2</div>
+            <h3>Load Browser Extension</h3>
+            <p>Unzip <code>media-locker-extension-1.0.6.zip</code>, open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, and choose <strong>Load unpacked</strong>.</p>
+          </div>
+          <div class="card">
+            <div class="step-num">3</div>
+            <h3>Pair &amp; Track</h3>
+            <p>In Media Locker, open <strong>Settings → Browser extension → Pair a browser</strong> and enter the one-time 10-minute code in the extension options.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; width:100%; gap:12px;">
+      <span>Media Locker (MLocker) · Maintained by AryanTechie-007</span>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy &amp; Data Policy</a>
+        <a href="https://github.com/AryanTechie-007/MLocker">Source Code</a>
+        <a href="https://github.com/AryanTechie-007/MLocker/releases/latest">Latest Release</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
