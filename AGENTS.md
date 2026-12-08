@@ -35,7 +35,6 @@ All AI agents and developers contributing to this codebase must adhere strictly 
 ```
 MLocker/
 ├── AGENTS.md                          # Primary agent operating instructions (this file)
-├── CLAUDE.md                          # Pointer file referencing AGENTS.md
 ├── implementation-plan.md             # Authoritative multi-phase product implementation plan
 ├── ANTIGRAVITY-PROMPTS.md             # Reusable prompt library for all lifecycle stages
 ├── .agents/
