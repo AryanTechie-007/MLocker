@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getTrackingAuth } from "@/lib/device-auth";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { getTrackingPreferences } from "@/lib/db/tracking-preferences";
 import {
   detectSourceType,
@@ -159,6 +160,7 @@ export async function POST(req: Request) {
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ source }, { status: 201 });
   } catch (error) {
     console.error("POST /api/extension/sources error:", error);

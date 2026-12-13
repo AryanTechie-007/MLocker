@@ -23,9 +23,16 @@ export const DEVICE_TOKEN_ROUTES = new Set([
   "/api/extension/sources",
   "/api/sessions",
   "/api/sessions/heartbeat",
+  "/api/local-sync/push",
+  "/api/local-sync/pull",
+  "/api/local-sync/events",
 ]);
-/** Routes a device calls before it has a token. */
-export const DEVICE_PUBLIC_ROUTES = new Set(["/api/devices/pair"]);
+/** Routes a device calls before it has a token (pairing code or non-data status). */
+export const DEVICE_PUBLIC_ROUTES = new Set([
+  "/api/devices/pair",
+  "/api/local-sync/status",
+  "/api/local-sync/pair",
+]);
 
 /**
  * Pure handler for route authorization and unauthenticated redirects (S-5)
@@ -35,10 +42,12 @@ export function handleProxyRequest(req: ProxyRequestLike): NextResponse {
   const { pathname } = req.nextUrl;
 
   const hasDeviceToken = /^Bearer mlk_[A-Za-z0-9_-]{20,}$/.test(req.headers?.get("authorization") ?? "");
+  const hasLanBridgeHeader = Boolean(req.headers?.get("x-mlocker-lan-bridge"));
   const isPublicRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/api/auth") ||
     DEVICE_PUBLIC_ROUTES.has(pathname) ||
+    (pathname === "/api/local-sync/folder-tick" && hasLanBridgeHeader) ||
     (hasDeviceToken && DEVICE_TOKEN_ROUTES.has(pathname));
 
   if (!isLoggedIn && !isPublicRoute) {

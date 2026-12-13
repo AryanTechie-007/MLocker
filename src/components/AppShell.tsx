@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect, useSyncExternalStore } from "react";
 import Navbar, {
   subscribeSidebar,
   getSidebarSnapshot,
   getSidebarServerSnapshot,
 } from "@/components/Navbar";
 import ReleaseReminders from "@/components/ReleaseReminders";
+import { usePathname } from "next/navigation";
+import { MLOCKER_SYNC_UPDATED_EVENT } from "@/lib/use-api";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -17,6 +18,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     getSidebarSnapshot,
     getSidebarServerSnapshot
   );
+
+  // Live refresh Desktop views immediately when LAN sync or folder sync applies peer updates
+  useEffect(() => {
+    if (isAuthRoute || typeof window === "undefined") return;
+
+    const announce = () => {
+      window.dispatchEvent(new Event(MLOCKER_SYNC_UPDATED_EVENT));
+    };
+
+    let es: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      es = new EventSource("/api/sync/stream");
+      es.addEventListener("sync_updated", announce);
+    }
+
+    const unsubIpc = window.electronAPI?.sync?.onUpdated?.(announce);
+
+    return () => {
+      es?.close();
+      unsubIpc?.();
+    };
+  }, [isAuthRoute]);
 
   return (
     <div

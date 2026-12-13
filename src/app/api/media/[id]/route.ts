@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { Prisma } from "@prisma/client";
 import { SafeIdSchema, UpdateMediaSchema } from "@/lib/domain/validation";
 import {
@@ -110,6 +111,7 @@ export async function PATCH(
       data: updateData,
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ item: updated });
   } catch (error) {
     console.error("PATCH /api/media/[id] error:", error);
@@ -145,6 +147,7 @@ export async function DELETE(
       where: { id },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/media/[id] error:", error);

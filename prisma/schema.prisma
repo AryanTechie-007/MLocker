@@ -19,6 +19,7 @@ model User {
   sessions            ActivitySession[]
   activityEvents      ActivityEvent[]
   devices             Device[]
+  syncConfig          UserSyncConfig?
   createdAt           DateTime          @default(now())
 }
 
@@ -165,21 +166,100 @@ model ActivityEvent {
   @@index([timestamp])
 }
 
-/// A paired browser extension that acts for a user with a scoped, revocable
-/// token. Only a SHA-256 hash of the token is stored.
+/// A paired browser extension or mobile client that acts for a user with a
+/// scoped, revocable token. Only a SHA-256 hash of the token is stored.
 model Device {
-  id               String    @id @default(cuid())
+  id               String          @id @default(cuid())
   userId           String
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind             String    @default("extension") // "extension"
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind             String          @default("extension") // "extension" | "mobile"
+  platform         String?         // e.g. "android" | "chromium"
   name             String
-  tokenHash        String?   @unique
-  pairingCodeHash  String?   @unique
+  tokenHash        String?         @unique
+  pairingCodeHash  String?         @unique
   pairingExpiresAt DateTime?
   pairedAt         DateTime?
   lastSeenAt       DateTime?
   revokedAt        DateTime?
-  createdAt        DateTime  @default(now())
+  syncCursor       SyncPeerCursor?
+  createdAt        DateTime        @default(now())
 
   @@index([userId])
+}
+
+/// Per-user local-only sync configuration for LAN P2P + Syncthing folder deltas.
+model UserSyncConfig {
+  userId            String    @id
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  syncNamespaceId   String    @unique
+  desktopDeviceId   String
+  folderKeyCipher   String
+  syncFolderPath    String?
+  lanSyncEnabled    Boolean   @default(true)
+  lanSyncPort       Int       @default(47832)
+  outgoingFolderSeq Int       @default(0)
+  exportedUpTo      Int       @default(0)
+  peerFolderCursors String?
+  lastFolderSyncAt  DateTime?
+  lastFolderError   String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+/// Tracks LAN sync progress per paired mobile device.
+model SyncPeerCursor {
+  deviceId      String    @id
+  device        Device    @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  userId        String
+  lastLanCursor Int       @default(0)
+  lastSyncAt    DateTime?
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+/// Local change journal populated by SQLite triggers for peer delta sync.
+model SyncChange {
+  id        Int      @id @default(autoincrement())
+  entity    String
+  entityId  String
+  userId    String?
+  op        String
+  origin    String?
+  changedAt DateTime
+
+  @@index([userId, id])
+  @@index([entity, entityId])
+}
+
+/// Ephemeral transaction-scoped flags used by SQLite triggers (applying, rekey).
+model SyncState {
+  key   String @id
+  value String
+}
+
+/// Deletion tombstones so offline peers do not resurrect deleted records.
+model SyncTombstone {
+  userId         String
+  entity         String
+  entityId       String
+  deletedAt      DateTime
+  originDeviceId String?
+
+  @@id([userId, entity, entityId])
+  @@index([userId, deletedAt])
+}
+
+/// Canonical ID mappings when offline peers add the same natural-key entity.
+model SyncIdAlias {
+  userId      String
+  entity      String
+  aliasId     String
+  canonicalId String
+  createdAt   DateTime @default(now())
+
+  @@id([userId, entity, aliasId])
+  @@index([userId, canonicalId])
 }

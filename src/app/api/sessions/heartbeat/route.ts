@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getTrackingAuth } from "@/lib/device-auth";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { getTrackingPreferences, sessionHours } from "@/lib/db/tracking-preferences";
 import { HeartbeatPayloadSchema } from "@/lib/domain/validation";
 import {
@@ -224,6 +225,10 @@ export async function POST(req: Request) {
         transactionResult.code,
         transactionResult.details
       );
+    }
+
+    if (transactionResult.status !== "active" && transactionResult.status !== "paused") {
+      emitSyncChanged(userId, { source: "local" });
     }
 
     return NextResponse.json(

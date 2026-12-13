@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getTrackingAuth } from "@/lib/device-auth";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { ACTIVE_ABANDON_TIMEOUT_SECONDS } from "@/lib/domain/session-engine";
 import { getTrackingPreferences } from "@/lib/db/tracking-preferences";
 import {
@@ -79,6 +80,7 @@ export async function POST(req: Request) {
         },
       });
 
+      emitSyncChanged(userId, { source: "local" });
       return NextResponse.json({ session }, { status: 201 });
     }
 

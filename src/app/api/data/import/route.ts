@@ -6,6 +6,7 @@ import { ImportFormatError } from "@/lib/domain/data-export";
 import { ExternalImportError } from "@/lib/domain/external-import";
 import { readImportFile, type ImportSourceFormat } from "@/lib/import-file";
 import { importUserData } from "@/lib/db/data-transfer";
+import { emitSyncChanged } from "@/lib/sync-events";
 import {
   unauthorizedResponse,
   badRequestResponse,
@@ -66,6 +67,10 @@ export async function POST(req: Request) {
 
     const dryRun = new URL(req.url).searchParams.get("dryRun") === "1";
     const summary = await importUserData(prisma, userId, parsed, { dryRun });
+
+    if (!dryRun && (summary.mediaAdded > 0 || summary.sourcesAdded > 0 || summary.collectionsAdded > 0 || summary.sessionsAdded > 0)) {
+      emitSyncChanged(userId, { source: "local" });
+    }
 
     return NextResponse.json({ summary, format });
   } catch (error) {

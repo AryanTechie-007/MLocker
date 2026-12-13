@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Media Locker — Personal Media Archive &amp; Active-Time Tracker</title>
-  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games — available as a Windows desktop app, web app, and Chromium companion extension." />
+  <title>Media Locker — Personal Media Archive &amp; Mobile Sync</title>
+  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games — available as a Windows desktop app, Android companion app with local P2P sync, web app, and Chromium extension." />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <style>
     :root {
@@ -295,6 +295,7 @@
         <div class="nav-links">
           <a href="#categories">Categories</a>
           <a href="#features">Features</a>
+          <a href="#mobile-sync">Mobile Sync</a>
           <a href="#install">Install</a>
           <a href="privacy.html">Privacy</a>
           <a href="https://github.com/AryanTechie-007/MLocker">GitHub</a>
@@ -306,16 +307,19 @@
   <main>
     <div class="container">
       <div class="hero">
-        <div class="pill">v1.0.6 · 100% Local-First · Zero API Keys Required</div>
+        <div class="pill">v1.1.0 · 100% Local-First · Desktop + Android P2P Sync</div>
         <h1>One personal archive for everything you watch, read, and play.</h1>
         <p class="subtitle">
-          Track Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games in a warm, dark editorial library. Runs strictly locally on SQLite with an Electron desktop app, Next.js web app, and Chromium companion extension.
+          Track Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games in a warm, dark editorial library. Runs strictly locally on SQLite across Windows Desktop, Android Companion App (with QR-paired Wi-Fi &amp; Syncthing sync), Web App, and Chromium Extension.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.0.6/Media-Locker-Setup-1.0.6.exe">
-            Download Windows Installer (v1.0.6)
+          <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.1.0/Media-Locker-Setup-1.1.0.exe">
+            Download Windows Installer (v1.1.0)
           </a>
-          <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.0.6/media-locker-extension-1.0.6.zip">
+          <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.1.0/Media-Locker-Android-1.1.0.apk">
+            Download Android App (.apk)
+          </a>
+          <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.1.0/media-locker-extension-1.1.0.zip">
             Download Browser Extension (.zip)
           </a>
           <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases">
@@ -323,7 +327,7 @@
           </a>
         </div>
         <p class="note">
-          Windows 64-bit installer (<code>Media-Locker-Setup-1.0.6.exe</code>) · Automatic updates via GitHub Releases · Local database stored in <code>%APPDATA%\media-locker\</code>
+          Windows 64-bit installer (<code>Media-Locker-Setup-1.1.0.exe</code>) · Android 8.0+ APK (<code>Media-Locker-Android-1.1.0.apk</code>) · Automatic desktop updates via GitHub Releases · Local database in <code>%APPDATA%\media-locker\</code>
         </p>
       </div>
 
@@ -369,9 +373,13 @@
       <section id="features">
         <h2 class="section-title">Built for Privacy, Speed, and Ownership</h2>
         <p class="section-desc">
-          Your library, collections, and tracked sessions stay on your machine — never synced to any remote server.
+          Your library, collections, and tracked sessions stay on your own devices — never uploaded to any central cloud server.
         </p>
         <div class="grid">
+          <div class="card">
+            <h3>Android Companion &amp; 1+2 Sync</h3>
+            <p>Native Kotlin + Jetpack Compose Android app with Room SQLite. Pairs via QR code for instant pinned-TLS Wi-Fi sync plus optional encrypted Syncthing folder deltas.</p>
+          </div>
           <div class="card">
             <h3>100% Local-First SQLite</h3>
             <p>All data lives in your local SQLite database with automatic pre-migration backups and WAL integrity safeguards.</p>
@@ -389,12 +397,32 @@
             <p>53-week activity heatmap, weekly/monthly totals, streaks, media distribution bars, and top tracked titles.</p>
           </div>
           <div class="card">
-            <h3>Collections &amp; Bulk Actions</h3>
-            <p>Curate custom sets, filter by status or category, and select multiple titles to update status, favourites, or lists at once.</p>
-          </div>
-          <div class="card">
             <h3>Hardened Desktop Shell</h3>
             <p>Electron app with context isolation, sandboxed renderer, <code>127.0.0.1</code>-bound local server, and signed-off GitHub Release updates.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="mobile-sync">
+        <h2 class="section-title">Connect Your Android Phone (Zero Cloud)</h2>
+        <p class="section-desc">
+          Sync your library, watch/read progress, saved links, collections, and sessions directly between Windows and Android using hybrid <strong>1 + 2</strong> local sync.
+        </p>
+        <div class="grid">
+          <div class="card">
+            <h3>1. Instant LAN TLS + mDNS</h3>
+            <p>When both devices are on the same Wi-Fi (or Tailscale), edits sync immediately over an opt-in TLS gateway pinned strictly to your desktop&apos;s ECDSA certificate.</p>
+            <span class="tag">SPKI-Pinned HTTPS · _mlocker._tcp</span>
+          </div>
+          <div class="card">
+            <h3>2. Encrypted Syncthing Deltas</h3>
+            <p>When your PC is asleep or you&apos;re on mobile data, devices exchange AES-256-GCM <code>.mlsync</code> JSON deltas in a shared folder — never raw SQLite files.</p>
+            <span class="tag">AES-256-GCM · Offline Safe</span>
+          </div>
+          <div class="card">
+            <h3>QR Code Pairing</h3>
+            <p>Scan one 10-minute single-use QR code in Desktop <strong>Settings → Mobile sync (Android)</strong> to receive an account-scoped <code>mlk_</code> token and encryption key.</p>
+            <span class="tag">Single-Use · Account Isolated</span>
           </div>
         </div>
       </section>
@@ -402,23 +430,23 @@
       <section id="install">
         <h2 class="section-title">Quick Setup</h2>
         <p class="section-desc">
-          Install the desktop app in under a minute and optionally connect the Chromium companion extension.
+          Install Media Locker on Windows, pair your Android phone in seconds, and optionally connect the Chromium companion extension.
         </p>
         <div class="steps">
           <div class="card">
             <div class="step-num">1</div>
             <h3>Install Desktop App</h3>
-            <p>Run <code>Media-Locker-Setup-1.0.6.exe</code>. If Windows SmartScreen appears for the unsigned installer, choose <strong>More info → Run anyway</strong>.</p>
+            <p>Run <code>Media-Locker-Setup-1.1.0.exe</code>. If Windows SmartScreen appears for the unsigned installer, choose <strong>More info → Run anyway</strong>.</p>
           </div>
           <div class="card">
             <div class="step-num">2</div>
-            <h3>Load Browser Extension</h3>
-            <p>Unzip <code>media-locker-extension-1.0.6.zip</code>, open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, and choose <strong>Load unpacked</strong>.</p>
+            <h3>Install &amp; Pair Android</h3>
+            <p>Install <code>Media-Locker-Android-1.1.0.apk</code> on Android 8.0+, open <strong>Settings → Scan Desktop QR</strong>, and scan the code in Desktop <strong>Settings → Mobile sync (Android)</strong>.</p>
           </div>
           <div class="card">
             <div class="step-num">3</div>
-            <h3>Pair &amp; Track</h3>
-            <p>In Media Locker, open <strong>Settings → Browser extension → Pair a browser</strong> and enter the one-time 10-minute code in the extension options.</p>
+            <h3>Load Browser Extension</h3>
+            <p>Unzip <code>media-locker-extension-1.1.0.zip</code>, open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pair via Desktop Settings.</p>
           </div>
         </div>
       </section>

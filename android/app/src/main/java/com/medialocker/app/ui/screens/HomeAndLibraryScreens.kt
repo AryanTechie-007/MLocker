@@ -1,0 +1,663 @@
+package com.medialocker.app.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.medialocker.app.core.domain.MediaStatus
+import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.data.db.ActivitySessionEntity
+import com.medialocker.app.data.db.UserMediaEntity
+import com.medialocker.app.data.sync.SyncBadgeState
+import com.medialocker.app.data.sync.SyncUiState
+import com.medialocker.app.ui.theme.*
+
+@Composable
+fun SyncStatusBanner(
+    syncState: SyncUiState,
+    pendingCount: Int,
+    onSyncClick: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val (label, color, icon) = when (syncState.badge) {
+        SyncBadgeState.UNPAIRED -> Triple("Local-only · Tap to pair Desktop", MLockerColors.TextSecondary, Icons.Default.QrCodeScanner)
+        SyncBadgeState.SYNCING -> Triple("Syncing…", MLockerColors.Accent, Icons.Default.Sync)
+        SyncBadgeState.LAN_LIVE -> Triple("Wi-Fi Live Sync (${syncState.desktopName ?: "Desktop"})", MLockerColors.StatusCompleted, Icons.Default.Wifi)
+        SyncBadgeState.FOLDER_READY -> Triple("Syncthing Folder Ready", MLockerColors.StatusCompleted, Icons.Default.Folder)
+        SyncBadgeState.OFFLINE_PENDING -> Triple(
+            if (pendingCount > 0) "Offline · $pendingCount change(s) queued" else "Offline · Up to date",
+            MLockerColors.StatusOnHold,
+            Icons.Default.CloudOff,
+        )
+        SyncBadgeState.ATTENTION_REQUIRED -> Triple(
+            syncState.lastError ?: "Sync attention required",
+            MLockerColors.StatusDropped,
+            Icons.Default.Warning,
+        )
+    }
+
+    Surface(
+        onClick = { if (syncState.paired) onSyncClick() else onOpenSettings() },
+        shape = RoundedCornerShape(8.dp),
+        color = MLockerColors.BgSubtle,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    color = MLockerColors.TextMain,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = if (syncState.paired) "Sync" else "Pair",
+                color = MLockerColors.Accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(
+    allMedia: List<UserMediaEntity>,
+    sealedSessions: List<ActivitySessionEntity>,
+    activeSession: ActivitySessionEntity?,
+    syncState: SyncUiState,
+    pendingCount: Int,
+    onOpenMedia: (String) -> Unit,
+    onQuickIncrement: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onSyncNow: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onGoToSearch: () -> Unit,
+    onStopSession: (String) -> Unit,
+) {
+    val inProgress = remember(allMedia) {
+        allMedia.filter { it.status == MediaStatus.IN_PROGRESS.wire }
+    }
+    val completedCount = remember(allMedia) {
+        allMedia.count { it.status == MediaStatus.COMPLETED.wire }
+    }
+    val recent = remember(allMedia) { allMedia.take(10) }
+    val totalActiveSeconds = remember(sealedSessions) {
+        sealedSessions.sumOf { it.activeSeconds }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MLockerColors.BgMain),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item {
+            SyncStatusBanner(
+                syncState = syncState,
+                pendingCount = pendingCount,
+                onSyncClick = onSyncNow,
+                onOpenSettings = onOpenSettings,
+            )
+        }
+
+        if (activeSession != null) {
+            val activeTitle = allMedia.firstOrNull { it.id == activeSession.userMediaId }?.title ?: "Active title"
+            item {
+                SurfaceCard(
+                    elevated = true,
+                    onClick = { onOpenMedia(activeSession.userMediaId) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (activeSession.status == "paused") "SESSION PAUSED" else "ACTIVE SESSION",
+                                color = MLockerColors.Accent,
+                                fontSize = 11.sp,
+                                fontFamily = MonoFamily,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = activeTitle,
+                                color = MLockerColors.TextMain,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = formatDuration(activeSession.activeSeconds),
+                                color = MLockerColors.TextSecondary,
+                                fontSize = 12.sp,
+                                fontFamily = MonoFamily,
+                            )
+                        }
+                        Button(
+                            onClick = { onStopSession(activeSession.id) },
+                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text("Finish", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Compact Summary Strip
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    MetricChip("TOTAL", allMedia.size.toString())
+                    MetricChip("ACTIVE", inProgress.size.toString())
+                    MetricChip("DONE", completedCount.toString())
+                    MetricChip("TRACKED", formatDuration(totalActiveSeconds))
+                }
+            }
+        }
+
+        if (allMedia.isEmpty()) {
+            item {
+                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            Icons.Default.LibraryAdd,
+                            contentDescription = null,
+                            tint = MLockerColors.Accent,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Your local archive is ready",
+                            color = MLockerColors.TextMain,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Scan your Desktop QR code in Settings to pull your library, or search and add titles directly.",
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 13.sp,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = onOpenSettings,
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            ) {
+                                Text("Pair Desktop", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(onClick = onGoToSearch) {
+                                Text("Search Titles", color = MLockerColors.TextMain)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (inProgress.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Continue Watching & Reading",
+                    color = MLockerColors.TextMain,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(inProgress, key = { it.id }) { item ->
+                        CompactMediaCard(
+                            item = item,
+                            onClick = { onOpenMedia(item.id) },
+                            onIncrement = { onQuickIncrement(item.id) },
+                            onToggleFav = { onToggleFavorite(item.id) },
+                            modifier = Modifier.width(148.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (recent.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Recently Updated",
+                    color = MLockerColors.TextMain,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(recent, key = { it.id }) { item ->
+                        CompactMediaCard(
+                            item = item,
+                            onClick = { onOpenMedia(item.id) },
+                            onIncrement = { onQuickIncrement(item.id) },
+                            onToggleFav = { onToggleFavorite(item.id) },
+                            modifier = Modifier.width(148.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricChip(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            color = MLockerColors.TextMain,
+            fontFamily = MonoFamily,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = label,
+            color = MLockerColors.TextMuted,
+            fontFamily = MonoFamily,
+            fontSize = 10.sp,
+        )
+    }
+}
+
+@Composable
+fun CompactMediaCard(
+    item: UserMediaEntity,
+    onClick: () -> Unit,
+    onIncrement: () -> Unit,
+    onToggleFav: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f),
+        ) {
+            MediaPoster(
+                posterUrl = item.posterUrl,
+                title = item.title,
+                modifier = Modifier.fillMaxSize(),
+            )
+            IconButton(
+                onClick = onToggleFav,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MLockerColors.BgMain.copy(alpha = 0.7f)),
+            ) {
+                Icon(
+                    imageVector = if (item.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = if (item.isFavorite) MLockerColors.Accent else MLockerColors.TextSecondary,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = item.title,
+            color = MLockerColors.TextMain,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            lineHeight = 16.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = formatProgressText(item),
+            color = MLockerColors.TextSecondary,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StatusPill(statusWire = item.status, modifier = Modifier.weight(1f, fill = false))
+            if (MediaType.fromWire(item.mediaType) != MediaType.MOVIE) {
+                Surface(
+                    onClick = onIncrement,
+                    shape = RoundedCornerShape(5.dp),
+                    color = MLockerColors.BgSubtle,
+                    border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
+                ) {
+                    Text(
+                        text = "+1",
+                        color = MLockerColors.Accent,
+                        fontFamily = MonoFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LibraryScreen(
+    allMedia: List<UserMediaEntity>,
+    onOpenMedia: (String) -> Unit,
+    onQuickIncrement: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onAddManual: (MediaType, String, MediaStatus, Int?, Int?) -> Unit,
+) {
+    var selectedType by remember { mutableStateOf<MediaType?>(null) }
+    var selectedStatus by remember { mutableStateOf<MediaStatus?>(null) }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    val filtered = remember(allMedia, selectedType, selectedStatus, favoritesOnly, query) {
+        allMedia.filter { item ->
+            (selectedType == null || item.mediaType == selectedType!!.wire) &&
+                (selectedStatus == null || item.status == selectedStatus!!.wire) &&
+                (!favoritesOnly || item.isFavorite) &&
+                (query.isBlank() || item.title.contains(query.trim(), ignoreCase = true))
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MLockerColors.BgMain),
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // 6-Category Tabs
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CategoryTabChip(
+                    label = "All (${allMedia.size})",
+                    selected = selectedType == null,
+                    onClick = { selectedType = null },
+                )
+                for (t in MediaType.entries) {
+                    val count = allMedia.count { it.mediaType == t.wire }
+                    CategoryTabChip(
+                        label = "${t.label} ($count)",
+                        selected = selectedType == t,
+                        onClick = { selectedType = t },
+                    )
+                }
+            }
+
+            // Search & Status Filter
+            Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Filter library…", color = MLockerColors.TextMuted, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MLockerColors.TextMuted) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MLockerColors.BgInput,
+                        unfocusedContainerColor = MLockerColors.BgInput,
+                        focusedBorderColor = MLockerColors.Accent,
+                        unfocusedBorderColor = MLockerColors.Divider,
+                        focusedTextColor = MLockerColors.TextMain,
+                        unfocusedTextColor = MLockerColors.TextMain,
+                    ),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FilterChip(
+                        selected = favoritesOnly,
+                        onClick = { favoritesOnly = !favoritesOnly },
+                        label = { Text("Favorites", fontSize = 12.sp) },
+                    )
+                    FilterChip(
+                        selected = selectedStatus == null,
+                        onClick = { selectedStatus = null },
+                        label = { Text("Any Status", fontSize = 12.sp) },
+                    )
+                    for (st in MediaStatus.entries) {
+                        FilterChip(
+                            selected = selectedStatus == st,
+                            onClick = { selectedStatus = if (selectedStatus == st) null else st },
+                            label = { Text(st.label, fontSize = 12.sp) },
+                        )
+                    }
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (allMedia.isEmpty()) "No titles yet. Tap + to add one." else "No matching titles.",
+                        color = MLockerColors.TextSecondary,
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 148.dp),
+                    contentPadding = PaddingValues(12.dp, 10.dp, 12.dp, 88.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(filtered, key = { it.id }) { item ->
+                        CompactMediaCard(
+                            item = item,
+                            onClick = { onOpenMedia(item.id) },
+                            onIncrement = { onQuickIncrement(item.id) },
+                            onToggleFav = { onToggleFavorite(item.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        FloatingActionButton(
+            onClick = { showAddDialog = true },
+            containerColor = MLockerColors.Accent,
+            contentColor = MLockerColors.AccentContrast,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp),
+        ) {
+            Icon(Icons.Default.Add, contentDescription = "Add title manually")
+        }
+    }
+
+    if (showAddDialog) {
+        ManualAddMediaDialog(
+            initialType = selectedType ?: MediaType.ANIME,
+            onDismiss = { showAddDialog = false },
+            onSave = { type, title, status, year, total ->
+                onAddManual(type, title, status, year, total)
+                showAddDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun CategoryTabChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(6.dp),
+        color = if (selected) MLockerColors.AccentSoft else MLockerColors.BgSubtle,
+        border = BorderStroke(
+            1.dp,
+            if (selected) MLockerColors.AccentBorder else MLockerColors.BorderSubtle,
+        ),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) MLockerColors.Accent else MLockerColors.TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+fun ManualAddMediaDialog(
+    initialType: MediaType,
+    onDismiss: () -> Unit,
+    onSave: (MediaType, String, MediaStatus, Int?, Int?) -> Unit,
+) {
+    var mediaType by remember { mutableStateOf(initialType) }
+    var title by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf(MediaStatus.PLAN_TO_CONSUME) }
+    var yearStr by remember { mutableStateOf("") }
+    var totalStr by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MLockerColors.BgElevated,
+        title = { Text("Add Unlisted Title", color = MLockerColors.TextMain) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (t in MediaType.entries) {
+                        FilterChip(
+                            selected = mediaType == t,
+                            onClick = { mediaType = t },
+                            label = { Text(t.label, fontSize = 11.sp) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (s in MediaStatus.entries) {
+                        FilterChip(
+                            selected = status == s,
+                            onClick = { status = s },
+                            label = { Text(s.label, fontSize = 11.sp) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = yearStr,
+                        onValueChange = { yearStr = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Year") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (mediaType != MediaType.MOVIE && mediaType != MediaType.GAME) {
+                        OutlinedTextField(
+                            value = totalStr,
+                            onValueChange = { totalStr = it.filter(Char::isDigit).take(5) },
+                            label = { Text(if (mediaType == MediaType.MANGA || mediaType == MediaType.NOVEL) "Chapters" else "Episodes") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = title.trim().isNotEmpty(),
+                onClick = {
+                    onSave(
+                        mediaType,
+                        title.trim(),
+                        status,
+                        yearStr.toIntOrNull(),
+                        totalStr.toIntOrNull(),
+                    )
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+            ) {
+                Text("Add", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = MLockerColors.TextSecondary)
+            }
+        },
+    )
+}

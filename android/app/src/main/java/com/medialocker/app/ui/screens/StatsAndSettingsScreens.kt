@@ -1,0 +1,482 @@
+package com.medialocker.app.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.view.ViewGroup
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.common.InputImage
+import com.medialocker.app.core.domain.MediaStatus
+import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.data.db.ActivitySessionEntity
+import com.medialocker.app.data.db.UserMediaEntity
+import com.medialocker.app.data.sync.SyncUiState
+import com.medialocker.app.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
+
+@Composable
+fun StatsScreen(
+    allMedia: List<UserMediaEntity>,
+    sealedSessions: List<ActivitySessionEntity>,
+    onOpenMedia: (String) -> Unit,
+) {
+    val total = allMedia.size
+    val completed = allMedia.count { it.status == MediaStatus.COMPLETED.wire }
+    val inProgress = allMedia.count { it.status == MediaStatus.IN_PROGRESS.wire }
+    val rated = allMedia.mapNotNull { it.rating }.filter { it > 0.0 }
+    val avgRating = if (rated.isNotEmpty()) String.format(Locale.US, "%.1f", rated.average()) else "—"
+    val totalActiveSec = sealedSessions.sumOf { it.activeSeconds }
+    val topRated = remember(allMedia) {
+        allMedia.filter { (it.rating ?: 0.0) > 0.0 }.sortedByDescending { it.rating }.take(6)
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MLockerColors.BgMain),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Text("Statistics", color = MLockerColors.TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("Total Titles", total.toString(), Modifier.weight(1f))
+                StatTile("Completed", "$completed", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatTile("In Progress", inProgress.toString(), Modifier.weight(1f))
+                StatTile("Avg Rating", avgRating, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
+            StatTile("Observed Activity Time", formatDuration(totalActiveSec), Modifier.fillMaxWidth())
+        }
+
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("By Category", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    for (t in MediaType.entries) {
+                        val count = allMedia.count { it.mediaType == t.wire }
+                        val frac = if (total > 0) count.toFloat() / total.toFloat() else 0f
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(t.label, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                                Text(count.toString(), color = MLockerColors.TextMain, fontFamily = MonoFamily, fontSize = 12.sp)
+                            }
+                            LinearProgressIndicator(
+                                progress = { frac },
+                                color = MLockerColors.Accent,
+                                trackColor = MLockerColors.BorderSubtle,
+                                modifier = Modifier.fillMaxWidth().height(5.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (topRated.isNotEmpty()) {
+            item {
+                Text("Top-Rated", color = MLockerColors.TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+            items(topRated, key = { it.id }) { m ->
+                SurfaceCard(onClick = { onOpenMedia(m.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(m.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(MediaType.fromWire(m.mediaType).label, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                        Text(
+                            "★ ${m.rating}",
+                            color = MLockerColors.Accent,
+                            fontFamily = MonoFamily,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    SurfaceCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(label, color = MLockerColors.TextMuted, fontSize = 11.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(value, color = MLockerColors.TextMain, fontFamily = MonoFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(
+    syncState: SyncUiState,
+    pendingCount: Int,
+    onBack: () -> Unit,
+    onPairFromQr: (String) -> Unit,
+    onPairManual: (String, String, String) -> Unit,
+    onSyncNow: () -> Unit,
+    onPickSyncFolder: () -> Unit,
+    onClearSyncFolder: () -> Unit,
+    onSetCustomLanHost: (String) -> Unit,
+    onDisconnect: () -> Unit,
+    onExportZip: () -> Unit,
+    onImportZip: () -> Unit,
+) {
+    val context = LocalContext.current
+    var showScanner by remember { mutableStateOf(false) }
+    var showManualPair by remember { mutableStateOf(false) }
+    var showCustomHostDialog by remember { mutableStateOf(false) }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) showScanner = true
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MLockerColors.BgMain),
+        contentPadding = PaddingValues(14.dp, 8.dp, 14.dp, 32.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MLockerColors.TextMain)
+                }
+                Text("Settings & Local Sync", color = MLockerColors.TextMain, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Sync Card (1 + 2 Hybrid)
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("DESKTOP SYNC (ZERO CLOUD)", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+
+                    if (!syncState.paired) {
+                        Text(
+                            "Open MLocker Desktop → Settings → Mobile sync → Pair Android Phone, then scan the QR code.",
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 13.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                    if (granted) showScanner = true
+                                    else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = MLockerColors.AccentContrast, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Scan Desktop QR", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(onClick = { showManualPair = true }) {
+                                Text("Manual", color = MLockerColors.TextMain)
+                            }
+                        }
+                    } else {
+                        val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
+                        Text(
+                            text = "${syncState.desktopName ?: "Desktop"} · ${syncState.accountEmail ?: "Account"}",
+                            color = MLockerColors.TextMain,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = buildString {
+                                append(if (syncState.activeLanHost != null) "LAN Connected: ${syncState.activeLanHost}" else "LAN Standby")
+                                append(" · Pending: $pendingCount")
+                                syncState.lastSyncAtMs?.let { append(" · Last: ${fmt.format(Date(it))}") }
+                            },
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                        syncState.clockSkewSeconds?.let { skew ->
+                            Text(
+                                "Warning: Device clocks differ by ${skew}s. Enable automatic date & time.",
+                                color = MLockerColors.StatusOnHold,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        syncState.lastError?.let { err ->
+                            Text(err, color = MLockerColors.StatusDropped, fontSize = 12.sp)
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = onSyncNow,
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            ) {
+                                Icon(Icons.Default.Sync, contentDescription = null, tint = MLockerColors.AccentContrast, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Sync Now", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(onClick = { showCustomHostDialog = true }) {
+                                Text("LAN Host", color = MLockerColors.TextMain, fontSize = 12.sp)
+                            }
+                            TextButton(onClick = onDisconnect) {
+                                Text("Unpair", color = MLockerColors.StatusDropped, fontSize = 12.sp)
+                            }
+                        }
+
+                        HorizontalDivider(color = MLockerColors.BorderSubtle)
+                        Text("Syncthing / Shared Sync Folder (Option 2)", color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Select the Syncthing folder shared with Desktop to keep edits flowing automatically even when offline from home Wi-Fi.",
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onPickSyncFolder) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (syncState.folderConfigured) "Change Folder" else "Choose Folder", color = MLockerColors.TextMain)
+                            }
+                            if (syncState.folderConfigured) {
+                                TextButton(onClick = onClearSyncFolder) {
+                                    Text("Clear", color = MLockerColors.TextMuted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Portable Zip Backup
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("PORTABLE BACKUP (.ZIP)", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Export or import an MLocker v1 .zip archive compatible with Desktop.",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onExportZip, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export .zip", color = MLockerColors.TextMain)
+                        }
+                        OutlinedButton(onClick = onImportZip, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Upload, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import .zip", color = MLockerColors.TextMain)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onScanned = { raw ->
+                showScanner = false
+                onPairFromQr(raw)
+            },
+        )
+    }
+
+    if (showManualPair) {
+        var addrs by remember { mutableStateOf("192.168.1.100:47832") }
+        var pin by remember { mutableStateOf("sha256/") }
+        var code by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showManualPair = false },
+            containerColor = MLockerColors.BgElevated,
+            title = { Text("Manual Pairing", color = MLockerColors.TextMain) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = addrs, onValueChange = { addrs = it }, label = { Text("LAN IP:Port") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Pairing Code (XXXX-XXXX)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = pin, onValueChange = { pin = it }, label = { Text("TLS SPKI Pin (sha256/...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = addrs.isNotBlank() && code.isNotBlank() && pin.startsWith("sha256/"),
+                    onClick = {
+                        showManualPair = false
+                        onPairManual(addrs, pin, code)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                ) {
+                    Text("Connect", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showManualPair = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showCustomHostDialog) {
+        var host by remember { mutableStateOf(syncState.lanAddrs.firstOrNull() ?: "") }
+        AlertDialog(
+            onDismissRequest = { showCustomHostDialog = false },
+            containerColor = MLockerColors.BgElevated,
+            title = { Text("Add Tailscale / Custom Host", color = MLockerColors.TextMain) },
+            text = {
+                OutlinedTextField(
+                    value = host,
+                    onValueChange = { host = it },
+                    label = { Text("host:port (e.g. 100.64.0.5:47832)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = host.contains(":"),
+                    onClick = {
+                        showCustomHostDialog = false
+                        onSetCustomLanHost(host)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                ) {
+                    Text("Save", color = MLockerColors.AccentContrast)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showCustomHostDialog = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@OptIn(ExperimentalGetImage::class)
+@Composable
+fun QrScannerDialog(
+    onDismiss: () -> Unit,
+    onScanned: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    var delivered by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose { executor.shutdown() }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Scan Desktop Pairing QR", color = MLockerColors.TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                ) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx ->
+                            val previewView = PreviewView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                )
+                            }
+                            val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
+                            cameraProviderFuture.addListener({
+                                val cameraProvider = cameraProviderFuture.get()
+                                val preview = Preview.Builder().build().also {
+                                    it.setSurfaceProvider(previewView.surfaceProvider)
+                                }
+                                val scanner = BarcodeScanning.getClient()
+                                val analysis = ImageAnalysis.Builder()
+                                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                                    .build()
+                                    .also { imageAnalysis ->
+                                        imageAnalysis.setAnalyzer(executor) { imageProxy ->
+                                            val mediaImage = imageProxy.image
+                                            if (mediaImage != null && !delivered) {
+                                                val input = InputImage.fromMediaImage(
+                                                    mediaImage,
+                                                    imageProxy.imageInfo.rotationDegrees,
+                                                )
+                                                scanner.process(input)
+                                                    .addOnSuccessListener { barcodes ->
+                                                        val match = barcodes.firstOrNull {
+                                                            it.format == Barcode.FORMAT_QR_CODE &&
+                                                                it.rawValue?.startsWith("mlocker://pair/") == true
+                                                        }?.rawValue
+                                                        if (match != null && !delivered) {
+                                                            delivered = true
+                                                            onScanned(match)
+                                                        }
+                                                    }
+                                                    .addOnCompleteListener { imageProxy.close() }
+                                            } else {
+                                                imageProxy.close()
+                                            }
+                                        }
+                                    }
+                                runCatching {
+                                    cameraProvider.unbindAll()
+                                    cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        CameraSelector.DEFAULT_BACK_CAMERA,
+                                        preview,
+                                        analysis,
+                                    )
+                                }
+                            }, ContextCompat.getMainExecutor(ctx))
+                            previewView
+                        },
+                    )
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                    Text("Cancel", color = MLockerColors.TextSecondary)
+                }
+            }
+        }
+    }
+}

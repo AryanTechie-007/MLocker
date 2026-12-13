@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { Prisma } from "@prisma/client";
 import { CreateMediaSchema, MediaQuerySchema } from "@/lib/domain/validation";
 import {
@@ -134,6 +135,7 @@ export async function POST(req: Request) {
           tags: tags ? (Array.isArray(tags) ? JSON.stringify(tags) : tags) : existing.tags,
         },
       });
+      emitSyncChanged(userId, { source: "local" });
       return NextResponse.json({ item: updated });
     }
 
@@ -162,6 +164,7 @@ export async function POST(req: Request) {
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ item: newItem }, { status: 201 });
   } catch (error) {
     console.error("POST /api/media error:", error);

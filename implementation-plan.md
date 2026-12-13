@@ -8,7 +8,7 @@
 
 ## Current Project Position
 
-**Current position (v1.0.5, 2026-12-07):** Local-only architecture enforced (`20261207010000_local_only`, schema v6). Cloud sync configuration and server sync endpoints were removed in v1.0.5; Milestone 6 (Browser Extension) includes 1-click popup linking and cross-chapter/tab-title matching. See the progress tracker in section 11.
+**Current position (v1.1.0, 2026-12-14):** Local-first desktop, web, Chromium extension, and native Android companion app (`20261213000000_mobile_sync`, schema v7). Zero central cloud server: mobile sync runs over opt-in SPKI-pinned LAN TLS (`1`) plus encrypted AES-256-GCM `.mlsync` Syncthing folder deltas (`2`). See the progress tracker in section 11.
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -713,7 +713,7 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **4. External source manager** | Complete & Formally Approved | `MediaSource` schema v2, domain normalisation, safe external link launcher, 22 suites & 295 tests passing ([`3f89d1a`](https://github.com/AryanTechie-007/MLocker/commit/3f89d1ae63e4a9b3a558cdd5e0c3b6a7c2c09109), CI run [44696686169](https://github.com/AryanTechie-007/MLocker/actions/runs/44696686169), [`test-results/milestone-4-final-acceptance-report.md`](file:///test-results/milestone-4-final-acceptance-report.md)) |
 | **5. Session engine** | Complete & Verified | Schema v3, pure domain FSM engine, dual-bounded time accounting, atomic CAS updates, startup crash recovery sweep, REST APIs, timeline UI, 30 suites & 405 tests passing, independent victory audit confirmed |
 | **6. Browser extension MVP** | Complete (v1.0.5) | Chromium MV3 companion, scoped revocable extension tokens, `activeTab` 1-click link, cross-chapter & tab-title matching |
-| **7. Cloud sync** | Removed (v1.0.5) | Removed in favor of 100% local-only storage; schema v6 drops sync triggers and tables |
+| **7. Local-only 1+2 mobile sync & Android app** | Complete (v1.1.0) | Schema v7 (`20261213000000_mobile_sync`), SPKI-pinned LAN TLS + mDNS gateway, `.mlsync` AES-256-GCM folder sync, native Kotlin/Compose Android app (`android/`) |
 | **8. Analytics and quality** | Partly done | Tracked-time calendar, weekly totals, streaks, export/import done; performance and end-to-end tests remain |
 | **9. Advanced integrations** | Deferred | Planned post-MVP |
 
@@ -721,6 +721,6 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 
 ## 12. Next developer deliverable
 
-**Current position (v1.0.5):** Local-only desktop & web app with Chromium browser extension. Next candidates:
+**Current position (v1.1.0):** Local-only desktop, web, Chromium browser extension, and Android companion app with 1+2 local P2P sync. Next candidates:
 1. Milestone 8 remainder: performance tests for large libraries, accessibility and end-to-end tests.
-2. Publish the extension to the Chrome Web Store and sign the Windows installer.
+2. Publish the extension to the Chrome Web Store and obtain code-signing certificates for Windows / Google Play.

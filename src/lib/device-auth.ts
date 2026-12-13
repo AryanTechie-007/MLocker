@@ -80,3 +80,25 @@ export async function getTrackingAuth(req: Request): Promise<{ userId: string; d
   const userId = await getUserId();
   return userId ? { userId, deviceId: null } : null;
 }
+
+/**
+ * Verifies the per-boot bridge header when running behind Electron's TLS LAN
+ * sync gateway (where MLOCKER_LAN_BRIDGE_SECRET is configured).
+ */
+export function hasValidLanBridgeSecret(req: Request): boolean {
+  const expected = process.env.MLOCKER_LAN_BRIDGE_SECRET;
+  if (!expected) return true;
+  const provided = req.headers.get("x-mlocker-lan-bridge") ?? "";
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(provided, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Authenticates a paired mobile sync peer via Bearer mlk_ token + bridge check.
+ */
+export async function getMobileSyncAuth(req: Request): Promise<DeviceAuth | null> {
+  if (!hasValidLanBridgeSecret(req)) return null;
+  return authenticateDevice(req, "mobile");
+}

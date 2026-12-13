@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { SafeIdSchema, UpdateSessionSchema } from "@/lib/domain/validation";
 import {
   unauthorizedResponse,
@@ -96,6 +97,7 @@ export async function PATCH(
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ session });
   } catch (error) {
     console.error("PATCH /api/sessions/[id] error:", error);
@@ -136,6 +138,7 @@ export async function DELETE(
       where: { id },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/sessions/[id] error:", error);

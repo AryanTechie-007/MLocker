@@ -114,7 +114,7 @@ describe("Schema version 5: sync journal", () => {
   });
 
   it("upgrades from v5 to v6 by removing all cloud sync tables, triggers, and sync devices while keeping user data", () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(6);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(6);
     const m6 = MIGRATIONS.find((m) => m.version === 6);
     expect(m6?.name).toBe("20261207010000_local_only");
     expect(m6?.checksum).toBe(getMigrationChecksum(LOCAL_ONLY_MIGRATION_SQL));

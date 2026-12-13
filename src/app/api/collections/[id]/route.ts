@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import {
   UpdateCollectionSchema,
   CollectionItemActionSchema,
@@ -97,6 +98,7 @@ export async function PATCH(
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ collection });
   } catch (error) {
     console.error("PATCH /api/collections/[id] error:", error);
@@ -131,6 +133,7 @@ export async function DELETE(
       where: { id },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE /api/collections/[id] error:", error);
@@ -192,6 +195,7 @@ export async function POST(
           userMediaId,
         },
       });
+      emitSyncChanged(userId, { source: "local" });
       return NextResponse.json({ success: true, action: "removed" });
     }
 
@@ -219,6 +223,7 @@ export async function POST(
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ item: newItem, action: "added" }, { status: 201 });
   } catch (error) {
     console.error("POST /api/collections/[id] item error:", error);

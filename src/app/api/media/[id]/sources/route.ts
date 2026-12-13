@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { SafeIdSchema, CreateMediaSourceSchema } from "@/lib/domain/validation";
 import { extractNormalizedDomain } from "@/lib/domain/source-domain";
 import {
@@ -104,6 +105,7 @@ export async function POST(
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ source }, { status: 201 });
   } catch (error) {
     console.error("POST /api/media/[id]/sources error:", error);

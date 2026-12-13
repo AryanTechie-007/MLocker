@@ -56,7 +56,7 @@
   <div class="container">
     <a class="back" href="./">← Back to Media Locker</a>
     <h1>Privacy &amp; Local Data Policy</h1>
-    <p class="lead">Media Locker is strictly local-first. Your library, collections, and tracked sessions never leave your device.</p>
+    <p class="lead">Media Locker is strictly local-first. Your library, collections, and tracked sessions live on your own devices — never on a central cloud server.</p>
 
     <div class="card">
       <h2>Local Storage</h2>
@@ -71,6 +71,16 @@
         <li>Search and poster self-healing send title queries only to public key-free catalogue APIs (iTunes, TVMaze, Kitsu, Open Library, Steam Store, Wikipedia).</li>
         <li>The desktop app checks GitHub Releases for application updates.</li>
         <li>No analytics, telemetry, or cloud sync servers exist.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Android Companion &amp; Local Sync</h2>
+      <ul>
+        <li><strong>App-private SQLite &amp; Keystore:</strong> Your phone stores library data locally in Room SQLite and keeps pairing tokens and folder keys inside Android Keystore (<code>EncryptedSharedPreferences</code>).</li>
+        <li><strong>SPKI-pinned LAN TLS:</strong> Live Wi-Fi sync connects directly to your paired desktop&apos;s opt-in TLS gateway using your certificate&apos;s SHA-256 SPKI pin and local mDNS (<code>_mlocker._tcp.local.</code>).</li>
+        <li><strong>Encrypted folder deltas:</strong> Optional Syncthing/shared-folder sync writes AES-256-GCM encrypted <code>.mlsync</code> JSON deltas authenticated with your pairing namespace — never raw database files.</li>
+        <li><strong>Camera permission:</strong> Used exclusively when you open the QR code scanner to pair your desktop account.</li>
       </ul>
     </div>
 

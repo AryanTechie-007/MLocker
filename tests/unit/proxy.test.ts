@@ -112,6 +112,23 @@ describe("Milestone S-5 — Proxy Route Protection Suite", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("location")).toBeNull();
     });
+
+    it("requires bridge header or session for /api/local-sync/folder-tick and accepts mlk_ tokens on sync routes", async () => {
+      const unauthTick = handleProxyRequest(createMockRequest("/api/local-sync/folder-tick"));
+      expect(unauthTick.status).toBe(401);
+
+      const bridgeTick = handleProxyRequest({
+        ...createMockRequest("/api/local-sync/folder-tick"),
+        headers: { get: (n: string) => (n === "x-mlocker-lan-bridge" ? "secret" : null) },
+      });
+      expect(bridgeTick.status).toBe(200);
+
+      const tokenPull = handleProxyRequest({
+        ...createMockRequest("/api/local-sync/pull"),
+        headers: { get: (n: string) => (n === "authorization" ? "Bearer mlk_abcdefghijklmnopqrstuvwx" : null) },
+      });
+      expect(tokenPull.status).toBe(200);
+    });
   });
 
   describe("4. Authenticated User Flow", () => {

@@ -7,6 +7,7 @@ const { registerIpcHandlers, setupNavigationGuards } = require("./ipc-handlers")
 const { initializeDatabase, shutdownDatabase } = require("./database");
 const { performShutdownSequence } = require("./shutdown");
 const { createUpdateController } = require("./updater");
+const { createDesktopSyncController } = require("./sync-server");
 
 // Auto-updates from GitHub Releases. Only active in the packaged app; the
 // library is bundled to a single file by scripts/bundle-updater.mjs.
@@ -34,6 +35,9 @@ let mainWindow = null;
 let nextServer = null;
 let currentAppUrl = null;
 let databaseConfig = null;
+let syncController = null;
+const lanBridgeSecret = crypto.randomBytes(32).toString("hex");
+process.env.MLOCKER_LAN_BRIDGE_SECRET = lanBridgeSecret;
 
 /**
  * Initializes SQLite database lifecycle, WAL configuration, and migrations
@@ -315,6 +319,24 @@ registerIpcHandlers(ipcMain, shell, app);
 ipcMain.handle("updates:get-status", () => updates.getStatus());
 ipcMain.handle("updates:check", () => updates.check({ manual: false }));
 ipcMain.handle("updates:install", () => updates.restartAndInstall());
+ipcMain.handle("sync:pick-folder", async () => {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: "Select Syncthing / Sync Folder for MLocker",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+    return null;
+  }
+  return result.filePaths[0];
+});
+ipcMain.handle("sync:get-lan-info", () => {
+  return syncController ? syncController.getInfo() : null;
+});
+ipcMain.handle("sync:reload", async (_event, opts) => {
+  if (!syncController) return null;
+  const forceLanStart = Boolean(opts && typeof opts === "object" && opts.forceLanStart);
+  return syncController.reload({ forceLanStart });
+});
 
 // Second instance focus
 app.on("second-instance", () => {
@@ -371,6 +393,23 @@ app.whenReady().then(async () => {
 
     createMainWindow(targetUrl);
     updates.start();
+    if (!process.env.MLOCKER_TEST_MODE && !process.argv.includes("--test-mode")) {
+      syncController = createDesktopSyncController({
+        userDataDir: app.getPath("userData"),
+        getDbPath: () => databaseConfig && databaseConfig.dbPath,
+        getNextBaseUrl: () => currentAppUrl,
+        bridgeSecret: lanBridgeSecret,
+        onSyncUpdated: (payload) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send("sync:updated", payload);
+          }
+        },
+        logger: (...args) => console.log(...args),
+      });
+      syncController.reload().catch((err) => {
+        console.error("[Media Locker] Non-fatal LAN sync startup error:", err);
+      });
+    }
   } catch (err) {
     console.error("[Media Locker] Initialization error:", err);
     app.quit();
@@ -397,6 +436,9 @@ app.on("before-quit", async (event) => {
   isQuitting = true;
 
   try {
+    if (syncController) {
+      syncController.stop();
+    }
     await performShutdownSequence({
       nextServer,
       databaseConfig,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { CreateCollectionSchema } from "@/lib/domain/validation";
 import {
   unauthorizedResponse,
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
       },
     });
 
+    emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ collection }, { status: 201 });
   } catch (error) {
     console.error("POST /api/collections error:", error);

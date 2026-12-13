@@ -60,6 +60,7 @@ export const SESSION_SOURCE_TYPES = [
   "desktop",
   "manual",
   "extension",
+  "mobile",
 ] as const;
 export type SessionSourceType = (typeof SESSION_SOURCE_TYPES)[number];
 

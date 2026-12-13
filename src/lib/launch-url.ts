@@ -9,6 +9,14 @@ export interface DesktopUpdateStatus {
   enabled: boolean;
 }
 
+export interface DesktopLanSyncInfo {
+  enabled: boolean;
+  active: boolean;
+  port: number;
+  addrs: string[];
+  pin: string;
+}
+
 declare global {
   interface Window {
     electronAPI?: {
@@ -21,6 +29,12 @@ declare global {
         check: () => Promise<DesktopUpdateStatus>;
         install: () => Promise<boolean>;
         onStatus: (callback: (status: DesktopUpdateStatus) => void) => () => void;
+      };
+      sync?: {
+        pickFolder: () => Promise<string | null>;
+        getLanInfo: () => Promise<DesktopLanSyncInfo | null>;
+        reload: (opts?: { forceLanStart?: boolean }) => Promise<DesktopLanSyncInfo | null>;
+        onUpdated: (callback: (payload: { source: string }) => void) => () => void;
       };
     };
   }

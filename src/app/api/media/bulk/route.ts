@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
+import { emitSyncChanged } from "@/lib/sync-events";
 import { BulkMediaActionSchema } from "@/lib/domain/validation";
 import {
   unauthorizedResponse,
@@ -65,6 +66,7 @@ export async function POST(req: Request) {
         await tx.collection.update({ where: { id: collection.id }, data: { updatedAt: new Date() } });
         return toAdd.length;
       });
+      if (added > 0) emitSyncChanged(userId, { source: "local" });
       return NextResponse.json({
         action: body.action,
         updated: added,
@@ -87,6 +89,7 @@ export async function POST(req: Request) {
       updated = (await prisma.userMedia.deleteMany({ where })).count;
     }
 
+    if (updated > 0) emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ action: body.action, updated, skipped });
   } catch (error) {
     console.error("POST /api/media/bulk error:", error);

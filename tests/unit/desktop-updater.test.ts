@@ -159,11 +159,22 @@ describe("auto-update release configuration", () => {
     expect(readFileSync(path.join(root, "scripts/after-pack.cjs"), "utf8")).toContain("electron-updater.js");
   });
 
-  it("exposes only fixed update channels to the page", () => {
+  it("exposes only fixed update and sync channels to the page", () => {
     const preload = readFileSync(path.join(root, "electron/preload.js"), "utf8");
     const channels = [...preload.matchAll(/ipcRenderer\.(?:invoke|on|removeListener)\("([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(channels)).toEqual(
-      new Set(["open-external", "get-app-version", "updates:get-status", "updates:check", "updates:install", "updates:status"])
+      new Set([
+        "open-external",
+        "get-app-version",
+        "updates:get-status",
+        "updates:check",
+        "updates:install",
+        "updates:status",
+        "sync:pick-folder",
+        "sync:get-lan-info",
+        "sync:reload",
+        "sync:updated",
+      ])
     );
     expect(preload).not.toMatch(/ipcRenderer\.send\(/);
   });

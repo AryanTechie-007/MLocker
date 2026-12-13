@@ -1,0 +1,51 @@
+package com.medialocker.app
+
+import android.app.Application
+import com.medialocker.app.core.crypto.SyncCredentialStore
+import com.medialocker.app.core.network.LanDiscoveryManager
+import com.medialocker.app.data.backup.ZipBackupManager
+import com.medialocker.app.data.db.MLockerDatabase
+import com.medialocker.app.data.db.MediaRepository
+import com.medialocker.app.data.search.PublicSearchService
+import com.medialocker.app.data.sync.SyncCoordinator
+
+class MLockerApp : Application() {
+    lateinit var database: MLockerDatabase
+        private set
+    lateinit var credentialStore: SyncCredentialStore
+        private set
+    lateinit var repository: MediaRepository
+        private set
+    lateinit var discoveryManager: LanDiscoveryManager
+        private set
+    lateinit var syncCoordinator: SyncCoordinator
+        private set
+    lateinit var searchService: PublicSearchService
+        private set
+    lateinit var backupManager: ZipBackupManager
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        database = MLockerDatabase.getInstance(this)
+        credentialStore = SyncCredentialStore(this)
+        discoveryManager = LanDiscoveryManager(this)
+        searchService = PublicSearchService()
+
+        repository = MediaRepository(
+            db = database,
+            onLocalChange = {
+                if (::syncCoordinator.isInitialized) {
+                    syncCoordinator.scheduleImmediateSyncSoon()
+                }
+            },
+        )
+        syncCoordinator = SyncCoordinator(
+            context = this,
+            credentialStore = credentialStore,
+            repository = repository,
+            discoveryManager = discoveryManager,
+        )
+        backupManager = ZipBackupManager(this, database, repository)
+    }
+}

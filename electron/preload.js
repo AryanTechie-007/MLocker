@@ -17,4 +17,15 @@ contextBridge.exposeInMainWorld("electronAPI", {
       return () => ipcRenderer.removeListener("updates:status", listener);
     },
   },
+  sync: {
+    pickFolder: () => ipcRenderer.invoke("sync:pick-folder"),
+    getLanInfo: () => ipcRenderer.invoke("sync:get-lan-info"),
+    reload: (opts) => ipcRenderer.invoke("sync:reload", opts),
+    onUpdated: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on("sync:updated", listener);
+      return () => ipcRenderer.removeListener("sync:updated", listener);
+    },
+  },
 });

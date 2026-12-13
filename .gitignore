@@ -40,6 +40,7 @@ yarn-error.log*
 *.db-wal
 *.db-shm
 *.bak
+/prisma/backups/
 
 # vercel
 .vercel
@@ -53,3 +54,13 @@ next-env.d.ts
 
 # bundled at build time by scripts/bundle-updater.mjs
 /electron/vendor/
+
+# Android app build & local SDK config
+/android/.gradle/
+/android/build/
+/android/*/build/
+/android/local.properties
+/android/**/*.apk
+/android/**/*.aab
+/android/**/*.jks
+/android/**/*.keystore

@@ -20,6 +20,7 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 - **Tracked-Time Stats**: A calendar of observed active time, weekly totals, streaks and your most-tracked titles.
 - **Import from Letterboxd, Goodreads and MyAnimeList**: Drop in their export files; covers and details are filled in afterwards from the free catalogues.
 - **Recommendations**: Suggestions drawn from the genres you rate highly, using the same key-free catalogues as search.
+- **Android Companion & Local-Only 1+2 Mobile Sync**: Native Kotlin + Jetpack Compose Android app in [`android/`](android/) with Room SQLite storage, QR code pairing, SPKI-pinned LAN TLS + mDNS instant Wi-Fi sync, and optional AES-256-GCM `.mlsync` Syncthing folder deltas (zero central cloud server).
 - **Browser Extension (Chromium)**: Counts observed active time on the streaming, reading and game sites saved on your titles (with 1-click linking and cross-chapter/tab-title matching). See [Browser extension](#browser-extension).
 - **Automatic Updates (desktop)**: The Windows app checks GitHub Releases and installs new versions when you're ready.
 - **100% Local-First SQLite Database**: All data lives locally on your system in SQLite via Prisma ORM — nothing is synced or saved to any remote server.
@@ -30,6 +31,7 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 ## Tech Stack
 
 - **Web Framework**: Next.js 16 (App Router + Webpack)
+- **Android Companion App**: Native Android (Kotlin, Jetpack Compose, Material 3, Room SQLite, OkHttp SPKI pinning, CameraX + ML Kit QR scanner, WorkManager)
 - **Desktop Shell**: Electron 45 + Electron Builder
 - **Database**: SQLite via Prisma Client 6
 - **Auth**: NextAuth v5 (Credentials with bcrypt)
