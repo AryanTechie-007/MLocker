@@ -18,6 +18,7 @@ import {
 import { signOut } from "next-auth/react";
 import { Dialog } from "@/components/ui/Dialog";
 import AppUpdatePanel from "@/components/AppUpdatePanel";
+import DesktopBehaviorPanel from "@/components/DesktopBehaviorPanel";
 import ReminderSettings from "@/components/ReminderSettings";
 import DataBackupPanel from "@/components/DataBackupPanel";
 import PairedDevicesPanel from "@/components/PairedDevicesPanel";
@@ -521,6 +522,8 @@ export default function Navbar() {
             </label>
 
             <ReminderSettings />
+
+            <DesktopBehaviorPanel />
 
             <div
               style={{

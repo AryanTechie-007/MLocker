@@ -255,6 +255,65 @@ export const CreateSessionSchema = z.object({
   supersededSessionId: SafeIdSchema.nullable().optional(),
 });
 
+export const OfflineSessionSyncSchema = z
+  .object({
+    clientSessionId: SafeIdSchema,
+    userMediaId: SafeIdSchema,
+    sourceId: SafeIdSchema.nullable().optional(),
+    startedAt: z
+      .string()
+      .datetime({ message: "Invalid startedAt ISO datetime" }),
+    endedAt: z
+      .string()
+      .datetime({ message: "Invalid endedAt ISO datetime" }),
+    activeSeconds: z
+      .number()
+      .int()
+      .min(0, "Active seconds cannot be negative")
+      .max(43200, "Active seconds cannot exceed 12 hours"),
+    status: z.enum(["active", "paused", "completed"]).default("completed"),
+    closeReason: z
+      .enum(["user_stop", "inactivity_timeout", "max_duration"])
+      .nullable()
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      new Date(data.endedAt).getTime() >= new Date(data.startedAt).getTime(),
+    {
+      message: "endedAt must be greater than or equal to startedAt",
+      path: ["endedAt"],
+    }
+  )
+  .refine(
+    (data) =>
+      new Date(data.endedAt).getTime() <= Date.now() + 5 * 60 * 1000,
+    {
+      message: "endedAt cannot be in the future",
+      path: ["endedAt"],
+    }
+  )
+  .refine(
+    (data) => {
+      const start = new Date(data.startedAt).getTime();
+      const end = new Date(data.endedAt).getTime();
+      const wallClockSeconds = Math.floor((end - start) / 1000);
+      return data.activeSeconds <= wallClockSeconds + 5;
+    },
+    {
+      message:
+        "activeSeconds cannot exceed wall clock duration between startedAt and endedAt",
+      path: ["activeSeconds"],
+    }
+  )
+  .refine(
+    (data) => data.status !== "completed" || data.activeSeconds >= 1,
+    {
+      message: "Completed offline sessions must have at least 1 active second",
+      path: ["activeSeconds"],
+    }
+  );
+
 export const CreateManualSessionSchema = z
   .object({
     userMediaId: SafeIdSchema,
@@ -347,6 +406,7 @@ export const TrackingToggleSchema = z.object({
 
 export type HeartbeatPayload = z.infer<typeof HeartbeatPayloadSchema>;
 export type CreateSessionInput = z.infer<typeof CreateSessionSchema>;
+export type OfflineSessionSyncInput = z.infer<typeof OfflineSessionSyncSchema>;
 export type CreateManualSessionInput = z.infer<
   typeof CreateManualSessionSchema
 >;

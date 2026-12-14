@@ -23,6 +23,7 @@ export const DEVICE_TOKEN_ROUTES = new Set([
   "/api/extension/sources",
   "/api/sessions",
   "/api/sessions/heartbeat",
+  "/api/sessions/offline",
   "/api/local-sync/push",
   "/api/local-sync/pull",
   "/api/local-sync/events",

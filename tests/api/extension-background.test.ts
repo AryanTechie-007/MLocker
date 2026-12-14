@@ -18,6 +18,7 @@ import { POST as pair } from "@/app/api/devices/pair/route";
 import { GET as listSources, POST as linkSource } from "@/app/api/extension/sources/route";
 import { POST as startSession } from "@/app/api/sessions/route";
 import { POST as heartbeat } from "@/app/api/sessions/heartbeat/route";
+import { POST as syncOffline } from "@/app/api/sessions/offline/route";
 
 type Listener = (...args: unknown[]) => unknown;
 const SERVER = "http://localhost:3000";
@@ -77,6 +78,8 @@ async function routeFetch(input: RequestInfo | URL, init?: RequestInit) {
       return startSession(req);
     case "/api/sessions/heartbeat":
       return heartbeat(req);
+    case "/api/sessions/offline":
+      return syncOffline(req);
     default:
       return new Response("{}", { status: 404 });
   }
@@ -292,5 +295,94 @@ describe("extension service worker against the API", () => {
       await prisma.userMedia.deleteMany({ where: { userId: otherUser.id } });
       await prisma.user.delete({ where: { id: otherUser.id } });
     }
+  });
+
+  it("buffers sessions offline when Media Locker is closed, exposes matched state, and syncs on reopen", async () => {
+    currentMockUserId = user.id;
+    const codeRes = await createDevice(new Request("http://x/api/devices", { method: "POST", body: "{}" }));
+    const { pairingCode } = await codeRes.json();
+    currentMockUserId = null;
+    const paired = await (await pair(new Request("http://x/api/devices/pair", { method: "POST", body: JSON.stringify({ code: pairingCode }) }))).json();
+
+    const fake = fakeChrome();
+    (globalThis as unknown as { chrome: unknown }).chrome = fake.chrome;
+    let serverReachable = true;
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!serverReachable) {
+        throw new TypeError("Failed to fetch");
+      }
+      return routeFetch(input, init);
+    }) as typeof fetch;
+    Object.assign(fake.local, { serverUrl: SERVER, token: paired.token, deviceName: "OfflineTest" });
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T14:00:00Z"));
+    vi.resetModules();
+    await import("../../extension/background.js");
+
+    // Load cached sources while app is open, on an untracked tab first.
+    fake.env.url = "https://www.google.com";
+    let status = await fake.message({ type: "paired" });
+    expect(status).toMatchObject({ connected: true, matched: null, current: null });
+    expect(status.sourceCount).toBeGreaterThanOrEqual(1);
+
+    // User closes Media Locker, then visits the tracked Netflix site.
+    serverReachable = false;
+    fake.env.url = "https://www.netflix.com/watch/42";
+    vi.setSystemTime(new Date("2026-12-06T14:00:10Z"));
+    status = await fake.message({ type: "status" });
+    expect(status).toMatchObject({
+      connected: true,
+      appOffline: true,
+      lastError: null,
+      matched: { userMediaId: media.id, title: "Dark", domain: "netflix.com" },
+      current: { offline: true, userMediaId: media.id, title: "Dark", status: "active", activeSeconds: 0 },
+    });
+    expect(fake.badge.text).toBe("ON");
+
+    // Accumulate 30s offline across two ticks.
+    vi.setSystemTime(new Date("2026-12-06T14:00:25Z"));
+    status = await fake.message({ type: "status" });
+    expect(status.current).toMatchObject({ offline: true, activeSeconds: 15 });
+
+    vi.setSystemTime(new Date("2026-12-06T14:00:40Z"));
+    status = await fake.message({ type: "status" });
+    expect(status.current).toMatchObject({ offline: true, activeSeconds: 30 });
+
+    // User leaves the site and finishes session while app is still closed -> queued in pendingSessions.
+    fake.env.url = "https://www.google.com";
+    status = await fake.message({ type: "stop" });
+    expect(status).toMatchObject({ current: null, pendingCount: 1, appOffline: true });
+
+    // Start another offline session, then reopen Media Locker while actively watching!
+    fake.env.url = "https://www.netflix.com/watch/42";
+    vi.setSystemTime(new Date("2026-12-06T14:01:00Z"));
+    status = await fake.message({ type: "status" });
+    expect(status.current).toMatchObject({ offline: true, activeSeconds: 0 });
+    vi.setSystemTime(new Date("2026-12-06T14:01:15Z"));
+    status = await fake.message({ type: "status" });
+    expect(status.current).toMatchObject({ offline: true, activeSeconds: 15 });
+
+    serverReachable = true;
+    vi.setSystemTime(new Date("2026-12-06T14:01:20Z"));
+    status = await fake.message({ type: "status", forceSync: true });
+    expect(status).toMatchObject({
+      appOffline: false,
+      pendingCount: 0,
+      lastError: null,
+      current: { offline: false, status: "active", activeSeconds: 15 },
+    });
+
+    // Next live heartbeat advances the promoted session seamlessly.
+    vi.setSystemTime(new Date("2026-12-06T14:01:35Z"));
+    status = await fake.message({ type: "status" });
+    expect(status.current).toMatchObject({ offline: false, seq: 1, activeSeconds: 30 });
+    await fake.message({ type: "stop" });
+
+    const completedSessions = await prisma.activitySession.findMany({
+      where: { userId: user.id, userMediaId: media.id, status: "completed" },
+      orderBy: { startedAt: "asc" },
+    });
+    expect(completedSessions.some((s) => s.activeSeconds === 30)).toBe(true);
   });
 });

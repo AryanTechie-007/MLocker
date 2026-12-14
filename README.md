@@ -151,5 +151,5 @@ The extension in [`extension/`](extension/) is a Manifest V3 companion for Chrom
 - **Pair:** in Media Locker open **Settings → Browser extension → Pair a browser**, then enter the address and the one-time code in the extension's settings. The code works once and expires after 10 minutes.
 - **Sites:** the extension only asks for access to the sites saved as links on your titles, and only when you allow it. It never reads page content, keystrokes or your browsing history, and URLs of other sites are never stored or sent.
 - **Control:** pause tracking from the toolbar popup, or remove the browser in Media Locker's settings, which stops its token immediately.
-- **Desktop app:** the extension talks to the local Media Locker at `http://127.0.0.1:<port>`, so the app needs to be running.
+- **Desktop app & offline queue:** closing the desktop window minimizes Media Locker to the system tray by default so live tracking and mobile sync stay active. If Media Locker is fully quit or unreachable, the extension buffers active sessions locally and syncs them automatically when the app opens next.
 

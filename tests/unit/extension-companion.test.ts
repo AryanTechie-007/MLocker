@@ -13,7 +13,16 @@ import {
   originPatterns,
   normalizeServerUrl,
 } from "../../extension/lib/match.js";
-import { decide, afterEvent, fromStartedSession, PAUSE_STOP_SECONDS } from "../../extension/lib/tracker.js";
+import {
+  decide,
+  afterEvent,
+  fromStartedSession,
+  createOfflineSession,
+  offlinePulseCredit,
+  expireStaleOfflineSession,
+  stepOffline,
+  PAUSE_STOP_SECONDS,
+} from "../../extension/lib/tracker.js";
 import { handleProxyRequest } from "@/proxy";
 import { normalizePairingCode, newPairingCode, newDeviceToken, hashSecret } from "@/lib/device-auth";
 import manifest from "../../extension/manifest.json";
@@ -227,6 +236,7 @@ describe("proxy: device token routes", () => {
 
   it("lets a device token through to the tracking routes only", () => {
     expect(handleProxyRequest(req("/api/sessions/heartbeat", token)).status).toBe(200);
+    expect(handleProxyRequest(req("/api/sessions/offline", token)).status).toBe(200);
     expect(handleProxyRequest(req("/api/extension/sources", token)).status).toBe(200);
     expect(handleProxyRequest(req("/api/media", token)).status).toBe(401);
     expect(handleProxyRequest(req("/api/data/export", token)).status).toBe(401);
@@ -237,5 +247,72 @@ describe("proxy: device token routes", () => {
   it("leaves pairing reachable without sign-in", () => {
     expect(handleProxyRequest(req("/api/devices/pair")).status).toBe(200);
     expect(handleProxyRequest(req("/api/devices")).status).toBe(401);
+  });
+});
+
+describe("extension: offline queue state machine", () => {
+  const match = { sourceId: "s1", userMediaId: "m1", title: "Show" };
+  const other = { sourceId: "s2", userMediaId: "m2", title: "Other" };
+  const base = { now: 100_000, ready: true, paused: false, trackingEnabled: true, focused: true, idleState: "active", match };
+
+  it("buffers active time offline, enforces 45s active-gap cutoff, and seals on switch", () => {
+    let seq = 0;
+    const makeId = () => `off-${++seq}`;
+    let res = stepOffline(null, base, makeId);
+    expect(res.current).toMatchObject({ offline: true, clientSessionId: "off-1", activeSeconds: 0, status: "active" });
+    expect(res.finalized).toEqual([]);
+
+    // 15s tick: +15s
+    res = stepOffline(res.current, { ...base, now: 115_000 }, makeId);
+    expect(res.current?.activeSeconds).toBe(15);
+
+    // 50s gap (> 45s MAX_ACTIVE_GAP_SECONDS): credits 0s, advances lastPulseAt
+    res = stepOffline(res.current, { ...base, now: 165_000 }, makeId);
+    expect(res.current?.activeSeconds).toBe(15);
+    expect(res.current?.lastPulseAt).toBe(165_000);
+
+    // Switch to another title after 15s: finalizes first session (30s) and starts new one
+    res = stepOffline(res.current, { ...base, now: 180_000, match: other }, makeId);
+    expect(res.finalized).toHaveLength(1);
+    expect(res.finalized[0]).toMatchObject({
+      clientSessionId: "off-1",
+      userMediaId: "m1",
+      activeSeconds: 30,
+      status: "completed",
+      closeReason: "user_stop",
+    });
+    expect(res.current).toMatchObject({ clientSessionId: "off-2", userMediaId: "m2", activeSeconds: 0 });
+  });
+
+  it("closes abandoned active sessions after 300s without pausing live active sessions", () => {
+    const s = createOfflineSession(match, 100_000, 30, "off-a");
+    expect(offlinePulseCredit(s, 115_000)).toBe(15);
+    expect(expireStaleOfflineSession(s, 115_000)).toMatchObject({ current: s, finalized: null });
+
+    const expired = expireStaleOfflineSession(s, 100_000 + 305_000);
+    expect(expired.current).toBeNull();
+    expect(expired.finalized).toMatchObject({
+      clientSessionId: "off-a",
+      activeSeconds: 30,
+      closeReason: "inactivity_timeout",
+    });
+  });
+
+  it("pauses offline, resumes within 280s, and seals after 280s", () => {
+    let res = stepOffline(
+      createOfflineSession(match, 100_000, 45, "off-p"),
+      { ...base, now: 115_000, focused: false },
+      () => "x"
+    );
+    expect(res.current).toMatchObject({ status: "paused", activeSeconds: 60 });
+
+    res = stepOffline(res.current, { ...base, now: 115_000 + (PAUSE_STOP_SECONDS + 1) * 1000, focused: false }, () => "x");
+    expect(res.current).toBeNull();
+    expect(res.finalized).toHaveLength(1);
+    expect(res.finalized[0]).toMatchObject({
+      clientSessionId: "off-p",
+      activeSeconds: 60,
+      closeReason: "inactivity_timeout",
+    });
   });
 });

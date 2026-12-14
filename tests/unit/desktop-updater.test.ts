@@ -159,7 +159,7 @@ describe("auto-update release configuration", () => {
     expect(readFileSync(path.join(root, "scripts/after-pack.cjs"), "utf8")).toContain("electron-updater.js");
   });
 
-  it("exposes only fixed update and sync channels to the page", () => {
+  it("exposes only fixed update, sync, and desktop channels to the page", () => {
     const preload = readFileSync(path.join(root, "electron/preload.js"), "utf8");
     const channels = [...preload.matchAll(/ipcRenderer\.(?:invoke|on|removeListener)\("([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(channels)).toEqual(
@@ -174,6 +174,9 @@ describe("auto-update release configuration", () => {
         "sync:get-lan-info",
         "sync:reload",
         "sync:updated",
+        "desktop:get-preferences",
+        "desktop:set-preferences",
+        "desktop:preferences-changed",
       ])
     );
     expect(preload).not.toMatch(/ipcRenderer\.send\(/);

@@ -31,6 +31,7 @@ Supported: Chrome, Edge, Brave and other Chromium browsers, version 120 or later
   3. The toolbar popup's manual picker as a fallback.
 - Restarting the browser or the extension picks the open session back up
   instead of starting a duplicate.
+- **Offline buffering:** If the Media Locker desktop app isn't open (or is temporarily unreachable), active sessions on your already-saved sites buffer locally in `chrome.storage.local` and sync automatically as soon as Media Locker is running again.
 
 ## Privacy
 

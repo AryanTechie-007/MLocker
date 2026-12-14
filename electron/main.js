@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, Menu, dialog } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, Menu, dialog, Tray, nativeImage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -8,6 +8,8 @@ const { initializeDatabase, shutdownDatabase } = require("./database");
 const { performShutdownSequence } = require("./shutdown");
 const { createUpdateController } = require("./updater");
 const { createDesktopSyncController } = require("./sync-server");
+const { createDesktopPrefsStore, validateDesktopPrefsPatch } = require("./desktop-prefs");
+const { createTrayController } = require("./tray");
 
 // Auto-updates from GitHub Releases. Only active in the packaged app; the
 // library is bundled to a single file by scripts/bundle-updater.mjs.
@@ -31,13 +33,62 @@ if (!gotTheLock) {
 }
 
 const isDev = process.env.NODE_ENV === "development" || !app.isPackaged;
+const isTestMode = process.env.MLOCKER_TEST_MODE === "1" || process.argv.includes("--test-mode");
 let mainWindow = null;
 let nextServer = null;
 let currentAppUrl = null;
 let databaseConfig = null;
 let syncController = null;
+let desktopPrefsStore = null;
+let trayController = null;
 const lanBridgeSecret = crypto.randomBytes(32).toString("hex");
 process.env.MLOCKER_LAN_BRIDGE_SECRET = lanBridgeSecret;
+
+function getPrefsStore() {
+  if (!desktopPrefsStore) {
+    desktopPrefsStore = createDesktopPrefsStore(app.getPath("userData"));
+  }
+  return desktopPrefsStore;
+}
+
+function serializeDesktopPrefs(prefs) {
+  return {
+    closeToTray: Boolean(prefs.closeToTray),
+    openAtLogin: Boolean(prefs.openAtLogin),
+    isPackaged: Boolean(app.isPackaged),
+  };
+}
+
+function broadcastDesktopPrefs(prefs) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("desktop:preferences-changed", serializeDesktopPrefs(prefs));
+  }
+}
+
+function applyDesktopPrefsUpdate(rawPatch, { fromRenderer = false } = {}) {
+  const validated = validateDesktopPrefsPatch(rawPatch);
+  if (!validated) {
+    throw new Error("Invalid desktop preferences payload");
+  }
+  const safePatch = fromRenderer
+    ? {
+        ...(validated.closeToTray !== undefined ? { closeToTray: validated.closeToTray } : {}),
+        ...(validated.openAtLogin !== undefined ? { openAtLogin: validated.openAtLogin } : {}),
+      }
+    : validated;
+
+  const next = getPrefsStore().update(safePatch);
+  if (Object.prototype.hasOwnProperty.call(safePatch, "openAtLogin") && app.isPackaged && !isTestMode) {
+    try {
+      app.setLoginItemSettings({ openAtLogin: next.openAtLogin });
+    } catch (err) {
+      console.warn("[Media Locker] Could not update login item setting:", err?.message || err);
+    }
+  }
+  trayController?.rebuildMenu();
+  broadcastDesktopPrefs(next);
+  return next;
+}
 
 /**
  * Initializes SQLite database lifecycle, WAL configuration, and migrations
@@ -219,6 +270,10 @@ function createMainWindow(targetUrl) {
 
   mainWindow.loadURL(targetUrl);
 
+  mainWindow.on("close", (event) => {
+    trayController?.handleWindowClose(event, mainWindow);
+  });
+
   mainWindow.on("closed", () => {
     mainWindow = null;
   });
@@ -337,12 +392,24 @@ ipcMain.handle("sync:reload", async (_event, opts) => {
   const forceLanStart = Boolean(opts && typeof opts === "object" && opts.forceLanStart);
   return syncController.reload({ forceLanStart });
 });
+ipcMain.handle("desktop:get-preferences", () => serializeDesktopPrefs(getPrefsStore().load()));
+ipcMain.handle("desktop:set-preferences", (_event, patch) => {
+  const next = applyDesktopPrefsUpdate(patch, { fromRenderer: true });
+  return serializeDesktopPrefs(next);
+});
 
 // Second instance focus
 app.on("second-instance", () => {
+  if (trayController) {
+    trayController.showAndFocusWindow();
+    return;
+  }
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
     mainWindow.focus();
+  } else if (currentAppUrl) {
+    createMainWindow(currentAppUrl);
   }
 });
 
@@ -392,8 +459,39 @@ app.whenReady().then(async () => {
     }
 
     createMainWindow(targetUrl);
+    const trayIconPath = path.join(
+      __dirname,
+      "assets",
+      process.platform === "win32" ? "icon.ico" : "icon.png"
+    );
+    trayController = createTrayController({
+      app,
+      Tray,
+      Menu,
+      nativeImage,
+      iconPath: trayIconPath,
+      getWindow: () => mainWindow,
+      ensureWindow: () => {
+        if (currentAppUrl && (!mainWindow || mainWindow.isDestroyed())) {
+          createMainWindow(currentAppUrl);
+        }
+      },
+      getPrefs: () => getPrefsStore().load(),
+      updatePrefs: (patch) => applyDesktopPrefsUpdate(patch),
+      onPrefsChanged: (next) => broadcastDesktopPrefs(next),
+      disabled: isTestMode,
+      logger: (...args) => console.log(...args),
+    });
+    trayController.init();
+    if (app.isPackaged && !isTestMode && getPrefsStore().load().openAtLogin) {
+      try {
+        app.setLoginItemSettings({ openAtLogin: true });
+      } catch (err) {
+        console.warn("[Media Locker] Could not apply login item setting:", err?.message || err);
+      }
+    }
     updates.start();
-    if (!process.env.MLOCKER_TEST_MODE && !process.argv.includes("--test-mode")) {
+    if (!isTestMode) {
       syncController = createDesktopSyncController({
         userDataDir: app.getPath("userData"),
         getDbPath: () => databaseConfig && databaseConfig.dbPath,
@@ -418,12 +516,14 @@ app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0 && currentAppUrl) {
       createMainWindow(currentAppUrl);
+    } else if (trayController) {
+      trayController.showAndFocusWindow();
     }
   });
 });
 
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") {
+  if (process.platform !== "darwin" && !trayController?.isActive()) {
     app.quit();
   }
 });
@@ -431,6 +531,7 @@ app.on("window-all-closed", () => {
 let isQuitting = false;
 
 app.on("before-quit", async (event) => {
+  trayController?.markQuitting();
   if (isQuitting) return;
   event.preventDefault();
   isQuitting = true;
@@ -450,6 +551,7 @@ app.on("before-quit", async (event) => {
   } catch (err) {
     console.error("[Media Locker] Error during graceful shutdown:", err);
   } finally {
+    trayController?.destroy();
     updates.stop();
     // A downloaded update installs now that the database is closed; the
     // installer's own quit then ends the app.

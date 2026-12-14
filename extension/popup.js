@@ -53,24 +53,65 @@ function render(s) {
   const c = s.current;
   let dot = "";
   let state = "Not on a tracked site";
+  let nowText = c ? c.title : "";
+  let timeText = `${s.siteCount} saved site${s.siteCount === 1 ? "" : "s"}`;
+
   if (s.paused) {
     state = "Tracking paused";
+    if (s.matched) nowText = s.matched.title;
   } else if (!s.trackingEnabled) {
     state = "Session tracking is turned off in Media Locker settings";
     dot = "warn";
+    if (s.matched) nowText = s.matched.title;
   } else if (c && c.status === "active") {
-    state = "Tracking";
-    dot = "on";
+    state = c.offline ? "Tracking offline (queued)" : "Tracking";
+    dot = c.offline ? "warn" : "on";
+    timeText = c.offline
+      ? `${formatSeconds(c.activeSeconds)} buffered · will sync when Media Locker opens`
+      : `${formatSeconds(c.activeSeconds)} this session`;
   } else if (c) {
-    state = "Paused (tab not in front, window not focused or you're idle)";
+    state = c.offline
+      ? "Paused offline (tab not in front, window not focused or you're idle)"
+      : "Paused (tab not in front, window not focused or you're idle)";
     dot = "warn";
+    timeText = c.offline
+      ? `${formatSeconds(c.activeSeconds)} buffered · will sync when Media Locker opens`
+      : `${formatSeconds(c.activeSeconds)} this session`;
+  } else if (s.ambiguous) {
+    state = "Choose which title you're on";
+    dot = "warn";
+    nowText = s.ambiguous.domain;
+  } else if (s.matched) {
+    nowText = s.matched.title;
+    if (!s.sitesGranted) {
+      state = "Allow access below to track";
+      dot = "warn";
+    } else if (s.appOffline || s.lastError) {
+      state = "Media Locker isn't open";
+      dot = "bad";
+      timeText = "Tracking starts once Media Locker is open or window is focused";
+    } else {
+      state = "Tracked site ready (window not focused or idle)";
+      dot = "warn";
+    }
+  } else if (s.appOffline) {
+    timeText = `${s.siteCount} saved site${s.siteCount === 1 ? "" : "s"} · Media Locker closed (offline queue active)`;
   }
+
   $("dot").className = `dot ${dot}`;
   $("state").textContent = state;
-  $("now").textContent = c ? c.title : "";
-  $("time").textContent = c ? `${formatSeconds(c.activeSeconds)} this session` : `${s.siteCount} saved site${s.siteCount === 1 ? "" : "s"}`;
+  $("now").textContent = nowText;
+  $("time").textContent = timeText;
   $("pause").textContent = s.paused ? "Resume tracking" : "Pause tracking";
   $("stop").hidden = !c;
+
+  const pendingCount = Number(s.pendingCount) || 0;
+  $("pending").hidden = pendingCount === 0;
+  if (pendingCount > 0) {
+    $("pending-text").textContent = s.appOffline
+      ? `${pendingCount} offline session${pendingCount === 1 ? "" : "s"} queued — will sync automatically when Media Locker opens.`
+      : `${pendingCount} offline session${pendingCount === 1 ? "" : "s"} waiting to sync.`;
+  }
 
   $("choose").hidden = !s.ambiguous;
   if (s.ambiguous) {
@@ -88,9 +129,9 @@ function render(s) {
 
   const canLinkTab = Boolean(s.activeTab && s.activeTab.url);
   const titles = Array.isArray(s.libraryTitles) ? s.libraryTitles : [];
-  const defaultLinkOpen = canLinkTab && !c && !s.ambiguous;
+  const defaultLinkOpen = canLinkTab && !c && !s.ambiguous && !s.matched;
   const showLinkPanel = canLinkTab && (defaultLinkOpen || linkPanelExpanded);
-  $("link-toggle-row").hidden = !canLinkTab || !c || showLinkPanel;
+  $("link-toggle-row").hidden = !canLinkTab || (!c && !s.matched) || showLinkPanel;
   $("link").hidden = !showLinkPanel;
   $("link-cancel").hidden = defaultLinkOpen;
   if (showLinkPanel) {
@@ -107,14 +148,22 @@ function render(s) {
   $("error").textContent = s.lastError || "";
 }
 
-async function refresh() {
-  render(await send({ type: "status" }));
+async function refresh(forceSync = false) {
+  render(await send({ type: "status", forceSync }));
 }
 
 $("settings").addEventListener("click", () => chrome.runtime.openOptionsPage());
 $("connect").addEventListener("click", () => chrome.runtime.openOptionsPage());
 $("pause").addEventListener("click", async () => render(await send({ type: "setPaused", paused: !latest.paused })));
 $("stop").addEventListener("click", async () => render(await send({ type: "stop" })));
+$("sync-now").addEventListener("click", async () => {
+  $("sync-now").disabled = true;
+  try {
+    render(await send({ type: "sync" }));
+  } finally {
+    $("sync-now").disabled = false;
+  }
+});
 $("choose-save").addEventListener("click", async () => {
   if (!latest || !latest.ambiguous) return;
   render(await send({ type: "choose", domain: latest.ambiguous.domain, userMediaId: $("choose-select").value }));
@@ -163,8 +212,8 @@ $("link-save").addEventListener("click", () => {
 });
 $("grant-button").addEventListener("click", () => {
   // Must be called straight from the click for Chrome to show the prompt.
-  chrome.permissions.request({ origins: latest.origins }).then(refresh);
+  chrome.permissions.request({ origins: latest.origins }).then(() => refresh(true));
 });
 
-refresh();
-setInterval(refresh, 5000);
+refresh(true);
+setInterval(() => refresh(false), 5000);

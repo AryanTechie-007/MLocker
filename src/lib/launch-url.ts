@@ -17,6 +17,12 @@ export interface DesktopLanSyncInfo {
   pin: string;
 }
 
+export interface DesktopPreferences {
+  closeToTray: boolean;
+  openAtLogin: boolean;
+  isPackaged: boolean;
+}
+
 declare global {
   interface Window {
     electronAPI?: {
@@ -35,6 +41,13 @@ declare global {
         getLanInfo: () => Promise<DesktopLanSyncInfo | null>;
         reload: (opts?: { forceLanStart?: boolean }) => Promise<DesktopLanSyncInfo | null>;
         onUpdated: (callback: (payload: { source: string }) => void) => () => void;
+      };
+      desktop?: {
+        getPreferences: () => Promise<DesktopPreferences>;
+        setPreferences: (
+          patch: Partial<Pick<DesktopPreferences, "closeToTray" | "openAtLogin">>
+        ) => Promise<DesktopPreferences>;
+        onPreferencesChanged: (callback: (prefs: DesktopPreferences) => void) => () => void;
       };
     };
   }

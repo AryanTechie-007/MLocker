@@ -28,4 +28,14 @@ contextBridge.exposeInMainWorld("electronAPI", {
       return () => ipcRenderer.removeListener("sync:updated", listener);
     },
   },
+  desktop: {
+    getPreferences: () => ipcRenderer.invoke("desktop:get-preferences"),
+    setPreferences: (patch) => ipcRenderer.invoke("desktop:set-preferences", patch),
+    onPreferencesChanged: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      const listener = (_event, prefs) => callback(prefs);
+      ipcRenderer.on("desktop:preferences-changed", listener);
+      return () => ipcRenderer.removeListener("desktop:preferences-changed", listener);
+    },
+  },
 });
