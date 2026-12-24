@@ -189,6 +189,30 @@ describe("Ecosystem pure domain modules", () => {
     expect(ov.onHoldCount).toBe(1);
     expect(ov.estimatedTotalHours).toBeGreaterThan(0);
     expect(ov.suggestedNext?.id).toBe("m3");
+
+    // Regression: "Survival Horror" must NOT return an unrelated Action/Drama sci-fi show
+    const realBacklog = [
+      { ...SAMPLE_ITEMS[2], id: "sg", title: "Supergirl", mediaType: "tv", status: "plan_to_consume", genres: ["Drama", "Action", "Science-Fiction"], overview: "DC Comics superhero drama" },
+      { ...SAMPLE_ITEMS[2], id: "dmc", title: "Devil May Cry", mediaType: "tv", status: "plan_to_consume", genres: ["Action", "Fantasy", "Horror"], overview: "Demon hunter vs gates of Hell" },
+      { ...SAMPLE_ITEMS[2], id: "tlou2", title: "The Last of Us Part II", mediaType: "game", status: "plan_to_consume", genres: ["Action", "Adventure"], overview: "Roguelike survival experience" },
+      { ...SAMPLE_ITEMS[2], id: "fs", title: "Fear Street: Prom Queen", mediaType: "movie", status: "plan_to_consume", genres: ["Film"], overview: "American slasher film" },
+    ];
+    const horrorPick = buildBacklogOverview(realBacklog, 3600, { mood: "Survival Horror", maxMinutes: 80 * 60 });
+    expect(horrorPick.suggestedNext?.id).not.toBe("sg");
+    expect(horrorPick.smartQueue.some((i) => i.id === "sg")).toBe(false);
+    expect(horrorPick.smartQueue.some((i) => i.id === "dmc")).toBe(true);
+    expect(horrorPick.smartQueue.some((i) => i.id === "tlou2")).toBe(true);
+    expect(horrorPick.smartQueue.some((i) => i.id === "fs")).toBe(true);
+
+    // Regression: Action (top) + Drama + Adventure must pick The Odyssey Seeker, not The Heartfelt Collector
+    const actionProfile = buildTasteProfile([
+      ...Array.from({ length: 10 }, (_, i) => ({ ...SAMPLE_ITEMS[0], id: `a-${i}`, genres: ["Action"] })),
+      ...Array.from({ length: 6 }, (_, i) => ({ ...SAMPLE_ITEMS[0], id: `d-${i}`, genres: ["Drama"] })),
+      ...Array.from({ length: 5 }, (_, i) => ({ ...SAMPLE_ITEMS[0], id: `v-${i}`, genres: ["Adventure"] })),
+    ]);
+    expect(actionProfile.archetype.name).toBe("The Odyssey Seeker");
+    expect(actionProfile.genreDna[0].sharePercent).toBeLessThan(100);
+    expect(actionProfile.genreDna[0].barPercent).toBe(100);
   });
 
   it("exports valid RFC 5545 ICS calendar", () => {

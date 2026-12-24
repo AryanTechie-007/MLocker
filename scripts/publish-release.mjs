@@ -32,8 +32,9 @@ const headers = {
 const releaseNotes = [
   `## Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
   "",
-  "### New in v1.4.2:",
-  "- **Change Username & Password in Settings:** Update your username and password directly inside **Settings** while staying signed in (current password required to change password; existing session JWT stays valid because your account ID never changes).",
+  "### New in v1.4.3:",
+  "- **Fixed Taste Profile Archetype & Genre Share Math:** Weighted archetype scoring replaces first-match rule order (plus true `%` genre share and engagement-weighted favourite medium).",
+  "- **Fixed Backlog Mood & Keyword Filtering:** Typing queries like `Survival Horror` now scores exact phrases, genres, titles, and overviews, removes fake quick-win bias for unknown-length TV shows, and shows honest empty states when nothing matches.",
   "- **Backward Compatible:** Existing accounts retain all library titles, collections, sessions, and paired devices; legacy API callers passing email still work cleanly.",
   "- **Includes Everything from v1.3.0:** Android 1+2+3+4 tracking suite + Home Widget, Wrapped, Taste Profile, Discovery, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, `Ctrl+K`, and Universal Imports.",
   "",

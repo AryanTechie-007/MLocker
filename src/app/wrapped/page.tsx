@@ -171,7 +171,7 @@ export default function WrappedPage() {
                   <span style={{ color: "var(--accent)", fontFamily: "var(--font-mono)" }}>{g.sharePercent}%</span>
                 </div>
                 <div style={{ height: "5px", background: "var(--border-subtle)", borderRadius: "4px", overflow: "hidden" }}>
-                  <div style={{ width: `${g.sharePercent}%`, height: "100%", background: "var(--accent)" }} />
+                  <div style={{ width: `${g.barPercent}%`, height: "100%", background: "var(--accent)" }} />
                 </div>
               </div>
             ))}

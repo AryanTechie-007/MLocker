@@ -23,7 +23,10 @@ export interface TasteSourceItem {
 export interface GenreDnaEntry {
   key: string;
   label: string;
+  /** Honest share of total weighted genre footprint (sums to ~100% across all genres). */
   sharePercent: number;
+  /** Bar width normalized to the #1 genre so top bar fills visually. */
+  barPercent: number;
   weight: number;
   count: number;
 }
@@ -94,33 +97,9 @@ function titleCase(key: string): string {
   return key.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
-const ARCHETYPE_RULES: { match: (top: Set<string>, favMedium: string | null, total: number, completedRatio: number) => boolean; archetype: TasteArchetype }[] = [
+const ARCHETYPE_SCORERS: { keywords: string[]; archetype: TasteArchetype }[] = [
   {
-    match: (top) => top.has("science fiction") || top.has("cyberpunk") || top.has("fantasy"),
-    archetype: {
-      name: "The Worldbuilder",
-      tagline: "Drawn to vast universes and imaginative storytelling.",
-      description: "You gravitate toward immersive fictional worlds, layered lore, and stories that reimagine reality.",
-    },
-  },
-  {
-    match: (top) => top.has("psychological") || top.has("thriller") || top.has("mystery"),
-    archetype: {
-      name: "The Mind Detective",
-      tagline: "Obsessed with tension, twists, and moral grey areas.",
-      description: "You enjoy slow-burn suspense, unreliable perspectives, and narratives that keep you guessing.",
-    },
-  },
-  {
-    match: (top) => top.has("romance") || top.has("slice of life") || top.has("drama"),
-    archetype: {
-      name: "The Heartfelt Collector",
-      tagline: "Driven by emotion, relationships, and human stories.",
-      description: "You value character growth, memorable bonds, and stories that linger long after the credits roll.",
-    },
-  },
-  {
-    match: (top) => top.has("action") || top.has("adventure") || top.has("rpg"),
+    keywords: ["action", "adventure", "rpg", "shooter", "fighting", "racing", "sports", "martial arts"],
     archetype: {
       name: "The Odyssey Seeker",
       tagline: "Always chasing momentum, stakes, and grand journeys.",
@@ -128,14 +107,52 @@ const ARCHETYPE_RULES: { match: (top: Set<string>, favMedium: string | null, tot
     },
   },
   {
-    match: (_top, _m, total, completedRatio) => total >= 15 && completedRatio >= 0.75,
+    keywords: ["science fiction", "cyberpunk", "fantasy", "space", "mecha", "dystopian"],
     archetype: {
-      name: "The Completionist",
-      tagline: "Committed from episode one to the final page.",
-      description: "Few titles escape unfinished — your library reads like a disciplined, deeply curated archive.",
+      name: "The Worldbuilder",
+      tagline: "Drawn to vast universes and imaginative storytelling.",
+      description: "You gravitate toward immersive fictional worlds, layered lore, and stories that reimagine reality.",
+    },
+  },
+  {
+    keywords: ["psychological", "thriller", "mystery", "crime", "noir", "detective", "espionage"],
+    archetype: {
+      name: "The Mind Detective",
+      tagline: "Obsessed with tension, twists, and moral grey areas.",
+      description: "You enjoy slow-burn suspense, unreliable perspectives, and narratives that keep you guessing.",
+    },
+  },
+  {
+    keywords: ["romance", "slice of life", "drama", "family", "music"],
+    archetype: {
+      name: "The Heartfelt Collector",
+      tagline: "Driven by emotion, relationships, and human stories.",
+      description: "You value character growth, memorable bonds, and stories that linger long after the credits roll.",
+    },
+  },
+  {
+    keywords: ["horror", "supernatural", "survival", "dark fantasy", "slasher"],
+    archetype: {
+      name: "The Night Stalker",
+      tagline: "Drawn to tension, dread, and the supernatural.",
+      description: "Eerie atmospheres, survival stakes, and dark thrills pull you straight back in.",
+    },
+  },
+  {
+    keywords: ["comedy", "parody", "satire", "humor", "humour"],
+    archetype: {
+      name: "The Laugh Track",
+      tagline: "Curating wit, charm, and unforgettable comedic timing.",
+      description: "You love sharp banter, lighthearted escapes, and stories that know how to keep things fun.",
     },
   },
 ];
+
+const COMPLETIONIST_ARCHETYPE: TasteArchetype = {
+  name: "The Completionist",
+  tagline: "Committed from episode one to the final page.",
+  description: "Few titles escape unfinished — your library reads like a disciplined, deeply curated archive.",
+};
 
 const COMPATIBLE_PAIRS: Record<string, string[]> = {
   "science fiction": ["Cyberpunk", "Thriller", "Mystery", "Philosophy"],
@@ -159,7 +176,7 @@ function toQuarter(input: Date | string | null | undefined): string | null {
 export function buildTasteProfile(items: TasteSourceItem[]): TasteProfileResult {
   const genreWeights = new Map<string, number>();
   const genreCounts = new Map<string, number>();
-  const mediumMap = new Map<string, { count: number; ratingSum: number; ratingCount: number }>();
+  const mediumMap = new Map<string, { count: number; weightSum: number; ratingSum: number; ratingCount: number }>();
   const quarterGenres = new Map<string, { count: number; genres: Map<string, number> }>();
 
   let completed = 0;
@@ -171,18 +188,18 @@ export function buildTasteProfile(items: TasteSourceItem[]): TasteProfileResult 
       ratings.push(item.rating);
     }
 
+    const w = Math.max(0.1, itemWeight(item));
     const med = RECOMMENDABLE_TYPES.includes(item.mediaType as RecommendableType)
       ? item.mediaType
       : item.mediaType || "movie";
-    const mEntry = mediumMap.get(med) ?? { count: 0, ratingSum: 0, ratingCount: 0 };
+    const mEntry = mediumMap.get(med) ?? { count: 0, weightSum: 0, ratingSum: 0, ratingCount: 0 };
     mEntry.count += 1;
+    mEntry.weightSum += w;
     if (typeof item.rating === "number" && item.rating > 0) {
       mEntry.ratingSum += item.rating;
       mEntry.ratingCount += 1;
     }
     mediumMap.set(med, mEntry);
-
-    const w = Math.max(0.1, itemWeight(item));
     const qKey = toQuarter(item.endDate ?? item.createdAt);
     const seen = new Set<string>();
     for (const raw of item.genres) {
@@ -205,6 +222,7 @@ export function buildTasteProfile(items: TasteSourceItem[]): TasteProfileResult 
   }
 
   const maxWeight = Math.max(1, ...genreWeights.values());
+  const totalGenreWeight = Math.max(1, [...genreWeights.values()].reduce((s, w) => s + w, 0));
   const genreDna: GenreDnaEntry[] = [...genreWeights.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 8)
@@ -212,13 +230,14 @@ export function buildTasteProfile(items: TasteSourceItem[]): TasteProfileResult 
       key,
       label: titleCase(key),
       weight: Math.round(weight * 10) / 10,
-      sharePercent: Math.min(100, Math.round((weight / maxWeight) * 100)),
+      sharePercent: Math.max(1, Math.round((weight / totalGenreWeight) * 100)),
+      barPercent: Math.min(100, Math.round((weight / maxWeight) * 100)),
       count: genreCounts.get(key) ?? 0,
     }));
 
   const total = items.length || 1;
   const mediumBreakdown: MediumBreakdownEntry[] = [...mediumMap.entries()]
-    .sort((a, b) => b[1].count - a[1].count)
+    .sort((a, b) => b[1].weightSum - a[1].weightSum || b[1].count - a[1].count)
     .map(([mediaType, v]) => ({
       mediaType,
       count: v.count,
@@ -279,15 +298,33 @@ export function buildTasteProfile(items: TasteSourceItem[]): TasteProfileResult 
     }
   }
 
-  const topThreeKeys = new Set(genreDna.slice(0, 3).map((g) => g.key));
+  // Weighted archetype scoring: sum the actual weights of each archetype's genres
+  // (with an extra boost for the user's #1–#3 genres) instead of first-match order.
   const completedRatio = items.length ? completed / items.length : 0;
-  const matchedArchetype = ARCHETYPE_RULES.find((r) =>
-    r.match(topThreeKeys, favouriteMedium, items.length, completedRatio)
-  )?.archetype ?? {
+  let matchedArchetype: TasteArchetype = {
     name: "The Archivist",
     tagline: "Building an eclectic entertainment life across mediums.",
     description: "Keep adding, rating, and tracking titles to sharpen your personal profile.",
   };
+
+  let bestScore = 0;
+  for (const rule of ARCHETYPE_SCORERS) {
+    let score = 0;
+    for (const [key, weight] of genreWeights.entries()) {
+      if (rule.keywords.some((kw) => key === kw || key.includes(kw))) {
+        const rankIdx = genreDna.findIndex((g) => g.key === key);
+        const rankMultiplier = rankIdx === 0 ? 1.5 : rankIdx === 1 ? 1.25 : rankIdx === 2 ? 1.15 : 1.0;
+        score += weight * rankMultiplier;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      matchedArchetype = rule.archetype;
+    }
+  }
+  if (bestScore === 0 && items.length >= 15 && completedRatio >= 0.75) {
+    matchedArchetype = COMPLETIONIST_ARCHETYPE;
+  }
 
   // Compatible genres not yet dominant
   const existingTop = new Set(genreDna.slice(0, 3).map((g) => g.label.toLowerCase()));

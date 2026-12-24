@@ -47,6 +47,9 @@ export default function BacklogPage() {
               <div style={{ fontSize: "1.5rem", fontWeight: 700, fontFamily: "var(--font-mono)" }}>
                 {ov.estimatedMonthsToClear !== null ? `${ov.estimatedMonthsToClear} mo` : "—"}
               </div>
+              {ov.monthlyPaceHours > 0 && (
+                <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>~{ov.monthlyPaceHours}h/mo tracked</div>
+              )}
             </div>
             <div className="surface-card" style={{ padding: "14px" }}>
               <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Oldest Saved</div>
@@ -73,6 +76,10 @@ export default function BacklogPage() {
                 </div>
                 <Link href={`/media/${ov.suggestedNext.id}`} className="btn-primary btn-sm">Start Now</Link>
               </div>
+            ) : ov.activeQuery ? (
+              <p style={{ color: "var(--text-muted)", margin: 0 }}>
+                No backlog title matched &ldquo;{ov.activeQuery}&rdquo;. Try another keyword, genre, or clear the filter.
+              </p>
             ) : (
               <p style={{ color: "var(--text-muted)", margin: 0 }}>Your backlog is empty — nice work!</p>
             )}

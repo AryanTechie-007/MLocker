@@ -122,8 +122,18 @@ export const CROSS_MEDIUM_BRIDGES: CrossMediumBridge[] = [
 export interface ParsedMoodQuery {
   maxMinutes: number | null;
   moodKeywords: string[];
+  rawTokens: string[];
+  phrase: string;
   mediaTypeHint: string | null;
 }
+
+const QUERY_STOP_WORDS = new Set([
+  "a", "an", "the", "and", "or", "for", "with", "want", "something", "have", "tonight",
+  "today", "now", "me", "my", "to", "of", "in", "on", "is", "are", "i", "that", "like",
+  "movie", "movies", "film", "anime", "manga", "game", "games", "book", "books", "novel",
+  "show", "shows", "tv", "series", "watch", "read", "play", "hour", "hours", "hr", "hrs",
+  "minute", "minutes", "min", "mins", "one", "two", "three", "under", "short", "good",
+]);
 
 const MOOD_SYNONYMS: Record<string, string[]> = {
   atmospheric: ["atmosphere", "atmospheric", "moody", "ambient", "noir", "cyberpunk", "sci-fi", "science fiction", "mystery"],
@@ -131,12 +141,15 @@ const MOOD_SYNONYMS: Record<string, string[]> = {
   futuristic: ["science fiction", "sci-fi", "cyberpunk", "space", "future", "dystopian"],
   cozy: ["slice of life", "comedy", "romance", "heartwarming", "relaxing", "cozy"],
   epic: ["fantasy", "adventure", "war", "saga", "rpg", "action"],
-  scary: ["horror", "supernatural", "thriller", "dark"],
+  scary: ["horror", "supernatural", "thriller", "dark", "slasher", "haunting"],
+  horror: ["horror", "slasher", "supernatural", "haunting", "terror", "zombie", "infected", "thriller", "demon", "evil"],
+  survival: ["survival", "zombie", "infected", "apocalypse", "post-apocalyptic", "outbreak", "roguelike", "thriller", "horror"],
+  "survival horror": ["survival", "horror", "zombie", "infected", "slasher", "haunting", "supernatural", "demon", "evil", "apocalypse"],
   emotional: ["drama", "romance", "melancholy", "tragedy"],
 };
 
 export function parseMoodTimeQuery(query: string): ParsedMoodQuery {
-  const lower = query.toLowerCase();
+  const lower = query.toLowerCase().trim();
   let maxMinutes: number | null = null;
   const hourMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/);
   const minMatch = lower.match(/(\d+)\s*(?:minutes?|mins?|m)\b/);
@@ -146,14 +159,16 @@ export function parseMoodTimeQuery(query: string): ParsedMoodQuery {
   else if (hourMatch) maxMinutes = Math.round(Number(hourMatch[1]) * 60);
   else if (minMatch) maxMinutes = Number(minMatch[1]);
 
-  const moods = new Set<string>();
+  const rawTokens = lower
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !QUERY_STOP_WORDS.has(w) && !/^\d+$/.test(w));
+
+  const moods = new Set<string>(rawTokens);
   for (const [mood, syns] of Object.entries(MOOD_SYNONYMS)) {
     if (lower.includes(mood)) {
       syns.forEach((s) => moods.add(s));
     }
-  }
-  for (const rawWord of ["sci-fi", "cyberpunk", "fantasy", "horror", "comedy", "drama", "mystery", "thriller", "romance", "action", "noir"]) {
-    if (lower.includes(rawWord)) moods.add(rawWord);
   }
 
   let mediaTypeHint: string | null = null;
@@ -164,7 +179,13 @@ export function parseMoodTimeQuery(query: string): ParsedMoodQuery {
   else if (/\bbook|novel|read\b/.test(lower)) mediaTypeHint = "novel";
   else if (/\bshow|tv|series\b/.test(lower)) mediaTypeHint = "tv";
 
-  return { maxMinutes, moodKeywords: [...moods], mediaTypeHint };
+  return {
+    maxMinutes,
+    moodKeywords: [...moods],
+    rawTokens,
+    phrase: rawTokens.join(" "),
+    mediaTypeHint,
+  };
 }
 
 /**
@@ -179,7 +200,7 @@ export function estimateItemHours(item: Pick<DiscoveryItem, "mediaType" | "total
       return Math.round(((remaining * 24) / 60) * 10) / 10;
     }
     case "tv": {
-      const remaining = Math.max(1, (item.totalEpisodes ?? 10) - (item.watchedEpisodes ?? 0));
+      const remaining = Math.max(1, (item.totalEpisodes ?? 16) - (item.watchedEpisodes ?? 0));
       return Math.round(((remaining * 45) / 60) * 10) / 10;
     }
     case "manga": {
