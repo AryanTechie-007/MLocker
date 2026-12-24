@@ -10,6 +10,7 @@ import PairedDevicesPanel from "@/components/PairedDevicesPanel";
 import MobileSyncPanel from "@/components/MobileSyncPanel";
 import EcosystemSettingsPanel from "@/components/EcosystemSettingsPanel";
 import ThemeCustomizationPanel from "@/components/ThemeCustomizationPanel";
+import DuplicateMergePanel from "@/components/DuplicateMergePanel";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { announceTrackingPrefs } from "@/lib/tracking-prefs-event";
@@ -279,6 +280,11 @@ export default function SettingsPage() {
             <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
               <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Your Data & Backups</h2>
               <DataBackupPanel />
+            </section>
+
+            <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Duplicate Merge</h2>
+              <DuplicateMergePanel />
             </section>
 
             <section className="surface-card" style={{ padding: "18px" }}>

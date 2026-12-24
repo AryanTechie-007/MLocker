@@ -1,16 +1,23 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Upload } from "lucide-react";
+import { Download, ImageDown, Upload } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 import { useToast } from "@/components/Toast";
 import type { TasteCompatibilityResult, TasteProfileResult } from "@/lib/domain/taste-profile";
+import type { UserMediaItem } from "@/lib/types";
+import {
+  downloadTasteCardPng,
+  downloadTopTenCardPng,
+  type ShareCardFormat,
+} from "@/lib/share-cards";
 
 export default function TastePage() {
   const { showToast } = useToast();
   const [compat, setCompat] = useState<TasteCompatibilityResult | null>(null);
+  const [exporting, setExporting] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const { data: tasteRes, loading } = useApi<{ profile: TasteProfileResult }>(
@@ -18,7 +25,46 @@ export default function TastePage() {
     []
   );
 
+  const { data: accountRes } = useApi<{ user?: { username?: string | null } }>(
+    (signal) => apiFetch("/api/auth/account", { signal }),
+    []
+  );
+
   const profile = tasteRes?.profile;
+  const username = accountRes?.user?.username ?? null;
+
+  const handleExportTastePng = async (format: ShareCardFormat) => {
+    if (!profile) return;
+    setExporting(`taste-${format}`);
+    try {
+      await downloadTasteCardPng(profile, format, username);
+      showToast(`Saved Taste ${format} PNG`, "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to generate Taste PNG"), "error");
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const handleExportTopTenPng = async (format: ShareCardFormat) => {
+    setExporting(`top10-${format}`);
+    try {
+      const res = await apiFetch<{ items: UserMediaItem[] }>(
+        "/api/media?sortBy=rating&sortOrder=desc&limit=10"
+      );
+      const items = res.items ?? [];
+      if (items.length === 0) {
+        showToast("Add titles to your library before exporting Top 10", "info");
+        return;
+      }
+      await downloadTopTenCardPng(items, format, username);
+      showToast(`Saved Top 10 ${format} PNG`, "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to generate Top 10 PNG"), "error");
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const handleCompareFile = async (file: File | null) => {
     if (!file) return;
@@ -108,6 +154,27 @@ export default function TastePage() {
               </div>
             </div>
           )}
+
+          {/* Shareable PNG Cards */}
+          <div style={{ marginTop: "18px", paddingTop: "16px", borderTop: "1px solid var(--border-subtle)", display: "flex", flexDirection: "column", gap: "10px" }}>
+            <div style={{ fontSize: "0.75rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+              Shareable PNG Cards (Rendered Locally in Active Palette)
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              <button type="button" disabled={exporting !== null} onClick={() => handleExportTastePng("square")} className="btn-primary btn-sm">
+                <ImageDown size={14} /> {exporting === "taste-square" ? "Rendering…" : "Taste Card (Square)"}
+              </button>
+              <button type="button" disabled={exporting !== null} onClick={() => handleExportTastePng("story")} className="btn-secondary btn-sm">
+                <ImageDown size={14} /> {exporting === "taste-story" ? "Rendering…" : "Taste Card (Story)"}
+              </button>
+              <button type="button" disabled={exporting !== null} onClick={() => handleExportTopTenPng("square")} className="btn-secondary btn-sm">
+                <ImageDown size={14} /> {exporting === "top10-square" ? "Rendering…" : "Top 10 Poster (Square)"}
+              </button>
+              <button type="button" disabled={exporting !== null} onClick={() => handleExportTopTenPng("story")} className="btn-secondary btn-sm">
+                <ImageDown size={14} /> {exporting === "top10-story" ? "Rendering…" : "Top 10 Poster (Story)"}
+              </button>
+            </div>
+          </div>
 
           {compat && (
             <div style={{ marginTop: "18px", padding: "14px", borderRadius: "8px", background: "var(--bg-subtle)", border: "1px solid var(--accent-border)" }}>

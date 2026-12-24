@@ -30,15 +30,13 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Midnight Amber Redesign, 5 Palettes & Cinematic Home`,
+  `## Media Locker ${tagName} — Shareable PNG Cards, Onboarding, Duplicate Merge & Swipeable 5s Spotlight`,
   "",
-  "### New in v1.6.0:",
-  "- **5 Selectable Color Palettes (Settings → Customization):** Choose between **Midnight Amber** *(default)*, **Obsidian Blue**, **Forest Noir**, **Burgundy Cinema**, and **Graphite Minimal** on both Desktop/Web and Android APK — saved locally with zero flicker or DB migrations.",
-  "- **Muted Category Colors (70–25–5 Rule):** Subtle category colors for Movies (`#C58B74`), TV (`#8B9FBD`), Anime (`#B99AC7`), Manga (`#C6A675`), Books (`#91A888`), and Games (`#79ABA6`) on badges, progress hairlines, icons, and analytics.",
-  "- **Editorial Spotlight Hero:** Featured `in_progress` carousel with blurred atmospheric poster wash, crisp portrait art, progress bar, direct `Resume`, and quick `+1` on both Desktop/Web and Android.",
-  "- **True Horizontal Snap Carousels:** `.media-shelf` now scrolls smoothly horizontally with edge fade cues and hover chevrons instead of wrapping into tall stacks.",
-  "- **Ambient Detail Backdrops & Card Polish:** Soft blurred poster wash behind Title Detail headers, poster load fade-ins, hairline bottom progress indicators, delayed hover quick-peek metadata, and `prefers-reduced-motion` support.",
-  "- **Interactive Public Landing Page:** Rebuilt `docs/index.html` with live 5-palette switching, tabbed ecosystem preview, and scroll-reveal animations.",
+  "### New in v1.7.0:",
+  "- **Shareable PNG Cards (Taste DNA & Top 10):** Export crisp `1080×1080` Square and `1080×1920` Story PNG cards rendered 100% locally in your active MLocker palette from `/taste` (with CORS-safe poster fallback so exports never break).",
+  "- **First-Run Onboarding Wizard:** New empty libraries open a 3-step setup flow — pick your color palette, import from Letterboxd/MAL/Goodreads/AniList/Steam/CSV/JSON/ZIP, and jump straight into your archive.",
+  "- **Duplicate Merge (`Settings → Duplicate Merge`):** Scans your library for matching titles, lets you choose which entry to keep, and atomically merges progress (max), ratings, reviews, links, collections, journal entries, rating history, and tracked sessions inside a SQLite transaction.",
+  "- **Swipeable 5-Second Spotlight Carousel (Desktop & Android):** Android `MobileSpotlightHero` now uses Compose `HorizontalPager` for smooth finger swiping; both Desktop/Web and Android auto-advance every **5 seconds** like Netflix and pause automatically while hovering, focusing, or dragging.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v9).`,
@@ -93,7 +91,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Midnight Amber Redesign & Cinematic Home`,
+        name: `Media Locker ${tagName} — Shareable Cards, Onboarding & Swipeable Spotlight`,
         body: releaseNotes,
       }),
     });
@@ -107,7 +105,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Midnight Amber Redesign & Cinematic Home`,
+        name: `Media Locker ${tagName} — Shareable Cards, Onboarding & Swipeable Spotlight`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

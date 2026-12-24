@@ -972,6 +972,21 @@ textarea {
   background: var(--accent);
 }
 
+@keyframes spotlightFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spotlight-fade {
+  animation: spotlightFadeIn 0.28s ease-out;
+}
+
 /* Editorial Media Card */
 .media-card {
   display: flex;
@@ -1457,6 +1472,7 @@ textarea {
   .media-card-hover-peek,
   .spotlight-dot,
   .shelf-nav-btn,
+  .spotlight-fade,
   .toast-enter {
     transition: none !important;
     animation: none !important;

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Play, Plus } from "lucide-react";
 import { UserMediaItem } from "@/lib/types";
 import { usePosterFallback } from "@/lib/use-poster-fallback";
@@ -19,15 +19,20 @@ interface SpotlightHeroProps {
   onQuickIncrement: (item: UserMediaItem) => Promise<void> | void;
 }
 
+const AUTO_SLIDE_MS = 5000;
+const SWIPE_THRESHOLD_PX = 45;
+
 export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHeroProps) {
   const slides = items.slice(0, 6);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [incrementing, setIncrementing] = useState(false);
+  const dragStartX = useRef<number | null>(null);
 
   const safeIndex = slides.length > 0 ? index % slides.length : 0;
   const current = slides[safeIndex];
 
+  // Auto-slide every 5 seconds like Netflix; resets cleanly whenever slide changes
   useEffect(() => {
     if (slides.length <= 1 || paused) return;
     if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -35,9 +40,9 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
     }
     const timer = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % slides.length);
-    }, 9000);
+    }, AUTO_SLIDE_MS);
     return () => window.clearInterval(timer);
-  }, [slides.length, paused]);
+  }, [slides.length, paused, safeIndex]);
 
   const poster = usePosterFallback(current?.id ?? "none", current?.posterUrl ?? null);
 
@@ -47,6 +52,34 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
   const catColor = getCategoryColor(mediaType);
   const progress = getMediaProgress(current);
   const incrementSpec = getQuickIncrementSpec(current);
+
+  const goPrev = () => setIndex((prev) => (prev - 1 + slides.length) % slides.length);
+  const goNext = () => setIndex((prev) => (prev + 1) % slides.length);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (slides.length <= 1) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("a, button")) return;
+    dragStartX.current = e.clientX;
+    setPaused(true);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    if (dragStartX.current !== null && slides.length > 1) {
+      const delta = e.clientX - dragStartX.current;
+      if (Math.abs(delta) >= SWIPE_THRESHOLD_PX) {
+        if (delta < 0) goNext();
+        else goPrev();
+      }
+    }
+    dragStartX.current = null;
+    setPaused(false);
+  };
+
+  const handlePointerCancel = () => {
+    dragStartX.current = null;
+    setPaused(false);
+  };
 
   const handleQuick = async () => {
     if (!incrementSpec || incrementing) return;
@@ -62,20 +95,27 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
     <section
       className="spotlight-hero"
       aria-label="Featured title"
+      style={{ touchAction: "pan-y", userSelect: "none" }}
       onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
+      onMouseLeave={() => {
+        dragStartX.current = null;
+        setPaused(false);
+      }}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
     >
       {poster.src && (
-        <div className="spotlight-hero-backdrop" aria-hidden="true">
+        <div key={`bg-${current.id}`} className="spotlight-hero-backdrop spotlight-fade" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={poster.src} alt="" className="spotlight-hero-backdrop-img" />
         </div>
       )}
       <div className="spotlight-hero-scrim" aria-hidden="true" />
 
-      <div className="spotlight-hero-content">
+      <div key={`content-${current.id}`} className="spotlight-hero-content spotlight-fade">
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <span
             style={{
@@ -197,7 +237,7 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
                 type="button"
                 className="card-action-btn"
                 aria-label="Previous featured title"
-                onClick={() => setIndex((prev) => (prev - 1 + slides.length) % slides.length)}
+                onClick={goPrev}
               >
                 <ChevronLeft size={13} />
               </button>
@@ -205,7 +245,7 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
                 type="button"
                 className="card-action-btn"
                 aria-label="Next featured title"
-                onClick={() => setIndex((prev) => (prev + 1) % slides.length)}
+                onClick={goNext}
               >
                 <ChevronRight size={13} />
               </button>
@@ -214,7 +254,12 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
         )}
       </div>
 
-      <Link href={`/media/${current.id}`} className="spotlight-hero-poster" aria-label={`Open ${current.title}`}>
+      <Link
+        key={`poster-${current.id}`}
+        href={`/media/${current.id}`}
+        className="spotlight-hero-poster spotlight-fade"
+        aria-label={`Open ${current.title}`}
+      >
         {poster.src ? (
           <Image
             key={poster.src}
@@ -224,6 +269,7 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
             priority
             sizes="204px"
             style={{ objectFit: "cover" }}
+            draggable={false}
             onError={poster.onError}
           />
         ) : (

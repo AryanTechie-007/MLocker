@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, Play, AlertCircle, Search } from "lucide-react";
 import MediaCard from "@/components/MediaCard";
 import SpotlightHero from "@/components/SpotlightHero";
+import OnboardingWizard from "@/components/OnboardingWizard";
 import UpNextSection from "@/components/UpNextSection";
 import RecommendationsSection from "@/components/RecommendationsSection";
 import AddMediaModal from "@/components/AddMediaModal";
@@ -134,6 +135,10 @@ export default function Dashboard() {
         />
       ) : (
         <>
+          {stats && stats.totalTracked === 0 && (
+            <OnboardingWizard onImported={() => fetchData()} />
+          )}
+
           {(inProgressItems.length > 0 || recentItems.length > 0) && (
             <SpotlightHero
               items={inProgressItems.length > 0 ? inProgressItems : recentItems}
