@@ -31,6 +31,8 @@ export const metadata: Metadata = {
     "Organize and track movies, TV shows, anime, manga, games, and books in a unified personal media archive.",
 };
 
+const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var k='mlocker-theme';var ok={'midnight-amber':1,'obsidian-blue':1,'forest-noir':1,'burgundy-cinema':1,'graphite-minimal':1};var t=localStorage.getItem(k);document.documentElement.dataset.theme=ok[t]?t:'midnight-amber';}catch(e){document.documentElement.dataset.theme='midnight-amber';}})();`;
+
 export default function RootLayout({
   children,
 }: {
@@ -39,8 +41,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="midnight-amber"
+      suppressHydrationWarning
       className={`${manrope.variable} ${inter.variable} ${ibmPlexMono.variable}`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+      </head>
       <body>
         <ToastProvider>
           <AppShell>{children}</AppShell>

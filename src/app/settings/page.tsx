@@ -9,6 +9,7 @@ import DataBackupPanel from "@/components/DataBackupPanel";
 import PairedDevicesPanel from "@/components/PairedDevicesPanel";
 import MobileSyncPanel from "@/components/MobileSyncPanel";
 import EcosystemSettingsPanel from "@/components/EcosystemSettingsPanel";
+import ThemeCustomizationPanel from "@/components/ThemeCustomizationPanel";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { announceTrackingPrefs } from "@/lib/tracking-prefs-event";
@@ -145,7 +146,15 @@ export default function SettingsPage() {
       {loading ? (
         <p style={{ color: "var(--text-muted)" }}>Loading settings...</p>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "18px", alignItems: "start" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
+            <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>
+              Customization
+            </h2>
+            <ThemeCustomizationPanel />
+          </section>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "18px", alignItems: "start" }}>
           {/* Column 1: Account, Tracking & Optional Features */}
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -275,6 +284,7 @@ export default function SettingsPage() {
             <section className="surface-card" style={{ padding: "18px" }}>
               <AppUpdatePanel />
             </section>
+          </div>
           </div>
         </div>
       )}

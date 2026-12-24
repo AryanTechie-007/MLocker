@@ -12,6 +12,7 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -123,14 +125,18 @@ fun StatsScreen(
                     for (t in MediaType.entries) {
                         val count = allMedia.count { it.mediaType == t.wire }
                         val frac = if (total > 0) count.toFloat() / total.toFloat() else 0f
+                        val cColor = categoryColor(t.wire)
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(t.label, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(modifier = Modifier.size(7.dp).background(cColor, RoundedCornerShape(4.dp)))
+                                    Text(t.label, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                                }
                                 Text(count.toString(), color = MLockerColors.TextMain, fontFamily = MonoFamily, fontSize = 12.sp)
                             }
                             LinearProgressIndicator(
                                 progress = { frac },
-                                color = MLockerColors.Accent,
+                                color = cColor,
                                 trackColor = MLockerColors.BorderSubtle,
                                 modifier = Modifier.fillMaxWidth().height(5.dp),
                             )
@@ -233,6 +239,7 @@ fun SettingsScreen(
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetBlockOffDomain: (Boolean) -> Unit,
     onSetAchievementsEnabled: (Boolean) -> Unit,
+    onSetThemePalette: (String) -> Unit,
     onUpsertApprovedApp: (ApprovedAppLink) -> Unit,
     onRemoveApprovedApp: (String) -> Unit,
     onStartAppUsageTracking: (String, String, String, String) -> Unit,
@@ -275,6 +282,47 @@ fun SettingsScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MLockerColors.TextMain)
                 }
                 Text("Settings & Local Sync", color = MLockerColors.TextMain, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Customization (5 Color Palettes)
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CUSTOMIZATION", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Choose a warm, poster-first color palette (70–25–5 rule).", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (palette in MLOCKER_PALETTES) {
+                            val active = trackingSettings.themePaletteId == palette.id
+                            Surface(
+                                onClick = { onSetThemePalette(palette.id) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) MLockerColors.BgElevated else MLockerColors.BgMain,
+                                border = BorderStroke(1.dp, if (active) palette.accent else MLockerColors.BorderSubtle),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Box(modifier = Modifier.size(16.dp).background(palette.bgMain, RoundedCornerShape(4.dp)))
+                                        Box(modifier = Modifier.size(16.dp).background(palette.bgSubtle, RoundedCornerShape(4.dp)))
+                                        Box(modifier = Modifier.size(16.dp).background(palette.accent, RoundedCornerShape(4.dp)))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(palette.name, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(palette.tagline, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                                    }
+                                    if (active) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = "Selected", tint = palette.accent, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

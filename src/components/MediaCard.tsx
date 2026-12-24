@@ -27,6 +27,7 @@ import {
   getQuickIncrementSpec,
   normalizeMediaType,
 } from "@/lib/media-display";
+import { getCategoryColor } from "@/lib/domain/themes";
 
 interface MediaCardProps {
   item: UserMediaItem;
@@ -51,6 +52,7 @@ export default function MediaCard({
   const [favorite, setFavorite] = useState(Boolean(item.isFavorite));
   const [prevPropFav, setPrevPropFav] = useState(Boolean(item.isFavorite));
   const [incrementing, setIncrementing] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   if (Boolean(item.isFavorite) !== prevPropFav) {
     setPrevPropFav(Boolean(item.isFavorite));
@@ -58,6 +60,7 @@ export default function MediaCard({
   }
 
   const normalizedType = normalizeMediaType(item.mediaType);
+  const categoryColor = getCategoryColor(normalizedType);
   const progress = getMediaProgress(item);
   const metaLine = formatMediaCardMeta(item);
   const storedProviders = extractStoredProviders(item);
@@ -147,15 +150,52 @@ export default function MediaCard({
         aria-label={`Open ${item.title}`}
       >
         {poster.src ? (
-          <Image
-            key={poster.src}
-            src={poster.src}
-            alt={item.title}
-            fill
-            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
-            className="media-card-poster-img"
-            onError={poster.onError}
-          />
+          <>
+            <Image
+              key={poster.src}
+              src={poster.src}
+              alt={item.title}
+              fill
+              sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
+              className="media-card-poster-img"
+              data-loaded={imgLoaded ? "true" : "false"}
+              onLoad={() => setImgLoaded(true)}
+              onError={poster.onError}
+            />
+            {item.status === "in_progress" && progress.percent !== null && progress.percent > 0 && (
+              <div className="media-card-poster-progress" aria-hidden="true">
+                <div
+                  className="media-card-poster-progress-fill"
+                  style={{ width: `${Math.min(100, progress.percent)}%`, background: categoryColor }}
+                />
+              </div>
+            )}
+            <div className="media-card-hover-peek" aria-hidden="true">
+              <span
+                style={{
+                  fontFamily: "var(--font-mono)",
+                  fontSize: "0.66rem",
+                  textTransform: "uppercase",
+                  color: categoryColor,
+                  letterSpacing: "0.04em",
+                }}
+              >
+                {getMediaTypeLabel(normalizedType)}
+              </span>
+              {item.rating !== null && item.rating !== undefined && item.rating > 0 && (
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.68rem",
+                    color: "var(--accent)",
+                    fontWeight: 600,
+                  }}
+                >
+                  ★ {item.rating}
+                </span>
+              )}
+            </div>
+          </>
         ) : (
           <div className="media-card-fallback">
             <span style={{ color: "var(--text-muted)" }}>{renderTypeIcon(22)}</span>
@@ -196,8 +236,22 @@ export default function MediaCard({
           {item.title}
         </Link>
 
-        <div className="media-card-meta" title={metaLine}>
-          {showTypeTag ? `${getMediaTypeLabel(normalizedType)} · ${metaLine}` : metaLine}
+        <div className="media-card-meta" title={metaLine} style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+          {showTypeTag && (
+            <span
+              aria-hidden="true"
+              style={{
+                width: "6px",
+                height: "6px",
+                borderRadius: "999px",
+                background: categoryColor,
+                flexShrink: 0,
+              }}
+            />
+          )}
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+            {showTypeTag ? `${getMediaTypeLabel(normalizedType)} · ${metaLine}` : metaLine}
+          </span>
         </div>
 
         {/* Display stored provider name ONLY if actually saved on this item */}

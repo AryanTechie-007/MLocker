@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Plus, Play, AlertCircle, Search } from "lucide-react";
 import MediaCard from "@/components/MediaCard";
+import SpotlightHero from "@/components/SpotlightHero";
 import UpNextSection from "@/components/UpNextSection";
 import RecommendationsSection from "@/components/RecommendationsSection";
 import AddMediaModal from "@/components/AddMediaModal";
@@ -18,6 +19,7 @@ import { UserMediaItem, StatsResponse } from "@/lib/types";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 import { getQuickIncrementSpec } from "@/lib/media-display";
+import { getCategoryColor } from "@/lib/domain/themes";
 
 interface DashboardData {
   stats: StatsResponse | null;
@@ -43,7 +45,7 @@ export default function Dashboard() {
       const [statsData, inProgressData, recentData] = await Promise.all([
         apiFetch<{ stats: StatsResponse }>("/api/stats", { signal }),
         apiFetch<{ items: UserMediaItem[] }>("/api/media?status=in_progress", { signal }),
-        apiFetch<{ items: UserMediaItem[] }>("/api/media?limit=6&sortBy=updatedAt", { signal }),
+        apiFetch<{ items: UserMediaItem[] }>("/api/media?limit=12&sortBy=updatedAt", { signal }),
       ]);
 
       return {
@@ -132,6 +134,13 @@ export default function Dashboard() {
         />
       ) : (
         <>
+          {(inProgressItems.length > 0 || recentItems.length > 0) && (
+            <SpotlightHero
+              items={inProgressItems.length > 0 ? inProgressItems : recentItems}
+              onQuickIncrement={handleIncrementProgress}
+            />
+          )}
+
           {/* B. Continue (Most Prominent Section) */}
           <section style={{ marginBottom: "40px" }}>
             <SectionHeader
@@ -296,6 +305,15 @@ export default function Dashboard() {
                     gap: "5px",
                   }}
                 >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: "7px",
+                      height: "7px",
+                      borderRadius: "999px",
+                      background: getCategoryColor(cat.type),
+                    }}
+                  />
                   <span>{cat.label}</span>
                   <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.74rem", color: "var(--text-muted)" }}>
                     ({cat.count})

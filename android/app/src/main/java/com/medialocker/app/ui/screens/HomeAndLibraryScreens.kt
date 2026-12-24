@@ -20,11 +20,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.data.db.ActivitySessionEntity
@@ -185,6 +189,18 @@ fun HomeScreen(
             }
         }
 
+        // Featured Spotlight Hero (editorial split with blurred poster wash)
+        val spotlightSlides = (if (inProgress.isNotEmpty()) inProgress else recent).take(6)
+        if (spotlightSlides.isNotEmpty()) {
+            item {
+                MobileSpotlightHero(
+                    slides = spotlightSlides,
+                    onOpenMedia = onOpenMedia,
+                    onQuickIncrement = onQuickIncrement,
+                )
+            }
+        }
+
         // Compact Summary Strip
         item {
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -297,6 +313,169 @@ fun HomeScreen(
     }
 }
 
+private fun mobileProgressFraction(item: UserMediaEntity): Float? {
+    return when (MediaType.fromWire(item.mediaType)) {
+        MediaType.TV, MediaType.ANIME -> {
+            val tot = item.totalEpisodes?.takeIf { it > 0 } ?: return null
+            ((item.watchedEpisodes ?: 0).toFloat() / tot.toFloat()).coerceIn(0f, 1f)
+        }
+        MediaType.MANGA, MediaType.NOVEL -> {
+            val tot = item.totalChapters?.takeIf { it > 0 } ?: return null
+            ((item.readChapters ?: 0).toFloat() / tot.toFloat()).coerceIn(0f, 1f)
+        }
+        else -> null
+    }
+}
+
+@Composable
+private fun MobileSpotlightHero(
+    slides: List<UserMediaEntity>,
+    onOpenMedia: (String) -> Unit,
+    onQuickIncrement: (String) -> Unit,
+) {
+    var index by remember(slides.size) { mutableIntStateOf(0) }
+    val item = slides[index % slides.size]
+    val mediaType = MediaType.fromWire(item.mediaType)
+    val catColor = categoryColor(item.mediaType)
+    val pct = mobileProgressFraction(item)
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MLockerColors.BgSubtle,
+        border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 188.dp),
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (!item.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = item.posterUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.28f,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .blur(26.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                MLockerColors.BgMain.copy(alpha = 0.94f),
+                                MLockerColors.BgSubtle.copy(alpha = 0.80f),
+                            ),
+                        ),
+                    ),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(catColor),
+                        )
+                        Text(
+                            text = (if (item.status == MediaStatus.IN_PROGRESS.wire) "CONTINUE · " else "FEATURED · ") +
+                                mediaType.label.uppercase(),
+                            color = catColor,
+                            fontFamily = MonoFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Text(
+                        text = item.title,
+                        color = MLockerColors.TextMain,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 22.sp,
+                    )
+                    if (!item.overview.isNullOrBlank()) {
+                        Text(
+                            text = item.overview,
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 11.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (pct != null && item.status == MediaStatus.IN_PROGRESS.wire) {
+                        LinearProgressIndicator(
+                            progress = { pct },
+                            color = catColor,
+                            trackColor = MLockerColors.BorderSubtle,
+                            modifier = Modifier.fillMaxWidth().height(4.dp),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = { onOpenMedia(item.id) },
+                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.height(34.dp),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MLockerColors.AccentContrast, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (item.status == MediaStatus.IN_PROGRESS.wire) "Resume" else "Open", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (mediaType != MediaType.MOVIE) {
+                            OutlinedButton(
+                                onClick = { onQuickIncrement(item.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp),
+                            ) {
+                                Text("+1", color = MLockerColors.TextMain, fontFamily = MonoFamily, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                    if (slides.size > 1) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            slides.forEachIndexed { idx, _ ->
+                                val active = idx == (index % slides.size)
+                                Box(
+                                    modifier = Modifier
+                                        .width(if (active) 20.dp else 10.dp)
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(if (active) MLockerColors.Accent else MLockerColors.TextMuted.copy(alpha = 0.4f))
+                                        .clickable { index = idx },
+                                )
+                            }
+                        }
+                    }
+                }
+                MediaPoster(
+                    posterUrl = item.posterUrl,
+                    title = item.title,
+                    modifier = Modifier
+                        .width(96.dp)
+                        .aspectRatio(2f / 3f),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun MetricChip(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -352,6 +531,23 @@ fun CompactMediaCard(
                     tint = if (item.isFavorite) MLockerColors.Accent else MLockerColors.TextSecondary,
                     modifier = Modifier.size(15.dp),
                 )
+            }
+            val pct = mobileProgressFraction(item)
+            if (item.status == MediaStatus.IN_PROGRESS.wire && pct != null && pct > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(MLockerColors.BgMain.copy(alpha = 0.65f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(pct)
+                            .background(categoryColor(item.mediaType)),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(6.dp))

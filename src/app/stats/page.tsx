@@ -24,21 +24,13 @@ import { apiFetch } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 import { StatsResponse, UserMediaItem } from "@/lib/types";
 import { getMediaTypeLabel } from "@/lib/media-display";
-
-const CHART_PALETTE = [
-  "#C7A96B",
-  "#6FA682",
-  "#7B93A4",
-  "#C99A5B",
-  "#9E9C8E",
-  "#A9796E",
-];
+import { CATEGORY_COLORS } from "@/lib/domain/themes";
 
 const TOOLTIP_STYLE = {
-  backgroundColor: "#222522",
-  borderColor: "#343832",
+  backgroundColor: "var(--bg-elevated)",
+  borderColor: "var(--border-strong)",
   borderRadius: "6px",
-  color: "#EAE7DF",
+  color: "var(--text-primary)",
   fontSize: "0.8rem",
 };
 
@@ -170,12 +162,12 @@ export default function StatsPage() {
       : "—";
 
   const categoryChartData = [
-    { name: "Movies", count: stats.mediaTypeCounts?.movie || 0 },
-    { name: "TV Shows", count: stats.mediaTypeCounts?.tv || 0 },
-    { name: "Anime", count: stats.mediaTypeCounts?.anime || 0 },
-    { name: "Manga", count: stats.mediaTypeCounts?.manga || 0 },
-    { name: "Games", count: stats.mediaTypeCounts?.game || 0 },
-    { name: "Books", count: stats.mediaTypeCounts?.novel || 0 },
+    { name: "Movies", count: stats.mediaTypeCounts?.movie || 0, color: CATEGORY_COLORS.movie },
+    { name: "TV Shows", count: stats.mediaTypeCounts?.tv || 0, color: CATEGORY_COLORS.tv },
+    { name: "Anime", count: stats.mediaTypeCounts?.anime || 0, color: CATEGORY_COLORS.anime },
+    { name: "Manga", count: stats.mediaTypeCounts?.manga || 0, color: CATEGORY_COLORS.manga },
+    { name: "Games", count: stats.mediaTypeCounts?.game || 0, color: CATEGORY_COLORS.game },
+    { name: "Books", count: stats.mediaTypeCounts?.novel || 0, color: CATEGORY_COLORS.novel },
   ].filter((c) => c.count > 0);
 
   const ratingHistogramData = stats.ratingHistogram
@@ -304,18 +296,15 @@ export default function StatsPage() {
                     paddingAngle={3}
                     dataKey="count"
                     nameKey="name"
-                    stroke="#17191B"
+                    stroke="var(--bg-card)"
                     strokeWidth={2}
                   >
-                    {categoryChartData.map((_, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={CHART_PALETTE[index % CHART_PALETTE.length]}
-                      />
+                    {categoryChartData.map((entry) => (
+                      <Cell key={`cell-${entry.name}`} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip contentStyle={TOOLTIP_STYLE} />
-                  <Legend wrapperStyle={{ fontSize: "12px", color: "#A7A79E" }} />
+                  <Legend wrapperStyle={{ fontSize: "12px", color: "var(--text-secondary)" }} />
                 </PieChart>
               </ResponsiveContainer>
             ) : (
@@ -338,10 +327,10 @@ export default function StatsPage() {
             {hasRatings ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={ratingHistogramData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                  <XAxis dataKey="score" stroke="#8A8E85" fontSize={12} tickLine={false} />
-                  <YAxis stroke="#8A8E85" fontSize={12} allowDecimals={false} tickLine={false} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,231,223,0.04)" }} />
-                  <Bar dataKey="count" name="Titles" fill="#C7A96B" radius={[4, 4, 0, 0]} />
+                  <XAxis dataKey="score" stroke="var(--text-muted)" fontSize={12} tickLine={false} />
+                  <YAxis stroke="var(--text-muted)" fontSize={12} allowDecimals={false} tickLine={false} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,229,219,0.04)" }} />
+                  <Bar dataKey="count" name="Titles" fill="var(--accent)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -366,13 +355,13 @@ export default function StatsPage() {
           <div style={{ height: "250px", width: "100%" }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={statusStackedData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                <XAxis dataKey="category" stroke="#8A8E85" fontSize={12} tickLine={false} />
-                <YAxis stroke="#8A8E85" fontSize={12} allowDecimals={false} tickLine={false} />
-                <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,231,223,0.04)" }} />
-                <Legend wrapperStyle={{ fontSize: "12px", color: "#A7A79E" }} />
-                <Bar dataKey="Completed" stackId="a" fill="#6FA682" />
-                <Bar dataKey="In Progress" stackId="a" fill="#C7A96B" />
-                <Bar dataKey="Planned" stackId="a" fill="#5A5F57" />
+                <XAxis dataKey="category" stroke="var(--text-muted)" fontSize={12} tickLine={false} />
+                <YAxis stroke="var(--text-muted)" fontSize={12} allowDecimals={false} tickLine={false} />
+                <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,229,219,0.04)" }} />
+                <Legend wrapperStyle={{ fontSize: "12px", color: "var(--text-secondary)" }} />
+                <Bar dataKey="Completed" stackId="a" fill="var(--success)" />
+                <Bar dataKey="In Progress" stackId="a" fill="var(--accent)" />
+                <Bar dataKey="Planned" stackId="a" fill="#5A554E" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -394,10 +383,10 @@ export default function StatsPage() {
                   data={topGenresData}
                   margin={{ top: 4, right: 16, left: 32, bottom: 4 }}
                 >
-                  <XAxis type="number" stroke="#8A8E85" fontSize={11} allowDecimals={false} tickLine={false} />
-                  <YAxis type="category" dataKey="name" stroke="#A7A79E" fontSize={12} width={88} tickLine={false} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,231,223,0.04)" }} />
-                  <Bar dataKey="count" name="Titles" fill="#C7A96B" radius={[0, 4, 4, 0]} />
+                  <XAxis type="number" stroke="var(--text-muted)" fontSize={11} allowDecimals={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" stroke="var(--text-secondary)" fontSize={12} width={88} tickLine={false} />
+                  <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(234,229,219,0.04)" }} />
+                  <Bar dataKey="count" name="Titles" fill="var(--accent)" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (

@@ -9,6 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,54 +27,208 @@ import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.data.db.UserMediaEntity
 
-object MLockerColors {
-    val BgMain = Color(0xFF17191B)
-    val BgNav = Color(0xFF141617)
-    val BgElevated = Color(0xFF222522)
-    val BgSubtle = Color(0xFF1D201F)
-    val BgInput = Color(0xFF131516)
-
-    val TextMain = Color(0xFFEAE7DF)
-    val TextSecondary = Color(0xFFA7A79E)
-    val TextMuted = Color(0xFF8A8E85)
-
-    val Accent = Color(0xFFC7A96B)
-    val AccentHover = Color(0xFFD6BC87)
-    val AccentSoft = Color(0x24C7A96B)
-    val AccentBorder = Color(0x5CC7A96B)
-    val AccentContrast = Color(0xFF141617)
-
-    val Divider = Color(0xFF343832)
-    val BorderSubtle = Color(0xFF2A2D28)
-    val BorderStrong = Color(0xFF464B43)
-
-    val StatusPlan = Color(0xFF9EA39A)
-    val StatusProgress = Color(0xFFC7A96B)
-    val StatusCompleted = Color(0xFF6FA682)
-    val StatusOnHold = Color(0xFFC99A5B)
-    val StatusDropped = Color(0xFFC86D6A)
-}
-
-private val DarkColorScheme = darkColorScheme(
-    primary = MLockerColors.Accent,
-    onPrimary = MLockerColors.AccentContrast,
-    secondary = MLockerColors.StatusCompleted,
-    onSecondary = MLockerColors.AccentContrast,
-    background = MLockerColors.BgMain,
-    onBackground = MLockerColors.TextMain,
-    surface = MLockerColors.BgSubtle,
-    onSurface = MLockerColors.TextMain,
-    surfaceVariant = MLockerColors.BgElevated,
-    onSurfaceVariant = MLockerColors.TextSecondary,
-    outline = MLockerColors.Divider,
-    error = MLockerColors.StatusDropped,
-    onError = MLockerColors.TextMain,
+data class MLockerPalette(
+    val id: String,
+    val name: String,
+    val tagline: String,
+    val bgMain: Color,
+    val bgNav: Color,
+    val bgSubtle: Color,
+    val bgElevated: Color,
+    val bgHover: Color,
+    val bgInput: Color,
+    val borderSubtle: Color,
+    val borderStrong: Color,
+    val accent: Color,
+    val accentHover: Color,
+    val accentMuted: Color,
+    val textMain: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val success: Color,
+    val warning: Color,
+    val error: Color,
 )
 
+val MLOCKER_PALETTES: List<MLockerPalette> = listOf(
+    MLockerPalette(
+        id = "midnight-amber",
+        name = "Midnight Amber",
+        tagline = "Warm charcoal with muted brass",
+        bgMain = Color(0xFF171614),
+        bgNav = Color(0xFF1D1B18),
+        bgSubtle = Color(0xFF24221F),
+        bgElevated = Color(0xFF302D28),
+        bgHover = Color(0xFF36322C),
+        bgInput = Color(0xFF141311),
+        borderSubtle = Color(0xFF38352F),
+        borderStrong = Color(0xFF514B40),
+        accent = Color(0xFFC9A66B),
+        accentHover = Color(0xFFDDBB80),
+        accentMuted = Color(0xFF3D3323),
+        textMain = Color(0xFFEAE5DB),
+        textSecondary = Color(0xFFA49D91),
+        textMuted = Color(0xFF777166),
+        success = Color(0xFF91A888),
+        warning = Color(0xFFD1AB67),
+        error = Color(0xFFC47B75),
+    ),
+    MLockerPalette(
+        id = "obsidian-blue",
+        name = "Obsidian Blue",
+        tagline = "Cool slate with steel-blue accents",
+        bgMain = Color(0xFF12151B),
+        bgNav = Color(0xFF161A22),
+        bgSubtle = Color(0xFF1C212B),
+        bgElevated = Color(0xFF252C38),
+        bgHover = Color(0xFF2D3544),
+        bgInput = Color(0xFF0F1217),
+        borderSubtle = Color(0xFF313948),
+        borderStrong = Color(0xFF465165),
+        accent = Color(0xFF7AA2C8),
+        accentHover = Color(0xFF94B7D9),
+        accentMuted = Color(0xFF223142),
+        textMain = Color(0xFFE4E8EE),
+        textSecondary = Color(0xFF9AA4B4),
+        textMuted = Color(0xFF6F7887),
+        success = Color(0xFF7EAB92),
+        warning = Color(0xFFCFA968),
+        error = Color(0xFFC4777A),
+    ),
+    MLockerPalette(
+        id = "forest-noir",
+        name = "Forest Noir",
+        tagline = "Deep pine with sage brass",
+        bgMain = Color(0xFF131715),
+        bgNav = Color(0xFF171C19),
+        bgSubtle = Color(0xFF1E2420),
+        bgElevated = Color(0xFF272F2A),
+        bgHover = Color(0xFF2F3933),
+        bgInput = Color(0xFF101412),
+        borderSubtle = Color(0xFF333D37),
+        borderStrong = Color(0xFF48564D),
+        accent = Color(0xFF8FAE88),
+        accentHover = Color(0xFFA7C2A0),
+        accentMuted = Color(0xFF28342A),
+        textMain = Color(0xFFE6EAE4),
+        textSecondary = Color(0xFF9FA89C),
+        textMuted = Color(0xFF727B70),
+        success = Color(0xFF8DB189),
+        warning = Color(0xFFC8A86B),
+        error = Color(0xFFC27B76),
+    ),
+    MLockerPalette(
+        id = "burgundy-cinema",
+        name = "Burgundy Cinema",
+        tagline = "Velvet noir with dusty rose",
+        bgMain = Color(0xFF181314),
+        bgNav = Color(0xFF1E1719),
+        bgSubtle = Color(0xFF261E20),
+        bgElevated = Color(0xFF32272A),
+        bgHover = Color(0xFF3B2E32),
+        bgInput = Color(0xFF140F10),
+        borderSubtle = Color(0xFF3E3034),
+        borderStrong = Color(0xFF564449),
+        accent = Color(0xFFC4848B),
+        accentHover = Color(0xFFD69CA2),
+        accentMuted = Color(0xFF3B2528),
+        textMain = Color(0xFFEDE5E3),
+        textSecondary = Color(0xFFAC9D9A),
+        textMuted = Color(0xFF7D706D),
+        success = Color(0xFF8FA88B),
+        warning = Color(0xFFD0A96A),
+        error = Color(0xFFCE7372),
+    ),
+    MLockerPalette(
+        id = "graphite-minimal",
+        name = "Graphite Minimal",
+        tagline = "Matte graphite with stone silver",
+        bgMain = Color(0xFF151617),
+        bgNav = Color(0xFF1A1B1D),
+        bgSubtle = Color(0xFF212325),
+        bgElevated = Color(0xFF2B2D30),
+        bgHover = Color(0xFF33363A),
+        bgInput = Color(0xFF121314),
+        borderSubtle = Color(0xFF36393D),
+        borderStrong = Color(0xFF4C5056),
+        accent = Color(0xFFB8B4AA),
+        accentHover = Color(0xFFCEC9BF),
+        accentMuted = Color(0xFF323230),
+        textMain = Color(0xFFEAEAE8),
+        textSecondary = Color(0xFFA0A09C),
+        textMuted = Color(0xFF747470),
+        success = Color(0xFF8DA889),
+        warning = Color(0xFFC9A86A),
+        error = Color(0xFFC27A76),
+    ),
+)
+
+fun paletteById(id: String?): MLockerPalette =
+    MLOCKER_PALETTES.firstOrNull { it.id == id } ?: MLOCKER_PALETTES.first()
+
+fun categoryColor(mediaTypeWire: String): Color = when (mediaTypeWire.lowercase()) {
+    "movie" -> Color(0xFFC58B74)
+    "tv" -> Color(0xFF8B9FBD)
+    "anime" -> Color(0xFFB99AC7)
+    "manga" -> Color(0xFFC6A675)
+    "novel", "book" -> Color(0xFF91A888)
+    "game" -> Color(0xFF79ABA6)
+    else -> MLockerColors.Accent
+}
+
+object MLockerColors {
+    var activePalette: MLockerPalette by mutableStateOf(MLOCKER_PALETTES.first())
+
+    val BgMain: Color get() = activePalette.bgMain
+    val BgNav: Color get() = activePalette.bgNav
+    val BgElevated: Color get() = activePalette.bgElevated
+    val BgSubtle: Color get() = activePalette.bgSubtle
+    val BgInput: Color get() = activePalette.bgInput
+
+    val TextMain: Color get() = activePalette.textMain
+    val TextSecondary: Color get() = activePalette.textSecondary
+    val TextMuted: Color get() = activePalette.textMuted
+
+    val Accent: Color get() = activePalette.accent
+    val AccentHover: Color get() = activePalette.accentHover
+    val AccentSoft: Color get() = activePalette.accent.copy(alpha = 0.14f)
+    val AccentBorder: Color get() = activePalette.accent.copy(alpha = 0.36f)
+    val AccentContrast: Color get() = activePalette.bgMain
+
+    val Divider: Color get() = activePalette.borderSubtle
+    val BorderSubtle: Color get() = activePalette.borderSubtle
+    val BorderStrong: Color get() = activePalette.borderStrong
+
+    val StatusPlan: Color get() = Color(0xFF9E988E)
+    val StatusProgress: Color get() = activePalette.accent
+    val StatusCompleted: Color get() = activePalette.success
+    val StatusOnHold: Color get() = activePalette.warning
+    val StatusDropped: Color get() = activePalette.error
+}
+
 @Composable
-fun MLockerTheme(content: @Composable () -> Unit) {
+fun MLockerTheme(themeId: String = "midnight-amber", content: @Composable () -> Unit) {
+    val palette = paletteById(themeId)
+    if (MLockerColors.activePalette.id != palette.id) {
+        MLockerColors.activePalette = palette
+    }
+    val scheme = darkColorScheme(
+        primary = palette.accent,
+        onPrimary = palette.bgMain,
+        secondary = palette.success,
+        onSecondary = palette.bgMain,
+        background = palette.bgMain,
+        onBackground = palette.textMain,
+        surface = palette.bgSubtle,
+        onSurface = palette.textMain,
+        surfaceVariant = palette.bgElevated,
+        onSurfaceVariant = palette.textSecondary,
+        outline = palette.borderSubtle,
+        error = palette.error,
+        onError = palette.textMain,
+    )
     MaterialTheme(
-        colorScheme = DarkColorScheme,
+        colorScheme = scheme,
         content = content,
     )
 }

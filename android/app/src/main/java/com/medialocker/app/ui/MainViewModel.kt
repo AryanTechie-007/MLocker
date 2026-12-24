@@ -374,6 +374,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setKeepScreenOnInReader(enabled: Boolean) = app.trackingPrefs.setKeepScreenOn(enabled)
     fun setBlockOffDomainRedirects(enabled: Boolean) = app.trackingPrefs.setBlockOffDomainRedirects(enabled)
     fun setAchievementsEnabled(enabled: Boolean) = app.trackingPrefs.setAchievementsEnabled(enabled)
+    fun setThemePaletteId(id: String) = app.trackingPrefs.setThemePaletteId(id)
     fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
     fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
 

@@ -39,6 +39,7 @@ import {
   normalizeMediaType,
   parseGenres,
 } from "@/lib/media-display";
+import { getCategoryColor } from "@/lib/domain/themes";
 
 function DetailPoster({ item }: { item: UserMediaItem }) {
   const poster = usePosterFallback(item.id, item.posterUrl);
@@ -364,9 +365,12 @@ export default function MediaDetailPage({
   }
 
   const normalizedType = normalizeMediaType(item.mediaType);
+  const categoryColor = getCategoryColor(normalizedType);
   const genres = parseGenres(item.genres);
   const storedProviders = extractStoredProviders(item);
   const quickSearchProviders = getQuickSearchProviders(item.title, normalizedType);
+  const safeAmbientPoster =
+    item.posterUrl && /^(https?:\/\/|\/)/.test(item.posterUrl) ? item.posterUrl : null;
 
   return (
     <div className="page-shell-narrow">
@@ -386,8 +390,16 @@ export default function MediaDetailPage({
         <ArrowLeft size={15} /> Back to Library
       </Link>
 
-      {/* Hero Artwork + Information */}
+      {/* Hero Artwork + Ambient Poster Wash + Information */}
       <section className="detail-hero">
+        {safeAmbientPoster && (
+          <div className="detail-hero-ambient" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={safeAmbientPoster} alt="" />
+          </div>
+        )}
+        <div className="detail-hero-scrim" aria-hidden="true" />
+
         <div className="detail-poster-frame">
           <DetailPoster item={item} />
         </div>
@@ -396,17 +408,21 @@ export default function MediaDetailPage({
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "10px" }}>
             <span
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
                 fontFamily: "var(--font-mono)",
                 fontSize: "0.74rem",
                 textTransform: "uppercase",
                 letterSpacing: "0.05em",
-                color: "var(--accent)",
-                background: "var(--accent-soft)",
-                border: "1px solid var(--accent-border)",
+                color: categoryColor,
+                background: "color-mix(in srgb, var(--bg-elevated) 84%, transparent)",
+                border: `1px solid color-mix(in srgb, ${categoryColor} 38%, transparent)`,
                 padding: "2px 8px",
                 borderRadius: "4px",
               }}
             >
+              <span aria-hidden="true" style={{ width: "6px", height: "6px", borderRadius: "999px", background: categoryColor }} />
               {getMediaTypeLabel(normalizedType)}
             </span>
             {item.year && (

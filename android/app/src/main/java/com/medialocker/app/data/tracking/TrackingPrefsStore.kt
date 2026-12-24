@@ -21,6 +21,7 @@ data class TrackingSettingsState(
     val keepScreenOnInReader: Boolean = true,
     val blockOffDomainRedirects: Boolean = false,
     val achievementsEnabled: Boolean = false,
+    val themePaletteId: String = "midnight-amber",
     val approvedApps: List<ApprovedAppLink> = emptyList(),
 )
 
@@ -40,6 +41,7 @@ class TrackingPrefsStore(context: Context) {
         val keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
         val blockOffDomain = prefs.getBoolean(KEY_BLOCK_OFF_DOMAIN, false)
         val achievementsEnabled = prefs.getBoolean(KEY_ACHIEVEMENTS_ENABLED, false)
+        val themePaletteId = prefs.getString(KEY_THEME_PALETTE, "midnight-amber") ?: "midnight-amber"
         val appsJson = prefs.getString(KEY_APPROVED_APPS, null)
         val apps = if (!appsJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<List<ApprovedAppLink>>(appsJson) }.getOrDefault(emptyList())
@@ -49,6 +51,7 @@ class TrackingPrefsStore(context: Context) {
             keepScreenOnInReader = keepScreenOn,
             blockOffDomainRedirects = blockOffDomain,
             achievementsEnabled = achievementsEnabled,
+            themePaletteId = themePaletteId,
             approvedApps = apps,
         )
     }
@@ -74,6 +77,12 @@ class TrackingPrefsStore(context: Context) {
         _state.value = _state.value.copy(achievementsEnabled = enabled)
     }
 
+    fun setThemePaletteId(id: String) {
+        val clean = if (id in VALID_THEME_IDS) id else "midnight-amber"
+        prefs.edit().putString(KEY_THEME_PALETTE, clean).apply()
+        _state.value = _state.value.copy(themePaletteId = clean)
+    }
+
     fun upsertApprovedApp(link: ApprovedAppLink) {
         val cleanPkg = link.packageName.trim()
         if (cleanPkg.isEmpty()) return
@@ -97,6 +106,14 @@ class TrackingPrefsStore(context: Context) {
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_in_reader"
         private const val KEY_BLOCK_OFF_DOMAIN = "block_off_domain_redirects"
         private const val KEY_ACHIEVEMENTS_ENABLED = "achievements_enabled"
+        private const val KEY_THEME_PALETTE = "theme_palette_id"
         private const val KEY_APPROVED_APPS = "approved_usage_apps"
+        private val VALID_THEME_IDS = setOf(
+            "midnight-amber",
+            "obsidian-blue",
+            "forest-noir",
+            "burgundy-cinema",
+            "graphite-minimal",
+        )
     }
 }

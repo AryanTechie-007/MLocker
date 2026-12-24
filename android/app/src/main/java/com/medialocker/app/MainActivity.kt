@@ -59,7 +59,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         handleShareIntent(intent)
         setContent {
-            MLockerTheme {
+            val tracking by viewModel.trackingSettings.collectAsState()
+            MLockerTheme(themeId = tracking.themePaletteId) {
                 MLockerMobileApp(viewModel)
             }
         }
@@ -431,6 +432,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onSetKeepScreenOn = { enabled -> viewModel.setKeepScreenOnInReader(enabled) },
                     onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },
                     onSetAchievementsEnabled = { enabled -> viewModel.setAchievementsEnabled(enabled) },
+                    onSetThemePalette = { id -> viewModel.setThemePaletteId(id) },
                     onUpsertApprovedApp = { link -> viewModel.upsertApprovedApp(link) },
                     onRemoveApprovedApp = { pkg -> viewModel.removeApprovedApp(pkg) },
                     onStartAppUsageTracking = { mid, title, pkg, label ->

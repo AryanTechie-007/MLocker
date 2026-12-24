@@ -32,10 +32,10 @@ const CELL = 11;
 const GAP = 3;
 const LEVEL_OPACITY = [0, 0.3, 0.5, 0.75, 1];
 const TOOLTIP_STYLE = {
-  backgroundColor: "#222522",
-  borderColor: "#343832",
+  backgroundColor: "var(--bg-elevated)",
+  borderColor: "var(--border-strong)",
   borderRadius: "6px",
-  color: "#EAE7DF",
+  color: "var(--text-primary)",
   fontSize: "0.8rem",
 };
 
@@ -202,7 +202,7 @@ export default function ActivitySection() {
                     <XAxis dataKey="week" tick={{ fontSize: 10, fill: "var(--text-muted)" }} interval={1} />
                     <YAxis tick={{ fontSize: 10, fill: "var(--text-muted)" }} allowDecimals={false} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "rgba(255,255,255,0.04)" }} formatter={(v) => [`${v} h`, "Tracked"]} />
-                    <Bar dataKey="hours" fill="#C7A96B" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="hours" fill="var(--accent)" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

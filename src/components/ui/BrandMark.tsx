@@ -26,7 +26,7 @@ export function BrandMark({ size = 26, className }: BrandMarkProps) {
       <path
         d="M70 16H186L240 70V186L186 240H70L16 186V70L70 16Z"
         fill="var(--bg-sidebar, #141617)"
-        stroke="var(--accent, #C7A96B)"
+        stroke="var(--accent, #C9A66B)"
         strokeWidth="14"
         strokeLinejoin="miter"
       />
@@ -40,7 +40,7 @@ export function BrandMark({ size = 26, className }: BrandMarkProps) {
       />
       <path
         d="M159 74H188V98L128 182L108 152L159 74Z"
-        fill="var(--accent, #C7A96B)"
+        fill="var(--accent, #C9A66B)"
       />
     </svg>
   );

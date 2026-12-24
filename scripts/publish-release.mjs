@@ -30,13 +30,15 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Dedicated Settings, Streamlined Navigation & Android Ecosystem Parity`,
+  `## Media Locker ${tagName} — Midnight Amber Redesign, 5 Palettes & Cinematic Home`,
   "",
-  "### New in v1.5.0:",
-  "- **Dedicated Settings Tab:** Replaced the compact Settings popup with a full-page `/settings` route (Account, Tracking & Reminders, Desktop Behavior, Optional Ecosystem Features, Mobile Sync, Browser Extension, Data & Backups, and App Updates).",
-  "- **Username-Only Sidebar Footer:** Removed the display name from the bottom-left sidebar and mobile header — displays only `@username` (or `Account`).",
-  "- **Removed Wrapped, Calendar & Franchises:** Streamlined navigation while keeping standalone **Taste Profile** (`/taste`). Existing SQLite tables are preserved untouched for zero migration risk.",
-  "- **Android Ecosystem Parity (`Explore`):** Added **Taste Profile** (with `.mltaste.json` export & friend compare), **Intelligent Discovery** (11 modes + cross-medium bridges + offline Assistant), **Backlog Intelligence** (mood/keyword matching), **Universal Timeline**, and optional **Achievements & Leveling** toggle (off by default) to the Android APK with zero Room DB migrations.",
+  "### New in v1.6.0:",
+  "- **5 Selectable Color Palettes (Settings → Customization):** Choose between **Midnight Amber** *(default)*, **Obsidian Blue**, **Forest Noir**, **Burgundy Cinema**, and **Graphite Minimal** on both Desktop/Web and Android APK — saved locally with zero flicker or DB migrations.",
+  "- **Muted Category Colors (70–25–5 Rule):** Subtle category colors for Movies (`#C58B74`), TV (`#8B9FBD`), Anime (`#B99AC7`), Manga (`#C6A675`), Books (`#91A888`), and Games (`#79ABA6`) on badges, progress hairlines, icons, and analytics.",
+  "- **Editorial Spotlight Hero:** Featured `in_progress` carousel with blurred atmospheric poster wash, crisp portrait art, progress bar, direct `Resume`, and quick `+1` on both Desktop/Web and Android.",
+  "- **True Horizontal Snap Carousels:** `.media-shelf` now scrolls smoothly horizontally with edge fade cues and hover chevrons instead of wrapping into tall stacks.",
+  "- **Ambient Detail Backdrops & Card Polish:** Soft blurred poster wash behind Title Detail headers, poster load fade-ins, hairline bottom progress indicators, delayed hover quick-peek metadata, and `prefers-reduced-motion` support.",
+  "- **Interactive Public Landing Page:** Rebuilt `docs/index.html` with live 5-palette switching, tabbed ecosystem preview, and scroll-reveal animations.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v9).`,
@@ -91,7 +93,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Dedicated Settings & Android Ecosystem Parity`,
+        name: `Media Locker ${tagName} — Midnight Amber Redesign & Cinematic Home`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +107,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Dedicated Settings & Android Ecosystem Parity`,
+        name: `Media Locker ${tagName} — Midnight Amber Redesign & Cinematic Home`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

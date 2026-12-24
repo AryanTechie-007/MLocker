@@ -1,11 +1,13 @@
 package com.medialocker.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -13,10 +15,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.medialocker.app.core.domain.DomainValidators
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
@@ -111,26 +118,60 @@ fun DetailScreen(
             }
         }
 
-        // Hero card
+        // Hero card with ambient poster wash
         item {
-            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    MediaPoster(item.posterUrl, item.title, Modifier.width(104.dp).aspectRatio(2f / 3f))
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(item.title, color = MLockerColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            listOfNotNull(mediaType.label, item.year?.toString()).joinToString(" · "),
-                            color = MLockerColors.TextSecondary,
-                            fontSize = 12.sp,
+            val catColor = categoryColor(item.mediaType)
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MLockerColors.BgSubtle,
+                border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    if (!item.posterUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = item.posterUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.24f,
+                            modifier = Modifier.matchParentSize().blur(28.dp),
                         )
-                        StatusPill(item.status)
-                        if (!item.overview.isNullOrBlank()) {
-                            Text(
-                                text = item.overview,
-                                color = MLockerColors.TextMuted,
-                                fontSize = 12.sp,
-                                maxLines = 4,
-                            )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        MLockerColors.BgSubtle.copy(alpha = 0.78f),
+                                        MLockerColors.BgSubtle.copy(alpha = 0.94f),
+                                    ),
+                                ),
+                            ),
+                    )
+                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        MediaPoster(item.posterUrl, item.title, Modifier.width(104.dp).aspectRatio(2f / 3f))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(modifier = Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(catColor))
+                                Text(
+                                    listOfNotNull(mediaType.label, item.year?.toString()).joinToString(" · "),
+                                    color = catColor,
+                                    fontFamily = MonoFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Text(item.title, color = MLockerColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            StatusPill(item.status)
+                            if (!item.overview.isNullOrBlank()) {
+                                Text(
+                                    text = item.overview,
+                                    color = MLockerColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    maxLines = 4,
+                                )
+                            }
                         }
                     }
                 }

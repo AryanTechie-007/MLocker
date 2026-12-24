@@ -1,286 +1,215 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="midnight-amber">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Media Locker — Personal Media Archive &amp; Mobile Sync</title>
-  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games — available as a Windows desktop app, Android companion app with local P2P sync, web app, and Chromium extension." />
+  <title>Media Locker — One Personal Archive for Everything You Watch, Read &amp; Play</title>
+  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Books, and Video Games — Windows desktop, Android companion with zero-cloud P2P sync, web app, and Chromium extension." />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <style>
-    :root {
+    :root, :root[data-theme="midnight-amber"] {
       color-scheme: dark;
-      --bg-main: #17191B;
-      --bg-sidebar: #141617;
-      --bg-elevated: #222522;
-      --bg-subtle: #1D201F;
-      --border: #2A2D28;
-      --border-strong: #464B43;
-      --text-main: #EAE7DF;
-      --text-secondary: #A7A79E;
-      --text-muted: #8A8E85;
-      --accent: #C7A96B;
-      --accent-hover: #D6BC87;
-      --accent-soft: rgba(199, 169, 107, 0.14);
-      --accent-border: rgba(199, 169, 107, 0.36);
-      --accent-contrast: #141617;
-      --green: #6FA682;
+      --bg-primary: #171614;
+      --bg-sidebar: #1D1B18;
+      --bg-card: #24221F;
+      --bg-elevated: #302D28;
+      --bg-hover: #36322C;
+      --border-subtle: #38352F;
+      --border-strong: #514B40;
+      --accent: #C9A66B;
+      --accent-hover: #DDBB80;
+      --accent-muted: #3D3323;
+      --accent-contrast: #171614;
+      --text-primary: #EAE5DB;
+      --text-secondary: #A49D91;
+      --text-muted: #777166;
+      --success: #91A888;
+      --cat-movie: #C58B74;
+      --cat-tv: #8B9FBD;
+      --cat-anime: #B99AC7;
+      --cat-manga: #C6A675;
+      --cat-novel: #91A888;
+      --cat-game: #79ABA6;
+    }
+    :root[data-theme="obsidian-blue"] {
+      --bg-primary: #12151B; --bg-sidebar: #161A22; --bg-card: #1C212B;
+      --bg-elevated: #252C38; --bg-hover: #2D3544; --border-subtle: #313948;
+      --border-strong: #465165; --accent: #7AA2C8; --accent-hover: #94B7D9;
+      --accent-muted: #223142; --accent-contrast: #12151B;
+      --text-primary: #E4E8EE; --text-secondary: #9AA4B4; --text-muted: #6F7887;
+    }
+    :root[data-theme="forest-noir"] {
+      --bg-primary: #131715; --bg-sidebar: #171C19; --bg-card: #1E2420;
+      --bg-elevated: #272F2A; --bg-hover: #2F3933; --border-subtle: #333D37;
+      --border-strong: #48564D; --accent: #8FAE88; --accent-hover: #A7C2A0;
+      --accent-muted: #28342A; --accent-contrast: #131715;
+      --text-primary: #E6EAE4; --text-secondary: #9FA89C; --text-muted: #727B70;
+    }
+    :root[data-theme="burgundy-cinema"] {
+      --bg-primary: #181314; --bg-sidebar: #1E1719; --bg-card: #261E20;
+      --bg-elevated: #32272A; --bg-hover: #3B2E32; --border-subtle: #3E3034;
+      --border-strong: #564449; --accent: #C4848B; --accent-hover: #D69CA2;
+      --accent-muted: #3B2528; --accent-contrast: #181314;
+      --text-primary: #EDE5E3; --text-secondary: #AC9D9A; --text-muted: #7D706D;
+    }
+    :root[data-theme="graphite-minimal"] {
+      --bg-primary: #151617; --bg-sidebar: #1A1B1D; --bg-card: #212325;
+      --bg-elevated: #2B2D30; --bg-hover: #33363A; --border-subtle: #36393D;
+      --border-strong: #4C5056; --accent: #B8B4AA; --accent-hover: #CEC9BF;
+      --accent-muted: #323230; --accent-contrast: #151617;
+      --text-primary: #EAEAE8; --text-secondary: #A0A09C; --text-muted: #747470;
     }
 
     * { box-sizing: border-box; }
-
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      padding: 0;
-      background: var(--bg-main);
-      color: var(--text-main);
+      background: var(--bg-primary);
+      color: var(--text-primary);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
-
     a { color: var(--accent); }
     a:hover { color: var(--accent-hover); }
-
-    .container {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
     header {
-      border-bottom: 1px solid var(--border);
-      background: rgba(20, 22, 23, 0.85);
+      border-bottom: 1px solid var(--border-subtle);
+      background: color-mix(in srgb, var(--bg-sidebar) 88%, transparent);
       backdrop-filter: blur(10px);
-      position: sticky;
-      top: 0;
-      z-index: 20;
+      position: sticky; top: 0; z-index: 30;
     }
+    nav { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; text-decoration: none; color: var(--text-primary); }
+    .brand img { width: 28px; height: 28px; }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 14px; flex-wrap: wrap; }
+    .nav-links a { color: var(--text-secondary); text-decoration: none; font-weight: 500; }
+    .nav-links a:hover { color: var(--text-primary); }
 
-    nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 0;
-      gap: 16px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -0.01em;
-      text-decoration: none;
-      color: var(--text-main);
-    }
-
-    .brand img {
-      width: 32px;
-      height: 32px;
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 20px;
-      font-size: 14px;
-      flex-wrap: wrap;
-    }
-
-    .nav-links a {
-      color: var(--text-secondary);
-      text-decoration: none;
-      font-weight: 500;
-    }
-
-    .nav-links a:hover {
-      color: var(--text-main);
-    }
-
-    .hero {
-      text-align: center;
-      padding: 72px 0 56px;
-      background: radial-gradient(circle at top center, rgba(199, 169, 107, 0.14), transparent 58%);
-    }
-
+    /* Hero split */
+    .hero { padding: 64px 0 56px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 40px; align-items: center; }
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 14px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-border);
-      color: var(--accent-hover);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      margin-bottom: 18px;
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px;
+      border-radius: 999px; background: var(--accent-muted);
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      color: var(--accent-hover); font-size: 12px; font-weight: 600; margin-bottom: 18px;
     }
-
-    h1 {
-      margin: 0 auto 16px;
-      max-width: 780px;
-      font-size: clamp(32px, 5vw, 52px);
-      line-height: 1.1;
-      letter-spacing: -0.025em;
-      color: var(--text-main);
-    }
-
-    .subtitle {
-      margin: 0 auto 30px;
-      max-width: 660px;
-      font-size: 17px;
-      color: var(--text-secondary);
-    }
-
-    .cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-    }
-
+    h1 { margin: 0 0 16px; font-size: clamp(32px, 4.4vw, 50px); line-height: 1.08; letter-spacing: -0.025em; }
+    .subtitle { margin: 0 0 26px; font-size: 16.5px; color: var(--text-secondary); max-width: 54ch; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: 8px;
-      font-size: 14px;
-      font-weight: 600;
-      text-decoration: none;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
-      color: var(--text-main);
-      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+      display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 7px;
+      font-size: 14px; font-weight: 600; text-decoration: none;
+      border: 1px solid var(--border-strong); background: var(--bg-elevated); color: var(--text-primary);
+      cursor: pointer; transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
     }
+    .btn:hover { background: var(--bg-hover); border-color: var(--accent); color: var(--text-primary); transform: translateY(-1px); }
+    .btn-primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-contrast); }
+    .note { margin-top: 14px; font-size: 12.5px; color: var(--text-muted); }
 
-    .btn:hover {
-      background: #292D29;
-      border-color: var(--accent-border);
-      color: var(--text-main);
-      transform: translateY(-1px);
+    /* Interactive App Preview Mock */
+    .preview-shell {
+      background: var(--bg-sidebar); border: 1px solid var(--border-strong); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     }
-
-    .btn-primary {
-      background: var(--accent);
-      color: var(--accent-contrast);
-      border-color: var(--accent);
+    .preview-chrome {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-card);
+      font-size: 11px; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-
-    .btn-primary:hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-      color: var(--accent-contrast);
+    .dots { display: flex; gap: 6px; }
+    .dots span { width: 9px; height: 9px; border-radius: 999px; background: var(--border-strong); }
+    .preview-body { padding: 16px; display: flex; flex-direction: column; gap: 14px; background: var(--bg-primary); }
+    .mock-hero {
+      border: 1px solid var(--border-subtle); border-radius: 10px; padding: 16px;
+      background: linear-gradient(120deg, var(--bg-card), var(--bg-elevated));
+      display: grid; grid-template-columns: 1fr 78px; gap: 14px; align-items: center;
     }
-
-    .note {
-      margin-top: 16px;
-      font-size: 13px;
-      color: var(--text-muted);
+    .mock-poster {
+      aspect-ratio: 2 / 3; border-radius: 6px; border: 1px solid var(--border-strong);
+      display: flex; align-items: flex-end; padding: 8px; font-size: 10px; font-weight: 700;
+      color: var(--text-primary); letter-spacing: 0.02em;
     }
-
-    section {
-      padding: 48px 0;
-      border-top: 1px solid var(--border);
+    .mock-progress { height: 3px; border-radius: 2px; background: var(--border-subtle); overflow: hidden; margin-top: 8px; }
+    .mock-progress > div { height: 100%; background: var(--accent); width: 68%; }
+    .mock-shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .mock-card {
+      aspect-ratio: 2 / 3; border-radius: 6px; border: 1px solid var(--border-subtle);
+      padding: 8px; display: flex; flex-direction: column; justify-content: flex-end;
+      font-size: 10px; font-weight: 600; background: var(--bg-card);
+      transition: transform 0.2s ease, border-color 0.2s ease;
     }
+    .mock-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .cat-dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; margin-right: 5px; }
 
-    .section-title {
-      margin: 0 0 8px;
-      font-size: 24px;
-      letter-spacing: -0.02em;
+    /* Interactive Tabs */
+    .showcase-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab-btn {
+      padding: 8px 14px; border-radius: 7px; border: 1px solid var(--border-subtle);
+      background: var(--bg-card); color: var(--text-secondary); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
-
-    .section-desc {
-      margin: 0 0 28px;
-      color: var(--text-secondary);
-      max-width: 680px;
+    .tab-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+    .tab-btn[aria-selected="true"] { background: var(--accent-muted); color: var(--accent-hover); border-color: var(--accent); }
+    .tab-panel {
+      border: 1px solid var(--border-subtle); border-radius: 12px; background: var(--bg-card);
+      padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center;
     }
+    .tab-panel[hidden] { display: none; }
 
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 16px;
+    /* Live Palette Switcher */
+    .palette-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .swatch-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px;
+      border-radius: 7px; border: 1px solid var(--border-subtle); background: var(--bg-card);
+      color: var(--text-secondary); font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
     }
+    .swatch-btn[data-active="true"] { border-color: var(--accent); color: var(--text-primary); background: var(--bg-elevated); }
+    .swatch-dot { width: 12px; height: 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); }
 
+    section { padding: 52px 0; border-top: 1px solid var(--border-subtle); }
+    .section-title { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    .section-desc { margin: 0 0 26px; color: var(--text-secondary); max-width: 68ch; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
     .card {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 20px;
+      background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 20px;
+      transition: border-color 0.16s ease, transform 0.16s ease;
     }
-
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 16px;
-      color: var(--text-main);
-    }
-
-    .card p {
-      margin: 0;
-      font-size: 14px;
-      color: var(--text-secondary);
-    }
-
+    .card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; font-size: 14px; color: var(--text-secondary); }
     .tag {
-      display: inline-block;
-      margin-top: 10px;
-      padding: 2px 9px;
-      border-radius: 6px;
-      font-size: 12px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      color: var(--accent);
+      display: inline-block; margin-top: 10px; padding: 2px 9px; border-radius: 6px;
+      font-size: 12px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--accent);
     }
 
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
+    .replaces-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 16px 20px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border-subtle);
+      font-size: 14px; color: var(--text-secondary);
     }
+    .replaces-pill { padding: 4px 10px; border-radius: 6px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); font-size: 12.5px; color: var(--text-primary); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: var(--bg-sidebar); border: 1px solid var(--border-subtle); padding: 2px 6px; border-radius: 4px; color: var(--text-primary); }
 
-    .step-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-border);
-      color: var(--accent);
-      font-weight: 700;
-      font-size: 13px;
-      margin-bottom: 10px;
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.45s ease, transform 0.45s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    footer { border-top: 1px solid var(--border-subtle); padding: 28px 0 42px; color: var(--text-muted); font-size: 13px; }
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+
+    @media (max-width: 860px) {
+      .hero, .tab-panel { grid-template-columns: 1fr; }
+      .hero { padding: 40px 0 36px; }
     }
-
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.9em;
-      background: var(--bg-sidebar);
-      border: 1px solid var(--border);
-      padding: 2px 6px;
-      border-radius: 4px;
-      color: var(--text-main);
-    }
-
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 28px 0 42px;
-      color: var(--text-muted);
-      font-size: 13px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .footer-links {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      body, .card, .btn, .mock-card { transition: none !important; }
     }
   </style>
 </head>
@@ -293,9 +222,9 @@
           <span>Media Locker</span>
         </a>
         <div class="nav-links">
+          <a href="#preview">Preview</a>
+          <a href="#themes">Palettes</a>
           <a href="#categories">Categories</a>
-          <a href="#features">Features</a>
-          <a href="#mobile-sync">Mobile Sync</a>
           <a href="#install">Install</a>
           <a href="privacy.html">Privacy</a>
           <a href="https://github.com/AryanTechie-007/MLocker">GitHub</a>
@@ -307,173 +236,244 @@
   <main>
     <div class="container">
       <div class="hero">
-        <div class="pill">v1.5.0 · 100% Local-First · Desktop &amp; Android Parity</div>
-        <h1>One personal archive for everything you watch, read, and play.</h1>
-        <p class="subtitle">
-          Track Movies, TV Shows, Anime, Manga, Novels/Books, and Video Games privately across Windows Desktop, Android Companion (Taste DNA, Discovery, Backlog, Timeline, In-App Reader, Custom Tabs, Usage Tracking, Share-to-MLocker &amp; Home Widget), Web App, and Chromium Extension. Sign in locally with just a username and password.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.5.0/Media-Locker-Setup-1.5.0.exe">
-            Download Windows Installer (v1.5.0)
-          </a>
-          <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.5.0/Media-Locker-Android-1.5.0.apk">
-            Download Android App (.apk)
-          </a>
-          <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.5.0/media-locker-extension-1.5.0.zip">
-            Download Browser Extension (.zip)
-          </a>
-          <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases">
-            All Releases
-          </a>
+        <div>
+          <div class="pill">v1.6.0 · Midnight Amber Redesign · 100% Local-First</div>
+          <h1>Your entire entertainment life. One calm archive.</h1>
+          <p class="subtitle">
+            Track Movies, TV Shows, Anime, Manga, Books, and Video Games privately across Windows Desktop, Android Companion, Web App, and Chromium Extension — with five cinematic color palettes, Spotlight shelves, and zero cloud tracking.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.6.0/Media-Locker-Setup-1.6.0.exe">
+              Download Windows (v1.6.0)
+            </a>
+            <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.6.0/Media-Locker-Android-1.6.0.apk">
+              Download Android (.apk)
+            </a>
+            <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.6.0/media-locker-extension-1.6.0.zip">
+              Extension (.zip)
+            </a>
+          </div>
+          <p class="note">
+            Local SQLite in <code>%APPDATA%\media-locker\</code> · Username-only sign-in · Auto-updates via GitHub Releases
+          </p>
         </div>
-        <p class="note">
-          Windows 64-bit installer (<code>Media-Locker-Setup-1.5.0.exe</code>) · Android 8.0+ APK (<code>Media-Locker-Android-1.5.0.apk</code>) · Automatic desktop updates via GitHub Releases · Local database in <code>%APPDATA%\media-locker\</code>
-        </p>
+
+        <div class="preview-shell" aria-label="Interactive Media Locker preview">
+          <div class="preview-chrome">
+            <div class="dots"><span></span><span></span><span></span></div>
+            <span id="chrome-theme-label">Midnight Amber</span>
+          </div>
+          <div class="preview-body">
+            <div class="mock-hero">
+              <div>
+                <div style="font-size:10px; font-family:ui-monospace,monospace; color:var(--cat-anime); letter-spacing:0.06em;">
+                  <span class="cat-dot" style="background:var(--cat-anime)"></span>CONTINUE · ANIME
+                </div>
+                <div style="font-size:18px; font-weight:800; margin:4px 0 3px;">Edgerunners</div>
+                <div style="font-size:11.5px; color:var(--text-secondary);">Episode 7 of 10 · Rated 9.5/10</div>
+                <div class="mock-progress"><div></div></div>
+              </div>
+              <div class="mock-poster" style="background:linear-gradient(160deg,#3d2b4f,#1d1b18);">
+                Ep 7/10
+              </div>
+            </div>
+            <div style="font-size:11px; color:var(--text-secondary); font-weight:600; display:flex; justify-content:space-between;">
+              <span>Continue Watching &amp; Reading</span>
+              <span style="color:var(--accent);">Scroll rail →</span>
+            </div>
+            <div class="mock-shelf">
+              <div class="mock-card" style="background:linear-gradient(165deg,#4c352d,var(--bg-card));">
+                <span><span class="cat-dot" style="background:var(--cat-movie)"></span>Movie</span>
+              </div>
+              <div class="mock-card" style="background:linear-gradient(165deg,#2e3b4e,var(--bg-card));">
+                <span><span class="cat-dot" style="background:var(--cat-tv)"></span>TV Show</span>
+              </div>
+              <div class="mock-card" style="background:linear-gradient(165deg,#2f4438,var(--bg-card));">
+                <span><span class="cat-dot" style="background:var(--cat-novel)"></span>Novel</span>
+              </div>
+              <div class="mock-card" style="background:linear-gradient(165deg,#284542,var(--bg-card));">
+                <span><span class="cat-dot" style="background:var(--cat-game)"></span>Game</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <section id="categories">
-        <h2 class="section-title">Six Media Categories, Key-Free Catalogues</h2>
+      <div class="replaces-bar reveal">
+        <strong>6 apps → 1 local archive:</strong>
+        <span class="replaces-pill">Letterboxd</span>
+        <span class="replaces-pill">MyAnimeList</span>
+        <span class="replaces-pill">Goodreads</span>
+        <span class="replaces-pill">Backloggd</span>
+        <span class="replaces-pill">Trakt</span>
+        <span style="margin-left:auto; color:var(--accent); font-weight:600;">Import via CSV, XML &amp; JSON →</span>
+      </div>
+
+      <section id="themes" class="reveal">
+        <h2 class="section-title">Five Cinematic Palettes — Try Them Live</h2>
         <p class="section-desc">
-          Search and add titles immediately with zero third-party API keys or developer tokens, plus automatic poster self-healing if an image host goes offline.
+          Built on a disciplined 70–25–5 rule: quiet near-black canvas, warm cards, and one restrained accent so your posters stay centre stage. Click any swatch to preview this page and switch palettes anytime inside Desktop &amp; Android <strong>Settings → Customization</strong>.
         </p>
-        <div class="grid">
-          <div class="card">
-            <h3>Movies</h3>
-            <p>Episode-free status, release year, personal 0–100 ratings, reviews, and storefront or streaming links.</p>
-            <span class="tag">iTunes + Wikipedia</span>
+        <div class="palette-row" role="group" aria-label="Preview color palette">
+          <button type="button" class="swatch-btn" data-palette="midnight-amber" data-label="Midnight Amber" data-active="true">
+            <span class="swatch-dot" style="background:#C9A66B"></span>Midnight Amber
+          </button>
+          <button type="button" class="swatch-btn" data-palette="obsidian-blue" data-label="Obsidian Blue">
+            <span class="swatch-dot" style="background:#7AA2C8"></span>Obsidian Blue
+          </button>
+          <button type="button" class="swatch-btn" data-palette="forest-noir" data-label="Forest Noir">
+            <span class="swatch-dot" style="background:#8FAE88"></span>Forest Noir
+          </button>
+          <button type="button" class="swatch-btn" data-palette="burgundy-cinema" data-label="Burgundy Cinema">
+            <span class="swatch-dot" style="background:#C4848B"></span>Burgundy Cinema
+          </button>
+          <button type="button" class="swatch-btn" data-palette="graphite-minimal" data-label="Graphite Minimal">
+            <span class="swatch-dot" style="background:#B8B4AA"></span>Graphite Minimal
+          </button>
+        </div>
+      </section>
+
+      <section id="preview" class="reveal">
+        <h2 class="section-title">Explore the Ecosystem</h2>
+        <p class="section-desc">Every feature runs locally on your own hardware across Windows Desktop and Android.</p>
+        <div class="showcase-tabs" role="tablist">
+          <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tab="desktop">Desktop &amp; Web</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="android">Android Companion</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="taste">Taste DNA &amp; Discovery</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="backlog">Backlog &amp; Timeline</button>
+        </div>
+
+        <div class="tab-panel" data-panel="desktop">
+          <div>
+            <h3>Spotlight Hero &amp; Snap Carousels</h3>
+            <p style="color:var(--text-secondary)">Jump straight back into what you&apos;re watching or reading with an editorial split hero, ambient blurred backdrops on title detail pages, horizontal snap-scroll shelves, hairline category progress bars, and <code>Ctrl+K</code> Command Palette.</p>
+            <span class="tag">Dedicated /settings &amp; /taste</span>
           </div>
-          <div class="card">
-            <h3>TV Shows</h3>
-            <p>Track watched episodes, Up Next schedule cues, and release reminders from your own library.</p>
-            <span class="tag">TVMaze + Wikipedia</span>
+          <div class="card" style="background:var(--bg-primary)">
+            <div style="font-family:ui-monospace,monospace; font-size:11px; color:var(--accent); margin-bottom:8px;">ZERO-CLOUD ARCHITECTURE</div>
+            <p>All titles, ratings, reviews, and session logs live inside your local SQLite database with automatic pre-migration backups and safe SPKI-pinned Wi-Fi sync to Android.</p>
           </div>
-          <div class="card">
-            <h3>Anime</h3>
-            <p>Full episode progress tracking, category-based recommendations, and MyAnimeList XML import support.</p>
-            <span class="tag">Kitsu API</span>
+        </div>
+
+        <div class="tab-panel" data-panel="android" hidden>
+          <div>
+            <h3>Full Parity in Your Pocket</h3>
+            <p style="color:var(--text-secondary)">Native Kotlin + Jetpack Compose app with Spotlight hero, live 5-palette Customization, hardened In-App WebView reader, tracked Chrome Custom Tabs stopwatch, opt-in Usage Tracking, Share-to-MLocker, and Home Screen widget.</p>
+            <span class="tag">QR Pair · Encrypted Syncthing Deltas</span>
           </div>
-          <div class="card">
-            <h3>Manga</h3>
-            <p>Chapter progress counters with quick <code>+1 Ch</code> steppers and series-level extension matching.</p>
-            <span class="tag">Kitsu API</span>
+          <div class="card" style="background:var(--bg-primary)">
+            <div style="font-family:ui-monospace,monospace; font-size:11px; color:var(--accent); margin-bottom:8px;">LOCAL EXPLORE SUITE</div>
+            <p>Browse Taste DNA, compare offline <code>.mltaste.json</code> friend files, run 11 discovery modes, forecast your backlog, and toggle optional Achievements &amp; Leveling.</p>
           </div>
-          <div class="card">
-            <h3>Novels &amp; Books</h3>
-            <p>Track chapters, ratings, and notes, or import your Goodreads library CSV directly.</p>
-            <span class="tag">Open Library + Apple Books + Wikipedia</span>
+        </div>
+
+        <div class="tab-panel" data-panel="taste" hidden>
+          <div>
+            <h3>Weighted Taste Profile &amp; 11 Discovery Modes</h3>
+            <p style="color:var(--text-secondary)">Weighted archetype scoring, true genre share percentages, cross-medium bridges, mood/time queries, and an offline local assistant that detects duplicates and tells you where you left off.</p>
+            <span class="tag">Offline .mltaste.json Compare</span>
           </div>
-          <div class="card">
-            <h3>Video Games</h3>
-            <p>Track playtime hours, storefront links, backlog status, and manual unlisted entries.</p>
-            <span class="tag">Steam Store + Wikipedia</span>
+          <div class="card" style="background:var(--bg-primary)">
+            <div style="font-family:ui-monospace,monospace; font-size:11px; color:var(--accent); margin-bottom:8px;">MUTED CATEGORY SIGNALS</div>
+            <p>
+              <span class="cat-dot" style="background:var(--cat-movie)"></span>Movies &nbsp;
+              <span class="cat-dot" style="background:var(--cat-tv)"></span>TV &nbsp;
+              <span class="cat-dot" style="background:var(--cat-anime)"></span>Anime &nbsp;
+              <span class="cat-dot" style="background:var(--cat-manga)"></span>Manga &nbsp;
+              <span class="cat-dot" style="background:var(--cat-novel)"></span>Books &nbsp;
+              <span class="cat-dot" style="background:var(--cat-game)"></span>Games
+            </p>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="backlog" hidden>
+          <div>
+            <h3>Backlog Intelligence &amp; Universal Timeline</h3>
+            <p style="color:var(--text-secondary)">See estimated hours, completion forecasts from your observed 90-day tracking pace, exact phrase/mood matching (no false matches), abandoned recovery, and a chronological diary of starts, completions, and sessions.</p>
+            <span class="tag">Honest Mood Matching</span>
+          </div>
+          <div class="card" style="background:var(--bg-primary)">
+            <div style="font-family:ui-monospace,monospace; font-size:11px; color:var(--accent); margin-bottom:8px;">OPTIONAL GAMIFICATION</div>
+            <p>Keep MLocker as a quiet serious archive, or opt into Achievements &amp; Leveling from Settings whenever you want extra milestones.</p>
           </div>
         </div>
       </section>
 
-      <section id="features">
-        <h2 class="section-title">Built for Privacy, Speed, and Ownership</h2>
-        <p class="section-desc">
-          Your library, collections, and tracked sessions stay on your own devices — never uploaded to any central cloud server.
-        </p>
+      <section id="categories" class="reveal">
+        <h2 class="section-title">Six Categories, Key-Free Catalogues</h2>
+        <p class="section-desc">Search and add titles instantly without API keys, with automatic poster self-healing.</p>
         <div class="grid">
-          <div class="card">
-            <h3>Android Companion &amp; 1+2 Sync</h3>
-            <p>Native Kotlin + Jetpack Compose Android app with Room SQLite. Pairs via QR code for instant pinned-TLS Wi-Fi sync plus optional encrypted Syncthing folder deltas.</p>
-          </div>
-          <div class="card">
-            <h3>100% Local-First SQLite</h3>
-            <p>All data lives in your local SQLite database with automatic pre-migration backups and WAL integrity safeguards.</p>
-          </div>
-          <div class="card">
-            <h3>Chromium Companion Extension</h3>
-            <p>Counts observed active time on sites saved on your titles, with 1-click popup linking, automatic chapter/episode matching, and offline session buffering when the desktop app is closed.</p>
-          </div>
-          <div class="card">
-            <h3>Android Reader &amp; Tracking Suite</h3>
-            <p>Hardened In-App WebView reader (idle cutoff, domain guard, popup blocking), tracked Chrome Custom Tabs stopwatch, opt-in Usage Tracking for native apps (Manga Plus, Webtoon, Mihon), Share-to-MLocker, and Home Screen widget.</p>
-          </div>
-          <div class="card">
-            <h3>Taste Profile &amp; Discovery</h3>
-            <p>100% local Media Personality archetype, weighted Genre DNA with offline <code>.mltaste.json</code> friend compatibility, 11 discovery modes, cross-medium bridges, and local library assistant — available on both Desktop and Android.</p>
-          </div>
-          <div class="card">
-            <h3>Backlog, Timeline &amp; Dedicated Settings</h3>
-            <p>Backlog hour estimates &amp; mood-aware next-pick, chronological diary with journal quotes &amp; rewatch rating history, optional Achievements &amp; Leveling, Smart Collections, Command Palette (<code>Ctrl+K</code>), and a full-page Settings tab.</p>
-          </div>
-          <div class="card">
-            <h3>Universal Local Imports</h3>
-            <p>Export full <code>.zip</code> backups, or import from Letterboxd, Goodreads, MyAnimeList, AniList, Trakt, Simkl, Steam, StoryGraph, Hardcover, Backloggd, Netflix CSV, Kindle clippings, and generic CSV/JSON.</p>
-          </div>
-          <div class="card">
-            <h3>Tracked-Time Analytics</h3>
-            <p>53-week activity heatmap, weekly/monthly totals, streaks, media distribution bars, and top tracked titles.</p>
-          </div>
-          <div class="card">
-            <h3>Hardened Desktop Shell</h3>
-            <p>Electron app with context isolation, sandboxed renderer, <code>127.0.0.1</code>-bound local server, and signed-off GitHub Release updates.</p>
-          </div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-movie)"></span>Movies</h3><p>Ratings, reviews, release years, and saved watch links.</p><span class="tag">iTunes + Wikipedia</span></div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-tv)"></span>TV Shows</h3><p>Episode tracking, Up Next cues, and session history.</p><span class="tag">TVMaze + Wikipedia</span></div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-anime)"></span>Anime</h3><p>Episode steppers, recommendations, and MAL XML import.</p><span class="tag">Kitsu API</span></div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-manga)"></span>Manga</h3><p>Chapter steppers and series-level extension matching.</p><span class="tag">Kitsu API</span></div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-novel)"></span>Books &amp; Novels</h3><p>Chapters, journal quotes, and Goodreads CSV import.</p><span class="tag">Open Library + Apple Books</span></div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-game)"></span>Video Games</h3><p>Playtime hours, optional auto-accumulation, and storefronts.</p><span class="tag">Steam Store + Wikipedia</span></div>
         </div>
       </section>
 
-      <section id="mobile-sync">
-        <h2 class="section-title">Connect Your Android Phone (Zero Cloud)</h2>
-        <p class="section-desc">
-          Sync your library, watch/read progress, saved links, collections, and sessions directly between Windows and Android using hybrid <strong>1 + 2</strong> local sync.
-        </p>
+      <section id="install" class="reveal">
+        <h2 class="section-title">Quick Setup (v1.6.0)</h2>
+        <p class="section-desc">Install Windows Desktop, pair your Android phone over local Wi-Fi, and optionally load the Chromium extension.</p>
         <div class="grid">
-          <div class="card">
-            <h3>1. Instant LAN TLS + mDNS</h3>
-            <p>When both devices are on the same Wi-Fi (or Tailscale), edits sync immediately over an opt-in TLS gateway pinned strictly to your desktop&apos;s ECDSA certificate.</p>
-            <span class="tag">SPKI-Pinned HTTPS · _mlocker._tcp</span>
-          </div>
-          <div class="card">
-            <h3>2. Encrypted Syncthing Deltas</h3>
-            <p>When your PC is asleep or you&apos;re on mobile data, devices exchange AES-256-GCM <code>.mlsync</code> JSON deltas in a shared folder — never raw SQLite files.</p>
-            <span class="tag">AES-256-GCM · Offline Safe</span>
-          </div>
-          <div class="card">
-            <h3>QR Code Pairing</h3>
-            <p>Scan one 10-minute single-use QR code in Desktop <strong>Settings → Mobile sync (Android)</strong> to receive an account-scoped <code>mlk_</code> token and encryption key.</p>
-            <span class="tag">Single-Use · Account Isolated</span>
-          </div>
-        </div>
-      </section>
-
-      <section id="install">
-        <h2 class="section-title">Quick Setup</h2>
-        <p class="section-desc">
-          Install Media Locker on Windows, pair your Android phone in seconds, and optionally connect the Chromium companion extension.
-        </p>
-        <div class="steps">
-          <div class="card">
-            <div class="step-num">1</div>
-            <h3>Install Desktop App</h3>
-            <p>Run <code>Media-Locker-Setup-1.5.0.exe</code>. If Windows SmartScreen appears for the unsigned installer, choose <strong>More info → Run anyway</strong>.</p>
-          </div>
-          <div class="card">
-            <div class="step-num">2</div>
-            <h3>Install &amp; Pair Android</h3>
-            <p>Install <code>Media-Locker-Android-1.5.0.apk</code> on Android 8.0+, open <strong>Settings → Scan Desktop QR</strong>, and scan the code in Desktop <strong>Settings → Mobile sync (Android)</strong>.</p>
-          </div>
-          <div class="card">
-            <div class="step-num">3</div>
-            <h3>Load Browser Extension</h3>
-            <p>Unzip <code>media-locker-extension-1.5.0.zip</code>, open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and pair via Desktop Settings.</p>
-          </div>
+          <div class="card"><h3>1. Windows Desktop</h3><p>Run <code>Media-Locker-Setup-1.6.0.exe</code>. If SmartScreen appears for the unsigned installer, click <strong>More info → Run anyway</strong>.</p></div>
+          <div class="card"><h3>2. Android Companion</h3><p>Install <code>Media-Locker-Android-1.6.0.apk</code> on Android 8.0+, open <strong>Settings → Scan Desktop QR</strong>, and pair locally.</p></div>
+          <div class="card"><h3>3. Browser Extension</h3><p>Unzip <code>media-locker-extension-1.6.0.zip</code>, open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, and click <strong>Load unpacked</strong>.</p></div>
         </div>
       </section>
     </div>
   </main>
 
   <footer>
-    <div class="container" style="display:flex; flex-wrap:wrap; justify-content:space-between; width:100%; gap:12px;">
+    <div class="container footer-inner">
       <span>Media Locker (MLocker) · Maintained by AryanTechie-007</span>
       <div class="footer-links">
-        <a href="privacy.html">Privacy &amp; Data Policy</a>
+        <a href="privacy.html">Privacy Policy</a>
         <a href="https://github.com/AryanTechie-007/MLocker">Source Code</a>
         <a href="https://github.com/AryanTechie-007/MLocker/releases/latest">Latest Release</a>
       </div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      var label = document.getElementById("chrome-theme-label");
+      document.querySelectorAll("[data-palette]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var id = btn.getAttribute("data-palette");
+          document.documentElement.setAttribute("data-theme", id);
+          if (label) label.textContent = btn.getAttribute("data-label") || id;
+          document.querySelectorAll("[data-palette]").forEach(function (other) {
+            other.setAttribute("data-active", other === btn ? "true" : "false");
+          });
+        });
+      });
+
+      var tabBtns = document.querySelectorAll("[data-tab]");
+      var panels = document.querySelectorAll("[data-panel]");
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var target = btn.getAttribute("data-tab");
+          tabBtns.forEach(function (b) { b.setAttribute("aria-selected", b === btn ? "true" : "false"); });
+          panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== target; });
+        });
+      });
+
+      var reveals = document.querySelectorAll(".reveal");
+      if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        var obs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("visible");
+              obs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.1 });
+        reveals.forEach(function (el) { obs.observe(el); });
+      } else {
+        reveals.forEach(function (el) { el.classList.add("visible"); });
+      }
+    })();
+  </script>
 </body>
 </html>
