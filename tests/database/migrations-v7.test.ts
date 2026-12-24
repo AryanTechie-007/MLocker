@@ -41,7 +41,7 @@ describe("Schema version 7: local-only mobile sync", () => {
       .all() as Record<string, unknown>[];
 
   it("is registered as version 7 with its authentic SHA-256 checksum", () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(7);
     const m7 = MIGRATIONS.find((m) => m.version === 7);
     expect(m7?.name).toBe("20261213000000_mobile_sync");
     expect(m7?.checksum).toBe(getMigrationChecksum(MOBILE_SYNC_MIGRATION_SQL));

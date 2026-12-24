@@ -94,6 +94,7 @@ export async function PATCH(
         ...(data.activeSeconds !== undefined
           ? { activeSeconds: data.activeSeconds }
           : {}),
+        ...(data.isPrivate !== undefined ? { isPrivate: data.isPrivate } : {}),
       },
     });
 

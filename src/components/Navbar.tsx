@@ -14,6 +14,12 @@ import {
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
+  Compass,
+  Sparkles,
+  ListChecks,
+  Clock,
+  Layers,
+  CalendarDays,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { Dialog } from "@/components/ui/Dialog";
@@ -23,6 +29,7 @@ import ReminderSettings from "@/components/ReminderSettings";
 import DataBackupPanel from "@/components/DataBackupPanel";
 import PairedDevicesPanel from "@/components/PairedDevicesPanel";
 import MobileSyncPanel from "@/components/MobileSyncPanel";
+import EcosystemSettingsPanel from "@/components/EcosystemSettingsPanel";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
@@ -174,6 +181,15 @@ export default function Navbar() {
     { name: "Analytics & Stats", shortName: "Stats", href: "/stats", icon: BarChart3 },
   ];
 
+  const exploreItems = [
+    { name: "Discover", href: "/discover", icon: Compass },
+    { name: "Wrapped & Taste", href: "/wrapped", icon: Sparkles },
+    { name: "Backlog", href: "/backlog", icon: ListChecks },
+    { name: "Timeline", href: "/timeline", icon: Clock },
+    { name: "Franchises", href: "/franchises", icon: Layers },
+    { name: "Calendar", href: "/calendar", icon: CalendarDays },
+  ];
+
   const isNavItemActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -259,6 +275,34 @@ export default function Navbar() {
               >
                 <Icon
                   size={17}
+                  style={{
+                    color: active ? "var(--accent)" : "currentColor",
+                    flexShrink: 0,
+                  }}
+                />
+                {!collapsed && <span>{item.name}</span>}
+              </Link>
+            );
+          })}
+          {!collapsed && (
+            <div style={{ fontSize: "0.66rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)", padding: "12px 10px 4px" }}>
+              Explore · Ctrl+K
+            </div>
+          )}
+          {exploreItems.map((item) => {
+            const Icon = item.icon;
+            const active = isNavItemActive(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="sidebar-nav-link"
+                data-active={active ? "true" : "false"}
+                title={item.name}
+                aria-label={item.name}
+              >
+                <Icon
+                  size={16}
                   style={{
                     color: active ? "var(--accent)" : "currentColor",
                     flexShrink: 0,
@@ -524,6 +568,20 @@ export default function Navbar() {
             <ReminderSettings />
 
             <DesktopBehaviorPanel />
+
+            <div
+              style={{
+                fontSize: "0.72rem",
+                fontWeight: 600,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+                color: "var(--text-muted)",
+                marginTop: "4px",
+              }}
+            >
+              Optional Ecosystem Features
+            </div>
+            <EcosystemSettingsPanel />
 
             <div
               style={{

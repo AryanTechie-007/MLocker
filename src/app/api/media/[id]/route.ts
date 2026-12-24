@@ -105,11 +105,36 @@ export async function PATCH(
     }
     if (body.startDate !== undefined) updateData.startDate = body.startDate;
     if (body.endDate !== undefined) updateData.endDate = body.endDate;
+    if (body.formatTag !== undefined) updateData.formatTag = body.formatTag || null;
+    if (body.structuredRatings !== undefined) {
+      updateData.structuredRatings =
+        body.structuredRatings === null
+          ? null
+          : typeof body.structuredRatings === "string"
+            ? body.structuredRatings
+            : JSON.stringify(body.structuredRatings);
+    }
 
     const updated = await prisma.userMedia.update({
       where: { id },
       data: updateData,
     });
+
+    // Preserve rating/review history & rewatch comparisons automatically
+    const ratingChanged = body.rating !== undefined && body.rating !== existing.rating;
+    const reviewChanged = body.review !== undefined && body.review !== existing.review;
+    if (ratingChanged || reviewChanged || body.isRewatch) {
+      await prisma.ratingHistory.create({
+        data: {
+          userId,
+          userMediaId: id,
+          rating: updated.rating,
+          review: updated.review,
+          isRewatch: Boolean(body.isRewatch),
+          note: body.ratingNote ?? null,
+        },
+      });
+    }
 
     emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ item: updated });

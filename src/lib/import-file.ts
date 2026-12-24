@@ -18,13 +18,18 @@ import {
   type ExternalFormat,
   type ExternalImportResult,
 } from "@/lib/domain/external-import";
+import {
+  detectExtendedFormat,
+  parseExtendedImport,
+  type ExtendedImportFormat,
+} from "@/lib/domain/extended-import";
 
-export type ImportSourceFormat = "mlocker" | ExternalFormat;
+export type ImportSourceFormat = "mlocker" | ExternalFormat | ExtendedImportFormat;
 
 export const UNRECOGNIZED_FILE_MESSAGE =
-  "MLocker doesn't recognise this file. Use an MLocker backup (.zip), a Letterboxd export (.zip or .csv), a Goodreads library export (.csv) or a MyAnimeList export (.xml or .xml.gz).";
+  "MLocker doesn't recognise this file. Use an MLocker backup (.zip), Letterboxd (.zip/.csv), Goodreads (.csv), MyAnimeList (.xml/.xml.gz), AniList (.json), Trakt (.json), Simkl (.json), Steam (.json/.csv), StoryGraph (.csv), Hardcover (.csv), Backloggd (.csv), Netflix (.csv), Kindle My Clippings (.txt), or generic CSV/JSON.";
 
-function fromExternal(result: ExternalImportResult): { format: ImportSourceFormat; parsed: ParsedImport } {
+function fromExternal(result: ExternalImportResult | ReturnType<typeof parseExtendedImport>): { format: ImportSourceFormat; parsed: ParsedImport } {
   return { format: result.format, parsed: parseImportDocuments(result.docs) };
 }
 
@@ -36,8 +41,11 @@ function fromText(text: string, fileName: string) {
       return fromExternal(parseMyAnimeList(text));
     case "letterboxd":
       return fromExternal(parseLetterboxd({ [fileName || "watched.csv"]: text }));
-    default:
+    default: {
+      const ext = detectExtendedFormat(text, fileName);
+      if (ext) return fromExternal(parseExtendedImport(ext, text, fileName));
       throw new ExternalImportError(UNRECOGNIZED_FILE_MESSAGE);
+    }
   }
 }
 

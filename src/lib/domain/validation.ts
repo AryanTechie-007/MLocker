@@ -103,6 +103,10 @@ export const UpdateMediaSchema = z.object({
   tags: z.union([z.array(z.string().trim().max(100)), z.string()]).optional().nullable(),
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
+  structuredRatings: z.union([z.record(z.string().max(40), z.number().min(0).max(10)), z.string()]).optional().nullable(),
+  formatTag: z.string().trim().max(40).optional().nullable(),
+  isRewatch: z.boolean().optional(),
+  ratingNote: z.string().trim().max(500).optional().nullable(),
 });
 
 // Media query parameters (GET /api/media)
@@ -385,6 +389,7 @@ export const UpdateSessionSchema = z.object({
   rating: z.number().min(0).max(10).nullable().optional(),
   progressEnd: z.number().int().min(0).nullable().optional(),
   activeSeconds: z.number().int().min(0).max(86400).optional(),
+  isPrivate: z.boolean().optional(),
 });
 
 export const SessionQuerySchema = z.object({

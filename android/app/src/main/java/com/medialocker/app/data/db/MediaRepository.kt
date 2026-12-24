@@ -284,6 +284,51 @@ class MediaRepository(
         return saved
     }
 
+    suspend fun getSessionOnce(sessionId: String): ActivitySessionEntity? =
+        dao.getSessionById(sessionId)
+
+    suspend fun updateSourceUrl(sourceId: String, newUrl: String) {
+        val trimmedUrl = newUrl.trim()
+        require(DomainValidators.isValidSourceUrl(trimmedUrl)) {
+            "Only valid http:// and https:// URLs are allowed"
+        }
+        val changed = db.withTransaction {
+            val existing = dao.getSourceById(sourceId) ?: return@withTransaction false
+            val now = max(System.currentTimeMillis(), existing.updatedAtMs + 1)
+            val updated = existing.copy(
+                url = trimmedUrl,
+                normalizedDomain = DomainValidators.extractNormalizedDomain(trimmedUrl),
+                updatedAtMs = now,
+                lastOriginDeviceId = null,
+            )
+            dao.upsertSource(updated)
+            recordOutbox(SyncEntity.MEDIA_SOURCE, updated.id, "upsert", now)
+            true
+        }
+        if (changed) onLocalChange()
+    }
+
+    suspend fun recoverOrphanedSessions() {
+        val recovered = db.withTransaction {
+            val open = dao.getActiveOrPausedSessions()
+            if (open.isEmpty()) return@withTransaction false
+            val now = System.currentTimeMillis()
+            for (old in open) {
+                val sealed = old.copy(
+                    status = "recovered",
+                    closeReason = "crash_recovery",
+                    endedAtMs = old.lastHeartbeatAtMs ?: now,
+                    updatedAtMs = now,
+                    lastOriginDeviceId = null,
+                )
+                dao.upsertSession(sealed)
+                recordOutbox(SyncEntity.ACTIVITY_SESSION, sealed.id, "upsert", now)
+            }
+            true
+        }
+        if (recovered) onLocalChange()
+    }
+
     suspend fun deleteSource(sourceId: String) {
         db.withTransaction {
             val existing = dao.getSourceById(sourceId) ?: return@withTransaction
@@ -397,10 +442,10 @@ class MediaRepository(
         }
     }
 
-    suspend fun heartbeatSession(sessionId: String, isFocused: Boolean = true) {
-        db.withTransaction {
-            val current = dao.getSessionById(sessionId) ?: return@withTransaction
-            if (current.status != "active") return@withTransaction
+    suspend fun heartbeatSession(sessionId: String, isFocused: Boolean = true): ActivitySessionEntity? {
+        return db.withTransaction {
+            val current = dao.getSessionById(sessionId) ?: return@withTransaction null
+            if (current.status != "active") return@withTransaction current
             val now = System.currentTimeMillis()
             val newSeconds = SessionAccounting.creditPulse(
                 currentActiveSeconds = current.activeSeconds,
@@ -409,14 +454,14 @@ class MediaRepository(
                 clientDeltaSeconds = SessionAccounting.NOMINAL_HEARTBEAT_SECONDS,
                 isFocused = isFocused,
             )
-            dao.upsertSession(
-                current.copy(
-                    activeSeconds = newSeconds,
-                    lastHeartbeatAtMs = now,
-                    lastSequenceNumber = current.lastSequenceNumber + 1,
-                    updatedAtMs = now,
-                )
+            val updated = current.copy(
+                activeSeconds = newSeconds,
+                lastHeartbeatAtMs = now,
+                lastSequenceNumber = current.lastSequenceNumber + 1,
+                updatedAtMs = now,
             )
+            dao.upsertSession(updated)
+            updated
         }
     }
 

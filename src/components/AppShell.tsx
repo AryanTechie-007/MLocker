@@ -7,6 +7,7 @@ import Navbar, {
   getSidebarServerSnapshot,
 } from "@/components/Navbar";
 import ReleaseReminders from "@/components/ReleaseReminders";
+import CommandPalette from "@/components/CommandPalette";
 import { usePathname } from "next/navigation";
 import { MLOCKER_SYNC_UPDATED_EVENT } from "@/lib/use-api";
 
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     >
       <Navbar />
       {!isAuthRoute && <ReleaseReminders />}
+      {!isAuthRoute && <CommandPalette />}
       <main className="main-content">{children}</main>
     </div>
   );

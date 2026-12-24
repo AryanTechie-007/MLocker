@@ -109,7 +109,7 @@ interface RawSource {
 /** Shape accepted by ImportMediaItemSchema. */
 export interface RawImportItem {
   ref: string;
-  mediaType: "movie" | "anime" | "manga" | "novel";
+  mediaType: "movie" | "tv" | "anime" | "manga" | "game" | "novel";
   title: string;
   externalId: null;
   externalSource: string;
@@ -125,7 +125,7 @@ export interface RawImportItem {
   watchedEpisodes: number | null;
   totalChapters: number | null;
   readChapters: number | null;
-  hoursPlayed: null;
+  hoursPlayed: number | null;
   startDate: string | null;
   endDate: string | null;
   tags: string[];

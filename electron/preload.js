@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   desktop: {
     getPreferences: () => ipcRenderer.invoke("desktop:get-preferences"),
     setPreferences: (patch) => ipcRenderer.invoke("desktop:set-preferences", patch),
+    toggleWidget: () => ipcRenderer.invoke("desktop:toggle-widget"),
     onPreferencesChanged: (callback) => {
       if (typeof callback !== "function") return () => {};
       const listener = (_event, prefs) => callback(prefs);

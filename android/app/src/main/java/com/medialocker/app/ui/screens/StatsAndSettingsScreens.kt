@@ -13,9 +13,12 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -36,9 +39,14 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.data.sync.SyncUiState
+import com.medialocker.app.data.tracking.AppUsageHelper
+import com.medialocker.app.data.tracking.ApprovedAppLink
+import com.medialocker.app.data.tracking.ServiceSessionStatus
+import com.medialocker.app.data.tracking.TrackingSettingsState
 import com.medialocker.app.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -153,6 +161,9 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 fun SettingsScreen(
     syncState: SyncUiState,
     pendingCount: Int,
+    trackingSettings: TrackingSettingsState,
+    serviceStatus: ServiceSessionStatus,
+    allMedia: List<UserMediaEntity>,
     onBack: () -> Unit,
     onPairFromQr: (String) -> Unit,
     onPairManual: (String, String, String) -> Unit,
@@ -163,11 +174,31 @@ fun SettingsScreen(
     onDisconnect: () -> Unit,
     onExportZip: () -> Unit,
     onImportZip: () -> Unit,
+    onSetIdleCutoff: (Int) -> Unit,
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    onSetBlockOffDomain: (Boolean) -> Unit,
+    onUpsertApprovedApp: (ApprovedAppLink) -> Unit,
+    onRemoveApprovedApp: (String) -> Unit,
+    onStartAppUsageTracking: (String, String, String, String) -> Unit,
+    onStopForegroundTracking: () -> Unit,
 ) {
     val context = LocalContext.current
     var showScanner by remember { mutableStateOf(false) }
     var showManualPair by remember { mutableStateOf(false) }
     var showCustomHostDialog by remember { mutableStateOf(false) }
+    var showAddAppDialog by remember { mutableStateOf(false) }
+    var startUsageTarget by remember { mutableStateOf<ApprovedAppLink?>(null) }
+    val usageAccessGranted = remember { mutableStateOf(AppUsageHelper.hasUsageAccess(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                usageAccessGranted.value = AppUsageHelper.hasUsageAccess(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -291,6 +322,122 @@ fun SettingsScreen(
             }
         }
 
+        // Reading & Tracking (Options 1, 2, 3)
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("READING & TRACKING", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+
+                    Text("In-App Reader Idle Timeout", color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (sec in ReaderTrackingRules.IDLE_CUTOFF_CHOICES) {
+                            FilterChip(
+                                selected = trackingSettings.readerIdleCutoffSeconds == sec,
+                                onClick = { onSetIdleCutoff(sec) },
+                                label = { Text("${sec}s", fontSize = 12.sp) },
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Keep screen awake in reader", color = MLockerColors.TextMain, fontSize = 13.sp)
+                            Text("Only while actively reading and unpaused", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                        Switch(checked = trackingSettings.keepScreenOnInReader, onCheckedChange = onSetKeepScreenOn)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Block off-site redirects", color = MLockerColors.TextMain, fontSize = 13.sp)
+                            Text("Prevents popup tabs from leaving the saved domain", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                        Switch(checked = trackingSettings.blockOffDomainRedirects, onCheckedChange = onSetBlockOffDomain)
+                    }
+
+                    HorizontalDivider(color = MLockerColors.BorderSubtle)
+                    Text("Native App Usage Tracking (Option 3)", color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Optional: detects only which approved app is in the foreground and whether the screen is on. Never reads screen contents or history.",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { AppUsageHelper.openUsageAccessSettings(context) }) {
+                            Icon(
+                                if (usageAccessGranted.value) Icons.Default.CheckCircle else Icons.Default.Security,
+                                contentDescription = null,
+                                tint = if (usageAccessGranted.value) MLockerColors.StatusCompleted else MLockerColors.StatusOnHold,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (usageAccessGranted.value) "Usage Access On" else "Grant Usage Access",
+                                color = MLockerColors.TextMain,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        TextButton(onClick = { showAddAppDialog = true }) {
+                            Text("+ Add App", color = MLockerColors.Accent, fontSize = 12.sp)
+                        }
+                    }
+
+                    if (serviceStatus.running) {
+                        SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${serviceStatus.mode.label}: ${serviceStatus.mediaTitle}", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${formatDuration(serviceStatus.activeSeconds)} observed", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp)
+                                }
+                                TextButton(onClick = onStopForegroundTracking) {
+                                    Text("Stop", color = MLockerColors.StatusDropped)
+                                }
+                            }
+                        }
+                    }
+
+                    for (app in trackingSettings.approvedApps) {
+                        SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(app.label, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(app.packageName, color = MLockerColors.TextMuted, fontSize = 10.sp, fontFamily = MonoFamily)
+                                }
+                                Row {
+                                    TextButton(
+                                        enabled = usageAccessGranted.value && allMedia.isNotEmpty(),
+                                        onClick = { startUsageTarget = app },
+                                    ) {
+                                        Text("Track", color = MLockerColors.Accent, fontSize = 12.sp)
+                                    }
+                                    IconButton(onClick = { onRemoveApprovedApp(app.packageName) }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Remove app", tint = MLockerColors.TextMuted, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // Portable Zip Backup
         item {
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -387,6 +534,98 @@ fun SettingsScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { showCustomHostDialog = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (showAddAppDialog) {
+        val installed = remember { AppUsageHelper.listLaunchableApps(context) }
+        var manualPkg by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddAppDialog = false },
+            containerColor = MLockerColors.BgElevated,
+            title = { Text("Approve Reader App", color = MLockerColors.TextMain) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (preset in ReaderTrackingRules.KNOWN_READER_APPS.take(6)) {
+                            AssistChip(
+                                onClick = {
+                                    onUpsertApprovedApp(ApprovedAppLink(preset.packageName, preset.label))
+                                    showAddAppDialog = false
+                                },
+                                label = { Text(preset.label, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = manualPkg,
+                        onValueChange = { manualPkg = it },
+                        label = { Text("Or package name (e.g. app.mihon)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
+                        items(installed.take(40), key = { it.packageName }) { app ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onUpsertApprovedApp(ApprovedAppLink(app.packageName, app.label))
+                                        showAddAppDialog = false
+                                    }
+                                    .padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(app.label, color = MLockerColors.TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Text("Add", color = MLockerColors.Accent, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = manualPkg.contains("."),
+                    onClick = {
+                        onUpsertApprovedApp(ApprovedAppLink(manualPkg.trim(), manualPkg.trim()))
+                        showAddAppDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                ) {
+                    Text("Add Package", color = MLockerColors.AccentContrast)
+                }
+            },
+            dismissButton = { TextButton(onClick = { showAddAppDialog = false }) { Text("Cancel") } },
+        )
+    }
+
+    startUsageTarget?.let { targetApp ->
+        AlertDialog(
+            onDismissRequest = { startUsageTarget = null },
+            containerColor = MLockerColors.BgElevated,
+            title = { Text("Track ${targetApp.label} for…", color = MLockerColors.TextMain) },
+            text = {
+                LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
+                    items(allMedia.take(40), key = { it.id }) { m ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onStartAppUsageTracking(m.id, m.title, targetApp.packageName, targetApp.label)
+                                    startUsageTarget = null
+                                }
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(m.title, color = MLockerColors.TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            Text(MediaType.fromWire(m.mediaType).label, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { startUsageTarget = null }) { Text("Cancel") }
+            },
         )
     }
 }

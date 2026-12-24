@@ -66,17 +66,43 @@ function summaryLines(s: ImportSummary): string[] {
   return lines;
 }
 
-export type ImportSourceFormat = "mlocker" | "letterboxd" | "goodreads" | "myanimelist";
+export type ImportSourceFormat =
+  | "mlocker"
+  | "letterboxd"
+  | "goodreads"
+  | "myanimelist"
+  | "anilist"
+  | "trakt"
+  | "steam"
+  | "storygraph"
+  | "hardcover"
+  | "backloggd"
+  | "simkl"
+  | "netflix"
+  | "kindle"
+  | "generic_csv"
+  | "generic_json";
 
 export const FORMAT_LABELS: Record<ImportSourceFormat, string> = {
   mlocker: "MLocker backup",
   letterboxd: "Letterboxd export",
   goodreads: "Goodreads library",
   myanimelist: "MyAnimeList list",
+  anilist: "AniList export",
+  trakt: "Trakt history",
+  steam: "Steam library",
+  storygraph: "StoryGraph CSV",
+  hardcover: "Hardcover CSV",
+  backloggd: "Backloggd CSV",
+  simkl: "Simkl export",
+  netflix: "Netflix history",
+  kindle: "Kindle clippings",
+  generic_csv: "Generic CSV",
+  generic_json: "Generic JSON",
 };
 
 /** File types the importer understands (see src/lib/import-file.ts). */
-export const IMPORT_ACCEPT = ".zip,.csv,.xml,.gz,application/zip,text/csv,text/xml,application/xml,application/gzip";
+export const IMPORT_ACCEPT = ".zip,.csv,.xml,.gz,.json,.txt,application/zip,text/csv,text/xml,application/xml,application/gzip,application/json,text/plain";
 
 const sendImport = (file: File, dryRun: boolean) =>
   apiFetch<{ summary: ImportSummary; format?: ImportSourceFormat }>(

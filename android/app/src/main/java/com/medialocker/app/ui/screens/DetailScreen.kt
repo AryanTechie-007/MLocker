@@ -41,6 +41,8 @@ fun DetailScreen(
     onAddSource: (String, String, String, SourceType) -> Unit,
     onDeleteSource: (String) -> Unit,
     onLaunchUrl: (android.content.Context, String) -> Unit,
+    onOpenReader: (String, String, String) -> Unit,
+    onLaunchTrackedCustomTab: (android.content.Context, String, String, String?, String) -> Unit,
     onStartSession: (String, String?) -> Unit,
     onPauseResumeSession: (String, Boolean) -> Unit,
     onStopSession: (String, Boolean) -> Unit,
@@ -259,21 +261,47 @@ fun DetailScreen(
                     } else {
                         for (src in sources) {
                             SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(src.name, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(src.normalizedDomain, color = MLockerColors.TextMuted, fontSize = 11.sp, fontFamily = MonoFamily)
-                                    }
-                                    Row {
-                                        IconButton(onClick = { onLaunchUrl(context, src.url) }) {
-                                            Icon(Icons.Default.OpenInBrowser, contentDescription = "Launch", tint = MLockerColors.Accent)
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(src.name, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(src.normalizedDomain, color = MLockerColors.TextMuted, fontSize = 11.sp, fontFamily = MonoFamily)
                                         }
                                         IconButton(onClick = { onDeleteSource(src.id) }) {
                                             Icon(Icons.Default.DeleteOutline, contentDescription = "Remove link", tint = MLockerColors.StatusDropped)
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Button(
+                                            onClick = { onOpenReader(item.id, src.id, src.url) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Icon(Icons.Default.MenuBook, contentDescription = null, tint = MLockerColors.AccentContrast, modifier = Modifier.size(15.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Read & Track", color = MLockerColors.AccentContrast, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                        OutlinedButton(
+                                            onClick = { onLaunchTrackedCustomTab(context, item.id, item.title, src.id, src.url) },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        ) {
+                                            Icon(Icons.Default.Timer, contentDescription = "Browser stopwatch", tint = MLockerColors.Accent, modifier = Modifier.size(15.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Browser", color = MLockerColors.TextMain, fontSize = 11.sp)
+                                        }
+                                        IconButton(
+                                            onClick = { onLaunchUrl(context, src.url) },
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Icon(Icons.Default.OpenInBrowser, contentDescription = "Open without tracking", tint = MLockerColors.TextSecondary, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }

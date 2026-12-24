@@ -22,6 +22,7 @@ import ExternalSourceManager from "@/components/ExternalSourceManager";
 import ActiveSessionTracker from "@/components/ActiveSessionTracker";
 import ManualSessionModal from "@/components/ManualSessionModal";
 import SessionHistory from "@/components/SessionHistory";
+import JournalAndRatingsSection from "@/components/JournalAndRatingsSection";
 import WatchProviderBadge, {
   getQuickSearchProviders,
 } from "@/components/WatchProviderBadge";
@@ -906,6 +907,13 @@ export default function MediaDetailPage({
           userMediaId={item.id}
           mediaTitle={item.title}
           refreshTrigger={historyRefreshTrigger}
+        />
+
+        <JournalAndRatingsSection
+          mediaId={item.id}
+          mediaType={item.mediaType}
+          structuredRatingsRaw={(item as unknown as { structuredRatings?: string | null }).structuredRatings}
+          formatTag={(item as unknown as { formatTag?: string | null }).formatTag}
         />
       </section>
 

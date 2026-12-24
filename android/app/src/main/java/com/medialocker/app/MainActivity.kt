@@ -1,6 +1,10 @@
 package com.medialocker.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -9,7 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -22,14 +29,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
+import com.medialocker.app.core.domain.DomainValidators
+import com.medialocker.app.core.domain.ReaderTrackingRules
+import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.sync.SyncBadgeState
 import com.medialocker.app.ui.MainViewModel
 import com.medialocker.app.ui.screens.*
 import com.medialocker.app.ui.theme.MLockerColors
 import com.medialocker.app.ui.theme.MLockerTheme
+import com.medialocker.app.ui.theme.MonoFamily
 
 private enum class BottomTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Default.Dashboard),
@@ -44,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleShareIntent(intent)
         setContent {
             MLockerTheme {
                 MLockerMobileApp(viewModel)
@@ -51,13 +64,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+            viewModel.handleIncomingShareText(shared)
+            intent.action = Intent.ACTION_MAIN
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        viewModel.setAppForeground(true)
         (application as MLockerApp).syncCoordinator.startForegroundServices()
     }
 
     override fun onStop() {
         super.onStop()
+        viewModel.setAppForeground(false)
         (application as MLockerApp).syncCoordinator.stopForegroundServices()
     }
 }
@@ -69,15 +98,32 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     val allMedia by viewModel.allMedia.collectAsState()
+    val allSources by viewModel.allSources.collectAsState()
     val collections by viewModel.collections.collectAsState()
     val collectionItems by viewModel.allCollectionItems.collectAsState()
     val sealedSessions by viewModel.sealedSessions.collectAsState()
     val activeSession by viewModel.activeSession.collectAsState()
     val syncState by viewModel.syncState.collectAsState()
+    val trackingSettings by viewModel.trackingSettings.collectAsState()
+    val serviceStatus by viewModel.serviceSessionStatus.collectAsState()
+    val pendingSharedUrl by viewModel.pendingSharedUrl.collectAsState()
     val pendingCount by viewModel.pendingSyncCount.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
     val searching by viewModel.searching.collectAsState()
     val toastMsg by viewModel.toastMessage.collectAsState()
+
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    fun ensureNotificationPerm() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     LaunchedEffect(toastMsg) {
         val msg = toastMsg ?: return@LaunchedEffect
@@ -265,6 +311,14 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onAddSource = { mid, name, url, st -> viewModel.addSource(mid, name, url, st) },
                     onDeleteSource = { sid -> viewModel.deleteSource(sid) },
                     onLaunchUrl = { ctx, url -> viewModel.launchExternalUrlSafe(ctx, url) },
+                    onOpenReader = { mid, srcId, url ->
+                        val enc = Uri.encode(url)
+                        navController.navigate("reader/$mid/$srcId?url=$enc")
+                    },
+                    onLaunchTrackedCustomTab = { ctx, mid, title, srcId, url ->
+                        ensureNotificationPerm()
+                        viewModel.launchTrackedCustomTab(ctx, mid, title, srcId, url)
+                    },
                     onStartSession = { mid, srcId -> viewModel.startSession(mid, srcId) },
                     onPauseResumeSession = { sid, pause -> viewModel.pauseOrResumeSession(sid, pause) },
                     onStopSession = { sid, discard -> viewModel.stopSession(sid, discard) },
@@ -272,10 +326,58 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onDeleteSession = { sid -> viewModel.deleteSession(sid) },
                 )
             }
+            composable(
+                route = "reader/{mediaId}/{sourceId}?url={url}",
+                arguments = listOf(
+                    navArgument("mediaId") { type = NavType.StringType },
+                    navArgument("sourceId") { type = NavType.StringType },
+                    navArgument("url") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
+            ) { entry ->
+                val mediaId = entry.arguments?.getString("mediaId") ?: return@composable
+                val sourceId = entry.arguments?.getString("sourceId") ?: "shared"
+                val encodedUrl = entry.arguments?.getString("url")
+                val item by viewModel.mediaByIdFlow(mediaId).collectAsState(initial = null)
+                val sources by viewModel.sourcesForMediaFlow(mediaId).collectAsState(initial = emptyList())
+                val source = remember(sources, sourceId) { sources.firstOrNull { it.id == sourceId } }
+                val targetUrl = encodedUrl?.let { Uri.decode(it) } ?: source?.url.orEmpty()
+
+                DisposableEffect(Unit) {
+                    viewModel.setReaderOwnsSession(true)
+                    onDispose { viewModel.setReaderOwnsSession(false) }
+                }
+
+                ReaderScreen(
+                    item = item,
+                    source = source,
+                    initialUrl = targetUrl,
+                    trackingSettings = trackingSettings,
+                    onHeartbeat = { sid, focused -> viewModel.heartbeatSession(sid, focused) },
+                    onStartReaderSession = { mid, sid -> viewModel.startReaderSession(mid, sid) },
+                    onStopReaderSession = { sid, discard ->
+                        viewModel.setReaderOwnsSession(false)
+                        viewModel.stopSession(sid, discard)
+                    },
+                    onIncrementProgress = { mid -> viewModel.quickIncrement(mid) },
+                    onUpdateSourceUrl = { sid, newUrl -> viewModel.updateSourceUrl(sid, newUrl) },
+                    onSwitchToCustomTab = { mid, title, sid, curUrl ->
+                        ensureNotificationPerm()
+                        viewModel.launchTrackedCustomTab(context, mid, title, sid, curUrl)
+                    },
+                    onClose = { navController.popBackStack() },
+                )
+            }
             composable("settings") {
                 SettingsScreen(
                     syncState = syncState,
                     pendingCount = pendingCount,
+                    trackingSettings = trackingSettings,
+                    serviceStatus = serviceStatus,
+                    allMedia = allMedia,
                     onBack = { navController.popBackStack() },
                     onPairFromQr = { raw -> viewModel.pairFromQr(raw) },
                     onPairManual = { addrs, pin, code -> viewModel.pairManual(addrs, pin, code) },
@@ -286,8 +388,86 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onDisconnect = { viewModel.disconnectAccount() },
                     onExportZip = { exportLauncher.launch("mlocker-export.zip") },
                     onImportZip = { importLauncher.launch(arrayOf("application/zip", "*/*")) },
+                    onSetIdleCutoff = { secs -> viewModel.setIdleCutoffSeconds(secs) },
+                    onSetKeepScreenOn = { enabled -> viewModel.setKeepScreenOnInReader(enabled) },
+                    onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },
+                    onUpsertApprovedApp = { link -> viewModel.upsertApprovedApp(link) },
+                    onRemoveApprovedApp = { pkg -> viewModel.removeApprovedApp(pkg) },
+                    onStartAppUsageTracking = { mid, title, pkg, label ->
+                        ensureNotificationPerm()
+                        viewModel.startAppUsageTracking(context, mid, title, pkg, label)
+                    },
+                    onStopForegroundTracking = { viewModel.stopForegroundTracking(context) },
                 )
             }
         }
+    }
+
+    // Option 4: Share-to-MLocker URL handler dialog
+    pendingSharedUrl?.let { sharedUrl ->
+        val domain = DomainValidators.extractNormalizedDomain(sharedUrl)
+        val matchedSources = remember(allSources, domain) {
+            allSources.filter { ReaderTrackingRules.isSameRegisteredDomain(sharedUrl, it.normalizedDomain) }
+        }
+        val mediaById = remember(allMedia) { allMedia.associateBy { it.id } }
+
+        AlertDialog(
+            onDismissRequest = { viewModel.clearPendingSharedUrl() },
+            containerColor = MLockerColors.BgElevated,
+            title = { Text("Shared Link Received", color = MLockerColors.TextMain) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        ReaderTrackingRules.formatDisplayUrl(sharedUrl),
+                        color = MLockerColors.Accent,
+                        fontFamily = MonoFamily,
+                        fontSize = 12.sp,
+                    )
+                    if (matchedSources.isNotEmpty()) {
+                        Text("Matched saved source:", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                        matchedSources.take(3).forEach { src ->
+                            val title = mediaById[src.userMediaId]?.title ?: "Saved Title"
+                            Button(
+                                onClick = {
+                                    viewModel.clearPendingSharedUrl()
+                                    val enc = Uri.encode(sharedUrl)
+                                    navController.navigate("reader/${src.userMediaId}/${src.id}?url=$enc")
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Read & Track · $title", color = MLockerColors.AccentContrast, fontSize = 12.sp)
+                            }
+                        }
+                    } else {
+                        Text("Choose a title to attach & track this link:", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                        LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(allMedia.take(25), key = { it.id }) { m ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.addSource(m.id, domain.ifEmpty { "Shared Link" }, sharedUrl, SourceType.READER)
+                                            viewModel.clearPendingSharedUrl()
+                                            val enc = Uri.encode(sharedUrl)
+                                            navController.navigate("reader/${m.id}/shared?url=$enc")
+                                        }
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(m.title, color = MLockerColors.TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                    Text("Read", color = MLockerColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.clearPendingSharedUrl() }) {
+                    Text("Dismiss", color = MLockerColors.TextSecondary)
+                }
+            },
+        )
     }
 }

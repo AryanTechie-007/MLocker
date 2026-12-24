@@ -17,6 +17,7 @@ import {
 import { AlertCircle, BarChart3 } from "lucide-react";
 import { Skeleton, StatCardSkeleton } from "@/components/Skeleton";
 import ActivitySection from "@/components/ActivitySection";
+import AchievementsPanel from "@/components/AchievementsPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { apiFetch } from "@/lib/api-client";
@@ -478,6 +479,17 @@ export default function StatsPage() {
           </div>
         </section>
       )}
+
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "20px" }}>
+        <Link href="/wrapped" className="btn-primary btn-sm" style={{ textDecoration: "none" }}>
+          Open MLocker Wrapped & Taste Profile
+        </Link>
+        <Link href="/timeline" className="btn-secondary btn-sm" style={{ textDecoration: "none" }}>
+          View Universal Timeline
+        </Link>
+      </div>
+
+      <AchievementsPanel />
     </div>
   );
 }

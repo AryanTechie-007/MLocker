@@ -8,8 +8,15 @@ import com.medialocker.app.data.db.MLockerDatabase
 import com.medialocker.app.data.db.MediaRepository
 import com.medialocker.app.data.search.PublicSearchService
 import com.medialocker.app.data.sync.SyncCoordinator
+import com.medialocker.app.data.tracking.TrackingPrefsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MLockerApp : Application() {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     lateinit var database: MLockerDatabase
         private set
     lateinit var credentialStore: SyncCredentialStore
@@ -24,6 +31,8 @@ class MLockerApp : Application() {
         private set
     lateinit var backupManager: ZipBackupManager
         private set
+    lateinit var trackingPrefs: TrackingPrefsStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -31,6 +40,7 @@ class MLockerApp : Application() {
         credentialStore = SyncCredentialStore(this)
         discoveryManager = LanDiscoveryManager(this)
         searchService = PublicSearchService()
+        trackingPrefs = TrackingPrefsStore(this)
 
         repository = MediaRepository(
             db = database,
@@ -47,5 +57,10 @@ class MLockerApp : Application() {
             discoveryManager = discoveryManager,
         )
         backupManager = ZipBackupManager(this, database, repository)
+
+        // Seal any orphaned active/paused sessions left behind by a crash or OS kill
+        appScope.launch {
+            runCatching { repository.recoverOrphanedSessions() }
+        }
     }
 }

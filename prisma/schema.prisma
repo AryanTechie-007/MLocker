@@ -12,15 +12,22 @@ model User {
   name                String?
   email               String            @unique
   passwordHash        String?
-  image               String?
-  trackingPreferences String?
-  mediaItems          UserMedia[]
-  collections         Collection[]
-  sessions            ActivitySession[]
-  activityEvents      ActivityEvent[]
-  devices             Device[]
-  syncConfig          UserSyncConfig?
-  createdAt           DateTime          @default(now())
+  image                String?
+  trackingPreferences  String?
+  ecosystemPreferences String?
+  mediaItems           UserMedia[]
+  collections          Collection[]
+  sessions             ActivitySession[]
+  activityEvents       ActivityEvent[]
+  devices              Device[]
+  syncConfig           UserSyncConfig?
+  ratingHistory        RatingHistory[]
+  journalEntries       JournalEntry[]
+  franchises           Franchise[]
+  smartCollections     SmartCollection[]
+  plannedEntries       PlannedEntry[]
+  customAchievements   CustomAchievement[]
+  createdAt            DateTime          @default(now())
 }
 
 model UserMedia {
@@ -39,10 +46,12 @@ model UserMedia {
   overview        String?
 
   // Tracking
-  status          String          @default("plan_to_consume") // plan_to_consume, in_progress, completed, dropped, on_hold
-  rating          Float?          // 0-10
-  review          String?
-  isFavorite      Boolean         @default(false)
+  status            String          @default("plan_to_consume") // plan_to_consume, in_progress, completed, dropped, on_hold
+  rating            Float?          // 0-10
+  review            String?
+  structuredRatings String?         // JSON object of sub-ratings (story, characters, visuals, etc.)
+  formatTag         String?         // Optional subtype: comic, webtoon, light_novel, visual_novel, audiobook, documentary
+  isFavorite        Boolean         @default(false)
 
   // Progress
   totalEpisodes   Int?
@@ -62,6 +71,10 @@ model UserMedia {
   sources         MediaSource[]
   sessions        ActivitySession[]
   activityEvents  ActivityEvent[]
+  ratingHistory   RatingHistory[]
+  journalEntries  JournalEntry[]
+  franchiseLinks  FranchiseEntry[]
+  plannedEntries  PlannedEntry[]
 
   @@unique([userId, mediaType, externalId])
   @@unique([id, userId])
@@ -125,8 +138,10 @@ model ActivitySession {
   activeSeconds      Int             @default(0)
   lastSequenceNumber Int             @default(0)
   lastClientNonce    String?
-  sourceType         String          @default("web") // "web" | "desktop" | "manual" | "extension"
+  sourceType         String          @default("web") // "web" | "desktop" | "manual" | "extension" | "mobile"
   isManual           Boolean         @default(false)
+  isPrivate          Boolean         @default(false)
+  confidenceLevel    String          @default("observed") // "observed" | "manual" | "stopwatch" | "app_usage"
   status             String          @default("active") // "active" | "paused" | "completed" | "recovered" | "abandoned"
   closeReason        String?
   notes              String?
@@ -262,4 +277,123 @@ model SyncIdAlias {
 
   @@id([userId, entity, aliasId])
   @@index([userId, canonicalId])
+}
+
+/// Preserves historical ratings and rewatch comparisons instead of overwriting.
+model RatingHistory {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId String
+  userMedia   UserMedia @relation(fields: [userMediaId, userId], references: [id, userId], onDelete: Cascade)
+  rating      Float?
+  review      String?
+  isRewatch   Boolean   @default(false)
+  note        String?
+  recordedAt  DateTime  @default(now())
+
+  @@index([userId, userMediaId])
+  @@index([userId, recordedAt])
+}
+
+/// Per-title personal journal entries (episode/chapter notes, quotes, scenes, spoilers).
+model JournalEntry {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId String
+  userMedia   UserMedia @relation(fields: [userMediaId, userId], references: [id, userId], onDelete: Cascade)
+  entryType   String    @default("note") // note | quote | scene | review | milestone | rewatch
+  unitLabel   String?
+  title       String?
+  body        String
+  isSpoiler   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([userId, userMediaId])
+  @@index([userId, createdAt])
+}
+
+/// Franchise / universe map connecting related works across all six media types.
+model Franchise {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  entries     FranchiseEntry[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([userId])
+}
+
+model FranchiseEntry {
+  id                 String     @id @default(cuid())
+  franchiseId        String
+  franchise          Franchise  @relation(fields: [franchiseId], references: [id], onDelete: Cascade)
+  userMediaId        String?
+  userMedia          UserMedia? @relation(fields: [userMediaId], references: [id], onDelete: SetNull)
+  title              String
+  mediaType          String     @default("movie")
+  relationType       String     @default("main") // main | prequel | sequel | spinoff | adaptation | side_story
+  isCanon            Boolean    @default(true)
+  chronologicalOrder Int        @default(0)
+  releaseOrder       Int        @default(0)
+  recommendedOrder   Int        @default(0)
+  notes              String?
+  createdAt          DateTime   @default(now())
+
+  @@index([franchiseId])
+  @@index([userMediaId])
+}
+
+/// Saved dynamic library filter combinations.
+model SmartCollection {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  filtersJson String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+/// User-planned sessions or custom release dates for the unified calendar.
+model PlannedEntry {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId String?
+  userMedia   UserMedia? @relation(fields: [userMediaId], references: [id], onDelete: SetNull)
+  title       String
+  mediaType   String     @default("movie")
+  scheduledAt DateTime
+  label       String?
+  kind        String     @default("session") // session | release
+  notes       String?
+  completed   Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, scheduledAt])
+}
+
+/// User-defined personal goals / custom achievements (optional gamification).
+model CustomAchievement {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  description  String?
+  targetCount  Int       @default(1)
+  currentCount Int       @default(0)
+  unit         String    @default("titles")
+  unlockedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
 }

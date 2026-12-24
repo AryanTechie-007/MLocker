@@ -11,11 +11,18 @@ import com.medialocker.app.MLockerApp
 import com.medialocker.app.core.domain.DomainValidators
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.core.domain.SessionAccounting
 import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.db.*
 import com.medialocker.app.data.search.MediaSearchResult
 import com.medialocker.app.data.sync.SyncUiState
+import com.medialocker.app.data.tracking.ApprovedAppLink
+import com.medialocker.app.data.tracking.CustomTabsTracker
+import com.medialocker.app.data.tracking.ServiceSessionStatus
+import com.medialocker.app.data.tracking.ServiceTrackingMode
+import com.medialocker.app.data.tracking.TrackedSessionService
+import com.medialocker.app.data.tracking.TrackingSettingsState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -49,6 +56,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val syncState: StateFlow<SyncUiState> = syncCoordinator.uiState
+    val trackingSettings: StateFlow<TrackingSettingsState> = app.trackingPrefs.state
+    val serviceSessionStatus: StateFlow<ServiceSessionStatus> = TrackedSessionService.status
 
     private val _searchResults = MutableStateFlow<List<MediaSearchResult>>(emptyList())
     val searchResults: StateFlow<List<MediaSearchResult>> = _searchResults.asStateFlow()
@@ -59,12 +68,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
+    private val _pendingSharedUrl = MutableStateFlow<String?>(null)
+    val pendingSharedUrl: StateFlow<String?> = _pendingSharedUrl.asStateFlow()
+
+    private val _appInForeground = MutableStateFlow(true)
+    private var readerOwnsSession: Boolean = false
+
     private var heartbeatJob: Job? = null
 
     init {
         viewModelScope.launch {
-            activeSession.collect { session ->
-                if (session != null && session.status == "active") {
+            combine(activeSession, _appInForeground, serviceSessionStatus) { session, inFg, svc ->
+                Triple(session, inFg, svc.running)
+            }.collect { (session, inFg, svcRunning) ->
+                if (session != null && session.status == "active" && !svcRunning && !readerOwnsSession && inFg) {
                     startHeartbeatLoop(session.id)
                 } else {
                     heartbeatJob?.cancel()
@@ -72,6 +89,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun setAppForeground(inForeground: Boolean) {
+        _appInForeground.value = inForeground
+    }
+
+    fun setReaderOwnsSession(active: Boolean) {
+        readerOwnsSession = active
+        if (active) {
+            heartbeatJob?.cancel()
+            heartbeatJob = null
+        }
+    }
+
+    fun handleIncomingShareText(rawText: String?) {
+        val extracted = ReaderTrackingRules.extractSharedHttpUrl(rawText)
+        if (extracted != null) {
+            _pendingSharedUrl.value = extracted
+        } else if (!rawText.isNullOrBlank()) {
+            showToast("Shared text did not contain a valid http/https link")
+        }
+    }
+
+    fun clearPendingSharedUrl() {
+        _pendingSharedUrl.value = null
     }
 
     private fun startHeartbeatLoop(sessionId: String) {
@@ -242,6 +284,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startSession(mediaId: String, sourceId: String? = null) {
         viewModelScope.launch { repository.startSession(mediaId, sourceId) }
     }
+
+    suspend fun startReaderSession(mediaId: String, sourceId: String? = null): String {
+        readerOwnsSession = true
+        heartbeatJob?.cancel()
+        heartbeatJob = null
+        if (serviceSessionStatus.value.running) {
+            TrackedSessionService.stop(getApplication())
+        }
+        return repository.startSession(mediaId, sourceId).id
+    }
+
+    fun heartbeatSession(sessionId: String, isFocused: Boolean) {
+        viewModelScope.launch { repository.heartbeatSession(sessionId, isFocused = isFocused) }
+    }
+
+    fun updateSourceUrl(sourceId: String, newUrl: String) {
+        viewModelScope.launch {
+            runCatching { repository.updateSourceUrl(sourceId, newUrl) }
+                .onSuccess { showToast("Saved link updated") }
+                .onFailure { showToast(it.message ?: "Could not update link") }
+        }
+    }
+
+    fun launchTrackedCustomTab(
+        context: Context,
+        mediaId: String,
+        mediaTitle: String,
+        sourceId: String?,
+        rawUrl: String,
+    ) {
+        if (!DomainValidators.isValidSourceUrl(rawUrl)) {
+            showToast("Blocked unsafe URL scheme")
+            return
+        }
+        viewModelScope.launch {
+            val session = repository.startSession(mediaId, sourceId)
+            TrackedSessionService.start(
+                context = context,
+                sessionId = session.id,
+                mediaId = mediaId,
+                mediaTitle = mediaTitle,
+                mode = ServiceTrackingMode.CUSTOM_TAB,
+            )
+            val launched = CustomTabsTracker.launchTrackedCustomTab(context, rawUrl)
+            if (!launched) {
+                showToast("No browser app available to open link")
+                TrackedSessionService.stop(context)
+            }
+        }
+    }
+
+    fun startAppUsageTracking(
+        context: Context,
+        mediaId: String,
+        mediaTitle: String,
+        packageName: String,
+        packageLabel: String,
+    ) {
+        viewModelScope.launch {
+            val session = repository.startSession(mediaId, null)
+            TrackedSessionService.start(
+                context = context,
+                sessionId = session.id,
+                mediaId = mediaId,
+                mediaTitle = mediaTitle,
+                mode = ServiceTrackingMode.APP_USAGE,
+                approvedPackages = listOf(packageName),
+                packageLabel = packageLabel,
+            )
+            showToast("Tracking $packageLabel for \"$mediaTitle\"")
+        }
+    }
+
+    fun stopForegroundTracking(context: Context) {
+        TrackedSessionService.stop(context)
+        CustomTabsTracker.unbind(context)
+    }
+
+    fun setIdleCutoffSeconds(seconds: Int) = app.trackingPrefs.setIdleCutoffSeconds(seconds)
+    fun setKeepScreenOnInReader(enabled: Boolean) = app.trackingPrefs.setKeepScreenOn(enabled)
+    fun setBlockOffDomainRedirects(enabled: Boolean) = app.trackingPrefs.setBlockOffDomainRedirects(enabled)
+    fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
+    fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
 
     fun pauseOrResumeSession(sessionId: String, pause: Boolean) {
         viewModelScope.launch { repository.pauseOrResumeSession(sessionId, pause) }

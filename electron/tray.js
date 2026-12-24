@@ -20,6 +20,7 @@ function createTrayController(deps) {
     getPrefs,
     updatePrefs,
     onPrefsChanged = () => {},
+    onToggleWidget = null,
     disabled = false,
     logger = () => {},
   } = deps;
@@ -46,6 +47,14 @@ function createTrayController(deps) {
         label: "Open Media Locker",
         click: () => showAndFocusWindow(),
       },
+      ...(onToggleWidget
+        ? [
+            {
+              label: "Toggle Compact Mini-Window",
+              click: () => onToggleWidget(),
+            },
+          ]
+        : []),
       { type: "separator" },
       {
         label: "Keep running in tray when closed",

@@ -176,6 +176,7 @@ describe("auto-update release configuration", () => {
         "sync:updated",
         "desktop:get-preferences",
         "desktop:set-preferences",
+        "desktop:toggle-widget",
         "desktop:preferences-changed",
       ])
     );

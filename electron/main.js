@@ -10,6 +10,7 @@ const { createUpdateController } = require("./updater");
 const { createDesktopSyncController } = require("./sync-server");
 const { createDesktopPrefsStore, validateDesktopPrefsPatch } = require("./desktop-prefs");
 const { createTrayController } = require("./tray");
+const { createCompactWidgetController } = require("./widget");
 
 // Auto-updates from GitHub Releases. Only active in the packaged app; the
 // library is bundled to a single file by scripts/bundle-updater.mjs.
@@ -41,6 +42,11 @@ let databaseConfig = null;
 let syncController = null;
 let desktopPrefsStore = null;
 let trayController = null;
+const compactWidget = createCompactWidgetController({
+  BrowserWindow,
+  getTargetUrl: () => currentAppUrl,
+  logger: (...args) => console.log(...args),
+});
 const lanBridgeSecret = crypto.randomBytes(32).toString("hex");
 process.env.MLOCKER_LAN_BRIDGE_SECRET = lanBridgeSecret;
 
@@ -397,6 +403,7 @@ ipcMain.handle("desktop:set-preferences", (_event, patch) => {
   const next = applyDesktopPrefsUpdate(patch, { fromRenderer: true });
   return serializeDesktopPrefs(next);
 });
+ipcMain.handle("desktop:toggle-widget", () => compactWidget.toggle());
 
 // Second instance focus
 app.on("second-instance", () => {
@@ -479,6 +486,7 @@ app.whenReady().then(async () => {
       getPrefs: () => getPrefsStore().load(),
       updatePrefs: (patch) => applyDesktopPrefsUpdate(patch),
       onPrefsChanged: (next) => broadcastDesktopPrefs(next),
+      onToggleWidget: () => compactWidget.toggle(),
       disabled: isTestMode,
       logger: (...args) => console.log(...args),
     });
@@ -551,6 +559,7 @@ app.on("before-quit", async (event) => {
   } catch (err) {
     console.error("[Media Locker] Error during graceful shutdown:", err);
   } finally {
+    compactWidget.destroy();
     trayController?.destroy();
     updates.stop();
     // A downloaded update installs now that the database is closed; the

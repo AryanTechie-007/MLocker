@@ -267,6 +267,9 @@ const LOCAL_ONLY_MIGRATION_CHECKSUM = getMigrationChecksum(LOCAL_ONLY_MIGRATION_
 const MOBILE_SYNC_MIGRATION_SQL = resolveMigrationSql("20261213000000_mobile_sync");
 const MOBILE_SYNC_MIGRATION_CHECKSUM = getMigrationChecksum(MOBILE_SYNC_MIGRATION_SQL);
 
+const ECOSYSTEM_MIGRATION_SQL = resolveMigrationSql("20261224000000_ecosystem");
+const ECOSYSTEM_MIGRATION_CHECKSUM = getMigrationChecksum(ECOSYSTEM_MIGRATION_SQL);
+
 /**
  * Ordered registry of migrations.
  */
@@ -313,6 +316,12 @@ const MIGRATIONS = [
     sql: MOBILE_SYNC_MIGRATION_SQL,
     checksum: MOBILE_SYNC_MIGRATION_CHECKSUM,
   },
+  {
+    version: 8,
+    name: "20261224000000_ecosystem",
+    sql: ECOSYSTEM_MIGRATION_SQL,
+    checksum: ECOSYSTEM_MIGRATION_CHECKSUM,
+  },
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -334,6 +343,8 @@ module.exports = {
   LOCAL_ONLY_MIGRATION_CHECKSUM,
   MOBILE_SYNC_MIGRATION_SQL,
   MOBILE_SYNC_MIGRATION_CHECKSUM,
+  ECOSYSTEM_MIGRATION_SQL,
+  ECOSYSTEM_MIGRATION_CHECKSUM,
   resolveMigrationSql,
   getMigrationChecksum,
 };

@@ -13,6 +13,7 @@ import {
 import MediaCard from "@/components/MediaCard";
 import EditMediaModal from "@/components/EditMediaModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import SmartCollectionsPanel from "@/components/SmartCollectionsPanel";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { MediaGrid } from "@/components/ui/MediaGrid";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -401,6 +402,8 @@ export default function CollectionsPage() {
           )}
         </div>
       )}
+
+      <SmartCollectionsPanel />
 
       {/* Create / Rename Collection Dialog */}
       <Dialog
