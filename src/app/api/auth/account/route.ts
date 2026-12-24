@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
-import { UpdateUsernameSchema } from "@/lib/domain/validation";
+import { UpdateAccountSchema } from "@/lib/domain/validation";
 import {
   unauthorizedResponse,
   badRequestResponse,
@@ -30,29 +31,64 @@ export async function PATCH(req: Request) {
     if (!userId) return unauthorizedResponse();
 
     const raw = await req.json().catch(() => null);
-    const parsed = UpdateUsernameSchema.safeParse(raw);
+    const parsed = UpdateAccountSchema.safeParse(raw);
     if (!parsed.success) return validationErrorResponse(parsed.error);
 
-    const nextUsername = parsed.data.username;
-    if (nextUsername) {
-      const taken = await prisma.user.findFirst({
-        where: { username: nextUsername, id: { not: userId } },
-        select: { id: true },
-      });
-      if (taken) {
-        return badRequestResponse("That username is already taken", undefined, "USERNAME_EXISTS");
+    const { username, currentPassword, newPassword } = parsed.data;
+    const data: { username?: string | null; email?: string; passwordHash?: string } = {};
+
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, passwordHash: true },
+    });
+    if (!existing) return unauthorizedResponse();
+
+    if (username !== undefined) {
+      if (username) {
+        const taken = await prisma.user.findFirst({
+          where: { username, id: { not: userId } },
+          select: { id: true },
+        });
+        if (taken) {
+          return badRequestResponse("That username is already taken", undefined, "USERNAME_EXISTS");
+        }
+        // Keep internal placeholder email synced if the account uses a local-only placeholder
+        if (existing.email.endsWith("@local.mlocker")) {
+          data.email = `${username}@local.mlocker`;
+        }
       }
+      data.username = username;
+    }
+
+    if (newPassword) {
+      if (!currentPassword || !existing.passwordHash) {
+        return badRequestResponse("Current password is required", undefined, "INVALID_PASSWORD");
+      }
+      const matches = await bcrypt.compare(currentPassword, existing.passwordHash);
+      if (!matches) {
+        return badRequestResponse("Current password is incorrect", undefined, "INVALID_PASSWORD");
+      }
+      data.passwordHash = await bcrypt.hash(newPassword, 10);
+    }
+
+    if (Object.keys(data).length === 0) {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true, username: true, email: true },
+      });
+      return NextResponse.json({ user });
     }
 
     const user = await prisma.user.update({
       where: { id: userId },
-      data: { username: nextUsername },
+      data,
       select: { id: true, name: true, username: true, email: true },
     });
 
-    return NextResponse.json({ user });
+    // Existing JWT session stays valid because token.id (user.id) is unchanged.
+    return NextResponse.json({ user, passwordChanged: Boolean(data.passwordHash) });
   } catch (err) {
     console.error("PATCH /api/auth/account error:", err);
-    return internalErrorResponse("Failed to update username");
+    return internalErrorResponse("Failed to update account");
   }
 }

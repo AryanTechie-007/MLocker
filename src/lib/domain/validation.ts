@@ -90,6 +90,17 @@ export const UpdateUsernameSchema = z.object({
   username: OptionalUsernameSchema,
 });
 
+export const UpdateAccountSchema = z
+  .object({
+    username: OptionalUsernameSchema,
+    currentPassword: z.string().min(1, "Current password is required").max(128).optional(),
+    newPassword: z.string().min(6, "New password must be at least 6 characters").max(128).optional(),
+  })
+  .refine((d) => !d.newPassword || Boolean(d.currentPassword), {
+    message: "Current password is required to set a new password",
+    path: ["currentPassword"],
+  });
+
 // Media creation
 export const CreateMediaSchema = z.object({
   mediaType: MediaTypeEnum,

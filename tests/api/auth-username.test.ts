@@ -1,12 +1,30 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { POST as register } from "@/app/api/auth/register/route";
+import { PATCH as updateAccount } from "@/app/api/auth/account/route";
 import { UsernameSchema, RegisterUserSchema } from "@/lib/domain/validation";
 
-describe("Username registration & validation", () => {
+const mockGetUserId = vi.fn<() => Promise<string | null>>();
+vi.mock("@/lib/get-user", () => ({
+  getUserId: () => mockGetUserId(),
+}));
+
+describe("Username registration, update & password change", () => {
   beforeEach(async () => {
+    mockGetUserId.mockReset();
     await prisma.user.deleteMany({
-      where: { email: { in: ["usera@test.local", "userb@test.local", "userc@test.local"] } },
+      where: {
+        email: {
+          in: [
+            "usera@test.local",
+            "userb@test.local",
+            "userc@test.local",
+            "nyt_ryder@local.mlocker",
+            "nyt_ryder_2@local.mlocker",
+          ],
+        },
+      },
     });
   });
 
@@ -18,7 +36,7 @@ describe("Username registration & validation", () => {
     expect(RegisterUserSchema.safeParse({ email: "a@b.co", password: "secret", username: "" }).success).toBe(true);
   });
 
-  it("registers with username alongside email and rejects duplicate username case-insensitively", async () => {
+  it("registers with username alongside email, username-only, and rejects duplicates", async () => {
     const res1 = await register(
       new Request("http://localhost/api/auth/register", {
         method: "POST",
@@ -48,10 +66,8 @@ describe("Username registration & validation", () => {
       })
     );
     expect(resDup.status).toBe(400);
-    const bodyDup = await resDup.json();
-    expect(bodyDup.code).toBe("USERNAME_EXISTS");
+    expect((await resDup.json()).code).toBe("USERNAME_EXISTS");
 
-    // Registering username-only (no email) works cleanly and synthesizes local email
     const resOnlyUser = await register(
       new Request("http://localhost/api/auth/register", {
         method: "POST",
@@ -66,9 +82,7 @@ describe("Username registration & validation", () => {
     const bodyOnly = await resOnlyUser.json();
     expect(bodyOnly.user.username).toBe("nyt_ryder");
     expect(bodyOnly.user.email).toBe("nyt_ryder@local.mlocker");
-    await prisma.user.deleteMany({ where: { username: "nyt_ryder" } });
 
-    // Registering without username (legacy email-only caller) still works cleanly
     const resNoUser = await register(
       new Request("http://localhost/api/auth/register", {
         method: "POST",
@@ -80,7 +94,61 @@ describe("Username registration & validation", () => {
       })
     );
     expect(resNoUser.status).toBe(201);
-    const body3 = await resNoUser.json();
-    expect(body3.user.username).toBeNull();
+    expect((await resNoUser.json()).user.username).toBeNull();
+  });
+
+  it("enforces auth and supports changing username and password while keeping user id", async () => {
+    mockGetUserId.mockResolvedValueOnce(null);
+    const unauth = await updateAccount(
+      new Request("http://localhost/api/auth/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "nyt_ryder_2" }),
+      })
+    );
+    expect(unauth.status).toBe(401);
+
+    const reg = await register(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "Nyt_Ryder", password: "oldpassword123" }),
+      })
+    );
+    const { user } = await reg.json();
+    mockGetUserId.mockResolvedValue(user.id);
+
+    // Wrong current password rejected
+    const badPw = await updateAccount(
+      new Request("http://localhost/api/auth/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: "wrongpassword", newPassword: "newpassword456" }),
+      })
+    );
+    expect(badPw.status).toBe(400);
+    expect((await badPw.json()).code).toBe("INVALID_PASSWORD");
+
+    // Valid username + password update succeeds and preserves exact user id
+    const okRes = await updateAccount(
+      new Request("http://localhost/api/auth/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: "Nyt_Ryder_2",
+          currentPassword: "oldpassword123",
+          newPassword: "newpassword456",
+        }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const okBody = await okRes.json();
+    expect(okBody.user.id).toBe(user.id);
+    expect(okBody.user.username).toBe("nyt_ryder_2");
+    expect(okBody.user.email).toBe("nyt_ryder_2@local.mlocker");
+    expect(okBody.passwordChanged).toBe(true);
+
+    const reloaded = await prisma.user.findUnique({ where: { id: user.id } });
+    expect(await bcrypt.compare("newpassword456", reloaded!.passwordHash!)).toBe(true);
   });
 });

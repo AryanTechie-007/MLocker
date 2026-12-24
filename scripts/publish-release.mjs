@@ -32,8 +32,8 @@ const headers = {
 const releaseNotes = [
   `## Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
   "",
-  "### New in v1.4.1:",
-  "- **Username + Password Only Sign-In:** Removed email completely from the Sign In and Create Account screens. New local accounts only need a username and password (no email required or shown in the UI).",
+  "### New in v1.4.2:",
+  "- **Change Username & Password in Settings:** Update your username and password directly inside **Settings** while staying signed in (current password required to change password; existing session JWT stays valid because your account ID never changes).",
   "- **Backward Compatible:** Existing accounts retain all library titles, collections, sessions, and paired devices; legacy API callers passing email still work cleanly.",
   "- **Includes Everything from v1.3.0:** Android 1+2+3+4 tracking suite + Home Widget, Wrapped, Taste Profile, Discovery, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, `Ctrl+K`, and Universal Imports.",
   "",

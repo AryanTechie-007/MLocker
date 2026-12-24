@@ -86,6 +86,10 @@ export default function Navbar() {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [usernameInput, setUsernameInput] = useState("");
   const [usernameSaving, setUsernameSaving] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
   const [isPrefsOpen, setIsPrefsOpen] = useState(false);
   const [prefsLoading, setPrefsLoading] = useState(false);
   const [prefsSaving, setPrefsSaving] = useState(false);
@@ -183,6 +187,36 @@ export default function Navbar() {
       showToast(getErrorMessage(err, "Could not update username"), "error");
     } finally {
       setUsernameSaving(false);
+    }
+  };
+
+  const savePassword = async () => {
+    if (!currentPassword || !newPassword) {
+      showToast("Enter your current and new password", "error");
+      return;
+    }
+    if (newPassword.length < 6) {
+      showToast("New password must be at least 6 characters", "error");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showToast("New passwords do not match", "error");
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await apiFetch("/api/auth/account", {
+        method: "PATCH",
+        body: { currentPassword, newPassword },
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      showToast("Password updated (you remain signed in)", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Could not update password"), "error");
+    } finally {
+      setPasswordSaving(false);
     }
   };
 
@@ -627,6 +661,47 @@ export default function Navbar() {
                   {usernameSaving ? "Saving..." : "Save"}
                 </button>
               </div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-main)", marginTop: "6px" }}>
+                Change Password
+              </div>
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Current password"
+                className="input-control"
+                style={{ fontSize: "0.84rem" }}
+              />
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New password (6+ chars)"
+                  className="input-control"
+                  style={{ flex: 1, fontSize: "0.84rem" }}
+                />
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm"
+                  className="input-control"
+                  style={{ flex: 1, fontSize: "0.84rem" }}
+                />
+              </div>
+              <button
+                type="button"
+                disabled={passwordSaving || !currentPassword || !newPassword}
+                onClick={savePassword}
+                className="btn-secondary btn-sm"
+                style={{ alignSelf: "flex-start" }}
+              >
+                {passwordSaving ? "Updating..." : "Update Password"}
+              </button>
             </div>
 
             <div
