@@ -220,8 +220,9 @@ export default function Navbar() {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const accountTitle = user?.name?.trim() || (user?.username ? `@${user.username}` : user?.email?.split("@")[0]) || "Account";
-  const accountSubtitle = user?.username ? `@${user.username}` : user?.email || "Signed in";
+  const cleanEmail = user?.email && !user.email.endsWith("@local.mlocker") ? user.email : null;
+  const accountTitle = user?.name?.trim() || (user?.username ? `@${user.username}` : cleanEmail?.split("@")[0]) || "Account";
+  const accountSubtitle = user?.username ? `@${user.username}` : cleanEmail || "Local account";
 
   return (
     <>
@@ -606,7 +607,7 @@ export default function Navbar() {
               }}
             >
               <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-main)" }}>
-                Username (sign in alongside email)
+                Username
               </div>
               <div style={{ display: "flex", gap: "8px" }}>
                 <input
@@ -688,7 +689,7 @@ export default function Navbar() {
 
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)" }}>
               <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                Signed in as {user?.email || accountTitle}
+                Signed in as {user?.username ? `@${user.username}` : accountTitle}
               </span>
               <button
                 type="button"

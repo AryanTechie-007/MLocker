@@ -73,13 +73,18 @@ export const OptionalUsernameSchema = z
   .optional()
   .transform((val) => (val && val.length > 0 ? val : null));
 
-// Registration
-export const RegisterUserSchema = z.object({
-  name: z.string().trim().max(100, "Name must be under 100 characters").optional().nullable(),
-  username: OptionalUsernameSchema,
-  email: z.string().trim().email("Valid email required").max(255),
-  password: z.string().min(6, "Password must be at least 6 characters").max(128),
-});
+// Registration (username-only in UI; email stays optional for backward compatibility)
+export const RegisterUserSchema = z
+  .object({
+    name: z.string().trim().max(100, "Name must be under 100 characters").optional().nullable(),
+    username: OptionalUsernameSchema,
+    email: z.string().trim().email("Valid email required").max(255).optional().nullable(),
+    password: z.string().min(6, "Password must be at least 6 characters").max(128),
+  })
+  .refine((data) => Boolean(data.username || data.email), {
+    message: "Username is required",
+    path: ["username"],
+  });
 
 export const UpdateUsernameSchema = z.object({
   username: OptionalUsernameSchema,

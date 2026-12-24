@@ -51,7 +51,24 @@ describe("Username registration & validation", () => {
     const bodyDup = await resDup.json();
     expect(bodyDup.code).toBe("USERNAME_EXISTS");
 
-    // Registering without username still works cleanly
+    // Registering username-only (no email) works cleanly and synthesizes local email
+    const resOnlyUser = await register(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: "Nyt_Ryder",
+          password: "password123",
+        }),
+      })
+    );
+    expect(resOnlyUser.status).toBe(201);
+    const bodyOnly = await resOnlyUser.json();
+    expect(bodyOnly.user.username).toBe("nyt_ryder");
+    expect(bodyOnly.user.email).toBe("nyt_ryder@local.mlocker");
+    await prisma.user.deleteMany({ where: { username: "nyt_ryder" } });
+
+    // Registering without username (legacy email-only caller) still works cleanly
     const resNoUser = await register(
       new Request("http://localhost/api/auth/register", {
         method: "POST",

@@ -47,9 +47,9 @@ export async function GET(req: Request) {
     if (url.searchParams.get("download") === "1") {
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { name: true, email: true },
+        select: { name: true, username: true, email: true },
       });
-      const displayName = user?.name?.trim() || user?.email?.split("@")[0] || "MLocker User";
+      const displayName = user?.name?.trim() || user?.username || user?.email?.split("@")[0] || "MLocker User";
       const file = exportPortableTaste(displayName, items, profile);
       return new NextResponse(JSON.stringify(file, null, 2), {
         headers: {

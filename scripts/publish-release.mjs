@@ -30,11 +30,11 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Username Login & Local Ecosystem`,
+  `## Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
   "",
-  "### New in v1.4.0:",
-  "- **Username Option Alongside Email:** Create an optional unique username (`3–32` chars, letters/numbers/`._-`) at signup or anytime inside **Settings**, and sign in with **either your email or username + password**.",
-  "- **Schema v9 Migration:** Additive nullable unique `username` column on `User` (`20261224010000_username`); existing accounts keep working unchanged.",
+  "### New in v1.4.1:",
+  "- **Username + Password Only Sign-In:** Removed email completely from the Sign In and Create Account screens. New local accounts only need a username and password (no email required or shown in the UI).",
+  "- **Backward Compatible:** Existing accounts retain all library titles, collections, sessions, and paired devices; legacy API callers passing email still work cleanly.",
   "- **Includes Everything from v1.3.0:** Android 1+2+3+4 tracking suite + Home Widget, Wrapped, Taste Profile, Discovery, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, `Ctrl+K`, and Universal Imports.",
   "",
   "### Assets Included:",
@@ -90,7 +90,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Username Login & Local Ecosystem`,
+        name: `Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
         body: releaseNotes,
       }),
     });
@@ -104,7 +104,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Username Login & Local Ecosystem`,
+        name: `Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

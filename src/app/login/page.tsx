@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Lock, Mail, User as UserIcon, ArrowRight } from "lucide-react";
+import { Lock, User as UserIcon, ArrowRight } from "lucide-react";
 import { BrandWordmark } from "@/components/ui/BrandMark";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 
@@ -12,7 +12,6 @@ export default function LoginPage() {
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -23,38 +22,34 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      const cleanUsername = username.trim();
       if (isRegister) {
         await apiFetch("/api/auth/register", {
           method: "POST",
-          body: { name, username: username.trim() || undefined, email, password },
+          body: {
+            name: name.trim() || undefined,
+            username: cleanUsername,
+            password,
+          },
           skipAuthRedirect: true,
         });
+      }
 
-        const res = await signIn("credentials", {
-          redirect: false,
-          email,
-          password,
-        });
+      const res = await signIn("credentials", {
+        redirect: false,
+        username: cleanUsername,
+        password,
+      });
 
-        if (res?.error) {
-          setError("Account created, but could not sign in automatically. Please sign in.");
-        } else {
-          router.push("/");
-          router.refresh();
-        }
+      if (res?.error) {
+        setError(
+          isRegister
+            ? "Account created, but could not sign in automatically. Please sign in."
+            : "Invalid username or password"
+        );
       } else {
-        const res = await signIn("credentials", {
-          redirect: false,
-          email,
-          password,
-        });
-
-        if (res?.error) {
-          setError("Invalid email/username or password");
-        } else {
-          router.push("/");
-          router.refresh();
-        }
+        router.push("/");
+        router.refresh();
       }
     } catch (err) {
       console.error("Login/Register error:", err);
@@ -84,7 +79,6 @@ export default function LoginPage() {
           boxShadow: "var(--shadow-dialog)",
         }}
       >
-        {/* Minimal Brand Header */}
         <div style={{ marginBottom: "24px" }}>
           <div style={{ marginBottom: "14px" }}>
             <BrandWordmark iconSize={28} fontSize="1.15rem" gap="10px" />
@@ -101,8 +95,8 @@ export default function LoginPage() {
           </h1>
           <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginTop: "4px" }}>
             {isRegister
-              ? "Set up your personal media archive."
-              : "Access your personal media library and session history."}
+              ? "Pick a local username and password to start your archive."
+              : "Enter your username and password to open your archive."}
           </p>
         </div>
 
@@ -127,61 +121,10 @@ export default function LoginPage() {
           onSubmit={handleSubmit}
           style={{ display: "flex", flexDirection: "column", gap: "14px" }}
         >
-          {isRegister && (
-            <>
-              <div>
-                <label className="field-label">Name</label>
-                <div style={{ position: "relative" }}>
-                  <UserIcon
-                    size={15}
-                    style={{
-                      position: "absolute",
-                      left: "12px",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      color: "var(--text-muted)",
-                    }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="Your name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="input-control"
-                    style={{ paddingLeft: "36px" }}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="field-label">Username (optional)</label>
-                <div style={{ position: "relative" }}>
-                  <UserIcon
-                    size={15}
-                    style={{
-                      position: "absolute",
-                      left: "12px",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      color: "var(--text-muted)",
-                    }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="e.g. aryan_07 (letters, numbers, _ . -)"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="input-control"
-                    style={{ paddingLeft: "36px" }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
           <div>
-            <label className="field-label">{isRegister ? "Email" : "Email or Username"}</label>
+            <label className="field-label">Username</label>
             <div style={{ position: "relative" }}>
-              <Mail
+              <UserIcon
                 size={15}
                 style={{
                   position: "absolute",
@@ -192,16 +135,43 @@ export default function LoginPage() {
                 }}
               />
               <input
-                type={isRegister ? "email" : "text"}
+                type="text"
                 required
-                placeholder={isRegister ? "you@example.com" : "you@example.com or username"}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="username"
+                placeholder={isRegister ? "e.g. Nyt_Ryder" : "Your username"}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 className="input-control"
                 style={{ paddingLeft: "36px" }}
               />
             </div>
           </div>
+
+          {isRegister && (
+            <div>
+              <label className="field-label">Display Name (optional)</label>
+              <div style={{ position: "relative" }}>
+                <UserIcon
+                  size={15}
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "var(--text-muted)",
+                  }}
+                />
+                <input
+                  type="text"
+                  placeholder="How you want to be shown"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="input-control"
+                  style={{ paddingLeft: "36px" }}
+                />
+              </div>
+            </div>
+          )}
 
           <div>
             <label className="field-label">Password</label>
@@ -219,6 +189,7 @@ export default function LoginPage() {
               <input
                 type="password"
                 required
+                autoComplete={isRegister ? "new-password" : "current-password"}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

@@ -11,13 +11,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Credentials({
       name: "credentials",
       credentials: {
-        email: { label: "Email or Username", type: "text" },
         username: { label: "Username", type: "text" },
+        email: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
         const rawIdentifier = String(
-          credentials?.email || credentials?.username || ""
+          credentials?.username || credentials?.email || ""
         )
           .toLowerCase()
           .trim();
@@ -28,9 +28,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const password = String(credentials.password);
 
-        const user = rawIdentifier.includes("@")
-          ? await prisma.user.findUnique({ where: { email: rawIdentifier } })
-          : await prisma.user.findUnique({ where: { username: rawIdentifier } });
+        // Primary lookup is strictly by username; keep silent fallback if an
+        // un-migrated account signs in via legacy email value.
+        const user =
+          (await prisma.user.findUnique({ where: { username: rawIdentifier } })) ||
+          (rawIdentifier.includes("@")
+            ? await prisma.user.findUnique({ where: { email: rawIdentifier } })
+            : null);
 
         if (!user || !user.passwordHash) {
           return null;
