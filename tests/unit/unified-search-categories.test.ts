@@ -3,6 +3,8 @@ import { searchMedia } from "@/lib/api/unified-search";
 import * as itunes from "@/lib/api/itunes";
 import * as tvmaze from "@/lib/api/tvmaze";
 import * as kitsu from "@/lib/api/kitsu";
+import * as anilist from "@/lib/api/anilist";
+import * as jikan from "@/lib/api/jikan";
 import * as steam from "@/lib/api/steam";
 import * as openLibrary from "@/lib/api/openLibrary";
 import * as wikipedia from "@/lib/api/wikipedia";
@@ -11,6 +13,17 @@ import { MediaSearchResult } from "@/lib/api/types";
 vi.mock("@/lib/api/itunes", () => ({
   searchMovies: vi.fn(),
   searchEbooks: vi.fn(),
+  searchTvShows: vi.fn(),
+}));
+
+vi.mock("@/lib/api/anilist", () => ({
+  searchAniListAnime: vi.fn(),
+  searchAniListManga: vi.fn(),
+}));
+
+vi.mock("@/lib/api/jikan", () => ({
+  searchJikanAnime: vi.fn(),
+  searchJikanManga: vi.fn(),
 }));
 
 vi.mock("@/lib/api/wikipedia", () => ({
@@ -117,6 +130,11 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
     vi.mocked(openLibrary.searchBooks).mockResolvedValue([mockNovel]);
     // Secondary sources return nothing unless a test says otherwise.
     vi.mocked(itunes.searchEbooks).mockResolvedValue([]);
+    vi.mocked(itunes.searchTvShows).mockResolvedValue([]);
+    vi.mocked(anilist.searchAniListAnime).mockResolvedValue([]);
+    vi.mocked(anilist.searchAniListManga).mockResolvedValue([]);
+    vi.mocked(jikan.searchJikanAnime).mockResolvedValue([]);
+    vi.mocked(jikan.searchJikanManga).mockResolvedValue([]);
     vi.mocked(wikipedia.searchWikipedia).mockResolvedValue([]);
   });
 
@@ -150,13 +168,15 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
       expect(results[0].externalSource).toBe("tvmaze");
     });
 
-    it("dispatches 'anime' only to Kitsu anime", async () => {
+    it("dispatches 'anime' to Kitsu, AniList, Jikan, and Wikipedia in parallel", async () => {
       const results = await searchMedia("Attack on Titan", "anime");
       expect(kitsu.searchAnime).toHaveBeenCalledWith("Attack on Titan");
+      expect(anilist.searchAniListAnime).toHaveBeenCalledWith("Attack on Titan");
+      expect(jikan.searchJikanAnime).toHaveBeenCalledWith("Attack on Titan");
+      expect(wikipedia.searchWikipedia).toHaveBeenCalledWith("Attack on Titan", "tv");
       expect(itunes.searchMovies).not.toHaveBeenCalled();
       expect(tvmaze.searchTV).not.toHaveBeenCalled();
       expect(kitsu.searchManga).not.toHaveBeenCalled();
-      expect(wikipedia.searchWikipedia).not.toHaveBeenCalled();
 
       expect(results[0].externalSource).toBe("kitsu");
       expect(results.every((r) => r.mediaType === "anime")).toBe(true);
@@ -174,9 +194,11 @@ describe("Unified Search: Six Media Categories & Resilience (key-free providers)
       expect(results.every((r) => r.mediaType === "game")).toBe(true);
     });
 
-    it("dispatches 'manga' only to Kitsu manga", async () => {
+    it("dispatches 'manga' to Kitsu, AniList, Jikan, and Wikipedia in parallel", async () => {
       const results = await searchMedia("Berserk", "manga");
       expect(kitsu.searchManga).toHaveBeenCalledWith("Berserk");
+      expect(anilist.searchAniListManga).toHaveBeenCalledWith("Berserk");
+      expect(jikan.searchJikanManga).toHaveBeenCalledWith("Berserk");
       expect(kitsu.searchAnime).not.toHaveBeenCalled();
       expect(itunes.searchMovies).not.toHaveBeenCalled();
       expect(steam.searchGames).not.toHaveBeenCalled();

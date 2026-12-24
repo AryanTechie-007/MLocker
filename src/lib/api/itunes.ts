@@ -41,8 +41,8 @@ export async function searchEbooks(query: string): Promise<MediaSearchResult[]> 
   if (!query || !query.trim()) return [];
   try {
     const res = await fetch(
-      `https://itunes.apple.com/search?term=${encodeURIComponent(query.trim())}&media=ebook&country=us&limit=20`,
-      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) }
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query.trim())}&media=ebook&country=us&limit=15`,
+      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(3500) }
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -78,11 +78,53 @@ export async function searchEbooks(query: string): Promise<MediaSearchResult[]> 
   }
 }
 
+export async function searchTvShows(query: string): Promise<MediaSearchResult[]> {
+  if (!query || !query.trim()) return [];
+  try {
+    const res = await fetch(
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query.trim())}&media=tvShow&entity=tvSeason&country=us&limit=12`,
+      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(3500) }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const items: ITunesItem[] = data.results || [];
+    const seen = new Set<string>();
+
+    return items
+      .filter((item) => item.artistName || item.collectionName)
+      .flatMap((item) => {
+        const rawTitle = (item.artistName || item.collectionName || query)
+          .replace(/,?\s*Season\s+\d+.*$/i, "")
+          .trim();
+        const key = rawTitle.toLowerCase();
+        if (!rawTitle || seen.has(key)) return [];
+        seen.add(key);
+
+        const year = item.releaseDate ? new Date(item.releaseDate).getFullYear() || null : null;
+        const poster = item.artworkUrl100 ? item.artworkUrl100.replace("100x100bb", "600x900bb") : null;
+        return [{
+          externalId: String(item.collectionId || item.trackId || rawTitle),
+          externalSource: "itunes" as const,
+          mediaType: "tv" as const,
+          title: rawTitle,
+          posterUrl: poster,
+          year,
+          genres: item.primaryGenreName ? [item.primaryGenreName] : ["TV"],
+          overview: item.longDescription || item.shortDescription || "",
+          externalRating: null,
+        }];
+      });
+  } catch (err) {
+    console.error("iTunes TV Search Error:", err);
+    return [];
+  }
+}
+
 export async function searchMovies(query: string): Promise<MediaSearchResult[]> {
   try {
     const res = await fetch(
-      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&country=us&limit=25`,
-      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) }
+      `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=movie&entity=movie&country=us&limit=18`,
+      { next: { revalidate: 3600 }, signal: AbortSignal.timeout(3500) }
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -99,7 +141,7 @@ export async function searchMovies(query: string): Promise<MediaSearchResult[]> 
 
       let poster = item.artworkUrl100 || null;
       if (poster) {
-        poster = poster.replace("100x100bb", "600x600bb");
+        poster = poster.replace("100x100bb", "600x900bb");
       }
 
       return {

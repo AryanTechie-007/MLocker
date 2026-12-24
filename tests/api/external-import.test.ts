@@ -186,8 +186,9 @@ describe("Importing Letterboxd, Goodreads and MyAnimeList files", () => {
       });
       expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
 
-      // Manual titles (no import source) are never looked up.
-      expect(search).not.toHaveBeenCalledWith("Dune", expect.anything());
+      // v1.8.0: any poster-less title owned by the caller (including manual) can be enriched,
+      // while other users' libraries remain strictly untouched.
+      expect(search).toHaveBeenCalledWith("Brand New Book", "novel");
       const bobs = await prisma.userMedia.findFirstOrThrow({ where: { userId: bob.id, title: "Brand New Book" } });
       expect(bobs.posterUrl).toBeNull();
     });

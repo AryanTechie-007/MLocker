@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "26mb",
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       { protocol: "https", hostname: "cdn.myanimelist.net" },
       { protocol: "https", hostname: "is1-ssl.mzstatic.com" },

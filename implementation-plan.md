@@ -715,12 +715,12 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **6. Browser extension MVP** | Complete (v1.2.0) | Chromium MV3 companion, scoped revocable extension tokens, `activeTab` 1-click link, cross-chapter & tab-title matching, offline session queue (`POST /api/sessions/offline`), matched-site popup UX |
 | **7. Local-only 1+2 mobile sync & Android app** | Complete (v1.2.0) | Schema v7 (`20261213000000_mobile_sync`), SPKI-pinned LAN TLS + mDNS gateway, `.mlsync` AES-256-GCM folder sync, native Kotlin/Compose Android app (`android/`), desktop system tray background mode |
 | **8. Analytics and quality** | Complete (v1.3.0) | Tracked-time calendar, weekly totals, streaks, export/import, Wrapped, Taste Profile, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, Command Palette, Universal Imports, 100–10k domain perf benchmarks |
-| **9. Local Ecosystem & Mobile Reader** | Complete (v1.7.0) | Shareable PNG Taste DNA & Top 10 cards, First-Run Onboarding Wizard, atomic Duplicate Merge, swipeable 5s Netflix-style Spotlight on Desktop & Android (`HorizontalPager`), 5 palettes, horizontal snap carousels, interactive public site; SQLite v9 |
+| **9. Local Ecosystem & Mobile Reader** | Complete (v1.8.0) | Offline poster disk cache (Desktop/Web + 150 MB Android Coil), AniList/Jikan/iTunes TV/movie poster upgrades + 3.5s timeouts + 5m cache + auto-healing null posters, Diagnostics API/UI, MIT LICENSE/CHANGELOG/CONTRIBUTING/issue templates, Shareable PNGs, Onboarding, Duplicate Merge, swipeable 5s Spotlight; SQLite v9 |
 
 ---
 
 ## 12. Next developer deliverable
 
-**Current position (v1.7.0):** Local-first desktop, web, Chromium browser extension, and Android companion app with shareable Taste/Top-10 PNG exports, first-run onboarding, duplicate merging, swipeable 5-second Spotlight carousels, and 5 selectable palettes. Next candidates (user decision needed for any cloud infrastructure):
+**Current position (v1.8.0):** Local-first desktop, web, Chromium browser extension, and Android companion app with offline poster caching, expanded key-free multi-source search, privacy-safe diagnostics, shareable PNG exports, onboarding, duplicate merge, swipeable 5s Spotlight carousels, and 5 color palettes. Next candidates (user decision needed for any cloud infrastructure):
 1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, telemetry, or Plus billing (all require central cloud storage/hosting).
 2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.

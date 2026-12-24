@@ -12,7 +12,8 @@ export type ExternalSource =
   | "steam"
   | "crunchyroll"
   | "kitsu"
-  | "jikan" // Preserved for backward compatibility with existing records; active anime/manga provider is kitsu
+  | "anilist"
+  | "jikan"
   | "itunes"
   | "tvmaze"
   | "openlibrary"

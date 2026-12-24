@@ -18,5 +18,6 @@ export default defineConfig({
       NEXTAUTH_URL: 'http://localhost:3000',
     },
     include: ['tests/**/*.{test,spec}.{ts,tsx}', 'src/**/*.{test,spec}.{ts,tsx}'],
+    exclude: ['**/node_modules/**', 'tests/e2e/**'],
   },
 });

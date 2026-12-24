@@ -1,6 +1,8 @@
 {
   "name": "media-locker",
-  "version": "1.7.0",
+  "version": "1.8.0",
+  "description": "Local-first personal archive for movies, TV shows, anime, manga, books, and video games.",
+  "author": "AryanTechie-007",
   "private": true,
   "main": "electron/main.js",
   "scripts": {

@@ -1,10 +1,37 @@
-import { searchMovies, searchEbooks } from "./itunes";
+import { searchMovies, searchEbooks, searchTvShows } from "./itunes";
 import { searchTV } from "./tvmaze";
 import { searchGames } from "./steam";
 import { searchAnime as searchKitsuAnime, searchManga as searchKitsuManga } from "./kitsu";
+import { searchAniListAnime, searchAniListManga } from "./anilist";
+import { searchJikanAnime, searchJikanManga } from "./jikan";
 import { searchBooks as searchOpenLibraryBooks } from "./openLibrary";
 import { searchWikipedia } from "./wikipedia";
 import { MediaSearchResult, MediaType } from "./types";
+
+const PROVIDER_TIMEOUT_MS = 3500;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+const CACHE_MAX_ENTRIES = 200;
+const searchCache = new Map<string, { expiresAt: number; data: MediaSearchResult[] }>();
+
+function cacheGet(key: string): MediaSearchResult[] | null {
+  if (process.env.VITEST) return null;
+  const entry = searchCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    searchCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function cacheSet(key: string, data: MediaSearchResult[]) {
+  if (process.env.VITEST) return;
+  if (searchCache.size >= CACHE_MAX_ENTRIES) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey) searchCache.delete(oldestKey);
+  }
+  searchCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, data });
+}
 
 export function normalizeString(str: string): string {
   return (str || "")
@@ -62,11 +89,17 @@ async function safe(
   label: string,
   run: () => Promise<MediaSearchResult[]>
 ): Promise<MediaSearchResult[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await run();
+    const timeout = new Promise<MediaSearchResult[]>((resolve) => {
+      timer = setTimeout(() => resolve([]), PROVIDER_TIMEOUT_MS);
+    });
+    return await Promise.race([run(), timeout]);
   } catch (err) {
     console.error(`${label} Search Error:`, err);
     return [];
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -75,8 +108,6 @@ async function combine(...sources: Promise<MediaSearchResult[]>[]): Promise<Medi
 }
 
 async function getMovies(query: string): Promise<MediaSearchResult[]> {
-  // Wikipedia first: on equal scores the earlier source wins, and its film
-  // articles are the canonical ones (Apple's store misses many films).
   return combine(
     safe("Wikipedia Film", () => searchWikipedia(query, "movie")),
     safe("iTunes Movie", () => searchMovies(query))
@@ -86,16 +117,27 @@ async function getMovies(query: string): Promise<MediaSearchResult[]> {
 async function getTVShows(query: string): Promise<MediaSearchResult[]> {
   return combine(
     safe("TVMaze", () => searchTV(query)),
+    safe("iTunes TV", () => searchTvShows(query)),
     safe("Wikipedia TV", () => searchWikipedia(query, "tv"))
   );
 }
 
 async function getAnime(query: string): Promise<MediaSearchResult[]> {
-  return safe("Kitsu Anime", () => searchKitsuAnime(query));
+  return combine(
+    safe("Kitsu Anime", () => searchKitsuAnime(query)),
+    safe("AniList Anime", () => searchAniListAnime(query)),
+    safe("Jikan Anime", () => searchJikanAnime(query)),
+    safe("Wikipedia Anime", () => searchWikipedia(query, "tv"))
+  );
 }
 
 async function getManga(query: string): Promise<MediaSearchResult[]> {
-  return safe("Kitsu Manga", () => searchKitsuManga(query));
+  return combine(
+    safe("Kitsu Manga", () => searchKitsuManga(query)),
+    safe("AniList Manga", () => searchAniListManga(query)),
+    safe("Jikan Manga", () => searchJikanManga(query)),
+    safe("Wikipedia Manga", () => searchWikipedia(query, "novel"))
+  );
 }
 
 async function getGamesSafe(query: string): Promise<MediaSearchResult[]> {
@@ -124,25 +166,31 @@ export async function searchMedia(
 
   const trimmed = query.trim();
   const normalizedType = type === "book" ? "novel" : type;
+  const cacheKey = `search|${normalizedType || "all"}|${trimmed.toLowerCase()}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
 
+  let results: MediaSearchResult[];
   if (normalizedType && normalizedType !== "all") {
-    return sortAndDeduplicate(await searchCandidatesByType(trimmed, normalizedType), trimmed);
+    results = sortAndDeduplicate(await searchCandidatesByType(trimmed, normalizedType), trimmed);
+  } else {
+    // Unified Search: all 6 categories in parallel with per-provider timeouts
+    const [movies, tvShows, anime, manga, games, novels] = await Promise.all([
+      getMovies(trimmed),
+      getTVShows(trimmed),
+      getAnime(trimmed),
+      getManga(trimmed),
+      getGamesSafe(trimmed),
+      getNovels(trimmed),
+    ]);
+    results = sortAndDeduplicate(
+      [...movies, ...tvShows, ...anime, ...manga, ...games, ...novels],
+      trimmed
+    );
   }
 
-  // Unified Search: Movies, TV Shows, Anime, Manga, Games, and Novels in parallel
-  const [movies, tvShows, anime, manga, games, novels] = await Promise.all([
-    getMovies(trimmed),
-    getTVShows(trimmed),
-    getAnime(trimmed),
-    getManga(trimmed),
-    getGamesSafe(trimmed),
-    getNovels(trimmed),
-  ]);
-
-  return sortAndDeduplicate(
-    [...movies, ...tvShows, ...anime, ...manga, ...games, ...novels],
-    trimmed
-  );
+  cacheSet(cacheKey, results);
+  return results;
 }
 
 /**
@@ -156,22 +204,36 @@ export async function searchCandidatesByType(
 ): Promise<MediaSearchResult[]> {
   const trimmed = (query || "").trim();
   if (!trimmed) return [];
-  switch (type === "book" ? "novel" : type) {
+  const norm = type === "book" ? "novel" : type;
+  const cacheKey = `cand|${norm}|${trimmed.toLowerCase()}`;
+  const cached = cacheGet(cacheKey);
+  if (cached) return cached;
+
+  let out: MediaSearchResult[];
+  switch (norm) {
     case "movie":
-      return getMovies(trimmed);
+      out = await getMovies(trimmed);
+      break;
     case "tv":
-      return getTVShows(trimmed);
+      out = await getTVShows(trimmed);
+      break;
     case "anime":
-      return getAnime(trimmed);
+      out = await getAnime(trimmed);
+      break;
     case "manga":
-      return getManga(trimmed);
+      out = await getManga(trimmed);
+      break;
     case "game":
-      return getGamesSafe(trimmed);
+      out = await getGamesSafe(trimmed);
+      break;
     case "novel":
-      return getNovels(trimmed);
+      out = await getNovels(trimmed);
+      break;
     default:
-      return [];
+      out = [];
   }
+  cacheSet(cacheKey, out);
+  return out;
 }
 
 /** Relevance at which every search word appears in the title. */
@@ -204,16 +266,25 @@ export function sortAndDeduplicate(
   // Deduplicate by media type + title + year, so different works that share a
   // title (Casino Royale 1967 vs 2006) are both kept. Books use the author when
   // known instead of the year, so reprints of one book collapse into one entry.
-  const seen = new Set<string>();
+  const seen = new Map<string, MediaSearchResult>();
   const deduplicated: MediaSearchResult[] = [];
 
   for (const { item } of pool) {
     const creator = item.mediaType === "novel" && item.creator ? normalizeString(item.creator) : "";
     const distinguisher = creator ? `by:${creator}` : `y:${item.year ?? ""}`;
     const key = `${item.mediaType}:${normalizeString(item.title)}:${distinguisher}`;
-    if (!seen.has(key)) {
-      seen.add(key);
-      deduplicated.push(item);
+    const existing = seen.get(key);
+    if (!existing) {
+      const copy = { ...item };
+      seen.set(key, copy);
+      deduplicated.push(copy);
+    } else {
+      // Adopt missing poster/overview/rating from secondary providers
+      if (!existing.posterUrl && item.posterUrl) existing.posterUrl = item.posterUrl;
+      if (!existing.overview && item.overview) existing.overview = item.overview;
+      if (existing.externalRating === null && item.externalRating !== null) {
+        existing.externalRating = item.externalRating;
+      }
     }
   }
 

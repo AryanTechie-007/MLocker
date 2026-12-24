@@ -11,11 +11,19 @@ import {
   internalErrorResponse,
 } from "@/lib/api-response";
 
-/** Titles imported from other services, which arrive without posters or catalogue ids. */
-const ENRICHABLE_SOURCES = ["letterboxd", "goodreads", "myanimelist"];
 /** Catalogue ids worth adopting (they power Up Next and recommendations). */
-const CATALOGUE_SOURCES = new Set(["tmdb", "tvmaze", "kitsu", "steam", "itunes", "openlibrary", "wikipedia"]);
-const BATCH = 4;
+const CATALOGUE_SOURCES = new Set([
+  "tmdb",
+  "tvmaze",
+  "kitsu",
+  "anilist",
+  "jikan",
+  "steam",
+  "itunes",
+  "openlibrary",
+  "wikipedia",
+]);
+const BATCH = 10;
 
 const BodySchema = z
   .object({ cursor: SafeIdSchema.nullish() })
@@ -42,8 +50,6 @@ export async function POST(req: Request) {
     const where = {
       userId,
       posterUrl: null,
-      externalId: null,
-      externalSource: { in: ENRICHABLE_SOURCES },
     };
     const batch = await prisma.userMedia.findMany({
       where: { ...where, ...(cursor ? { id: { gt: cursor } } : {}) },
@@ -62,12 +68,20 @@ export async function POST(req: Request) {
     });
 
     let updated = 0;
-    for (const item of batch) {
-      const type = MediaTypeEnum.safeParse(item.mediaType);
-      if (!type.success) continue;
-      const candidates = await searchCandidatesByType(item.title, type.data).catch(() => []);
-      const match = pickMatchingCandidate(item, candidates);
-      if (!match?.posterUrl) continue;
+    const lookups = await Promise.allSettled(
+      batch.map(async (item) => {
+        const type = MediaTypeEnum.safeParse(item.mediaType);
+        if (!type.success) return null;
+        const candidates = await searchCandidatesByType(item.title, type.data).catch(() => []);
+        const match = pickMatchingCandidate(item, candidates);
+        if (!match?.posterUrl) return null;
+        return { item, match };
+      })
+    );
+
+    for (const outcome of lookups) {
+      if (outcome.status !== "fulfilled" || !outcome.value) continue;
+      const { item, match } = outcome.value;
 
       const data: Record<string, unknown> = { posterUrl: match.posterUrl, updatedAt: item.updatedAt };
       if (item.year === null && match.year) data.year = match.year;
@@ -76,7 +90,6 @@ export async function POST(req: Request) {
         data.overview = match.overview.slice(0, 10000);
       }
       if (match.externalId && CATALOGUE_SOURCES.has(match.externalSource)) {
-        // Respect the (userId, mediaType, externalId) unique key: skip if another title has it.
         const clash = await prisma.userMedia.findFirst({
           where: { userId, mediaType: item.mediaType, externalId: match.externalId },
           select: { id: true },

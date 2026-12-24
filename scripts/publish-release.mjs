@@ -30,13 +30,13 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Shareable PNG Cards, Onboarding, Duplicate Merge & Swipeable 5s Spotlight`,
+  `## Media Locker ${tagName} — Offline Poster Cache, Faster Multi-Source Search & Diagnostics`,
   "",
-  "### New in v1.7.0:",
-  "- **Shareable PNG Cards (Taste DNA & Top 10):** Export crisp `1080×1080` Square and `1080×1920` Story PNG cards rendered 100% locally in your active MLocker palette from `/taste` (with CORS-safe poster fallback so exports never break).",
-  "- **First-Run Onboarding Wizard:** New empty libraries open a 3-step setup flow — pick your color palette, import from Letterboxd/MAL/Goodreads/AniList/Steam/CSV/JSON/ZIP, and jump straight into your archive.",
-  "- **Duplicate Merge (`Settings → Duplicate Merge`):** Scans your library for matching titles, lets you choose which entry to keep, and atomically merges progress (max), ratings, reviews, links, collections, journal entries, rating history, and tracked sessions inside a SQLite transaction.",
-  "- **Swipeable 5-Second Spotlight Carousel (Desktop & Android):** Android `MobileSpotlightHero` now uses Compose `HorizontalPager` for smooth finger swiping; both Desktop/Web and Android auto-advance every **5 seconds** like Netflix and pause automatically while hovering, focusing, or dragging.",
+  "### New in v1.8.0:",
+  "- **Offline Poster Disk Cache (Desktop/Web & Android):** Remote covers are cached safely to disk via SSRF-protected `GET /api/posters` (`userData/posters/`) and a **150 MB Coil disk cache** on Android so artwork keeps loading offline.",
+  "- **More Poster Alternatives & Much Faster Search:** Added key-free **AniList GraphQL** and **Jikan (MAL)** providers for Anime & Manga on both Desktop/Web and Android, added **iTunes TV Shows** (`600×900` portrait), fixed `media=movie&entity=movie` on Apple movie search, added 3.5s per-provider timeouts + 5-min TTL search cache, adopted missing posters across duplicate provider hits, and enabled automatic cover hunting for items stored with `posterUrl: null`.",
+  "- **5–8× Faster Cover Enrichment:** `POST /api/media/enrich` now enriches *any* poster-less item in parallel batches (`BATCH = 10`).",
+  "- **Diagnostics & Repo Hygiene:** Added privacy-safe `GET /api/diagnostics` + `Settings → Diagnostics → Copy Diagnostic Info`, `LICENSE` (MIT), `CHANGELOG.md`, `CONTRIBUTING.md`, GitHub issue templates, `package.json` metadata (`author`/`description`), and smoke-test blueprint `tests/e2e/smoke.spec.ts`.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v9).`,
@@ -91,7 +91,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Shareable Cards, Onboarding & Swipeable Spotlight`,
+        name: `Media Locker ${tagName} — Offline Poster Cache & Faster Multi-Source Search`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +105,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Shareable Cards, Onboarding & Swipeable Spotlight`,
+        name: `Media Locker ${tagName} — Offline Poster Cache & Faster Multi-Source Search`,
         body: releaseNotes,
         draft: false,
         prerelease: false,
