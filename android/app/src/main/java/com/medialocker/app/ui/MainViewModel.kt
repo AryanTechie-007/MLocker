@@ -9,11 +9,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.medialocker.app.MLockerApp
 import com.medialocker.app.core.domain.DomainValidators
+import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.core.domain.SessionAccounting
 import com.medialocker.app.core.domain.SourceType
+import com.medialocker.app.core.domain.TasteCompatibilityResult
+import com.medialocker.app.core.domain.TasteProfileResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.medialocker.app.data.db.*
 import com.medialocker.app.data.search.MediaSearchResult
 import com.medialocker.app.data.sync.SyncUiState
@@ -70,6 +75,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _pendingSharedUrl = MutableStateFlow<String?>(null)
     val pendingSharedUrl: StateFlow<String?> = _pendingSharedUrl.asStateFlow()
+
+    private val _tasteComparison = MutableStateFlow<TasteCompatibilityResult?>(null)
+    val tasteComparison: StateFlow<TasteCompatibilityResult?> = _tasteComparison.asStateFlow()
 
     private val _appInForeground = MutableStateFlow(true)
     private var readerOwnsSession: Boolean = false
@@ -365,8 +373,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setIdleCutoffSeconds(seconds: Int) = app.trackingPrefs.setIdleCutoffSeconds(seconds)
     fun setKeepScreenOnInReader(enabled: Boolean) = app.trackingPrefs.setKeepScreenOn(enabled)
     fun setBlockOffDomainRedirects(enabled: Boolean) = app.trackingPrefs.setBlockOffDomainRedirects(enabled)
+    fun setAchievementsEnabled(enabled: Boolean) = app.trackingPrefs.setAchievementsEnabled(enabled)
     fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
     fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
+
+    fun clearTasteComparison() {
+        _tasteComparison.value = null
+    }
+
+    fun exportTasteJson(uri: Uri, displayName: String, items: List<UserMediaEntity>) {
+        viewModelScope.launch {
+            runCatching {
+                val profile = EcosystemEngine.buildTasteProfile(items)
+                val payload = EcosystemEngine.exportPortableTaste(displayName, items, profile)
+                withContext(Dispatchers.IO) {
+                    app.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(payload.toByteArray(Charsets.UTF_8))
+                    } ?: error("Could not open file for writing")
+                }
+            }.onSuccess {
+                showToast("Exported .mltaste.json profile")
+            }.onFailure {
+                showToast(it.message ?: "Failed to export taste profile")
+            }
+        }
+    }
+
+    fun importAndCompareTaste(uri: Uri, localItems: List<UserMediaEntity>, localProfile: TasteProfileResult) {
+        viewModelScope.launch {
+            runCatching {
+                val raw = withContext(Dispatchers.IO) {
+                    val maxBytes = 2 * 1024 * 1024
+                    app.contentResolver.openInputStream(uri)?.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            total += n
+                            if (total > maxBytes) error("File exceeds 2 MB limit")
+                            out.write(buf, 0, n)
+                        }
+                        String(out.toByteArray(), Charsets.UTF_8)
+                    } ?: error("Could not read selected file")
+                }
+                EcosystemEngine.compareTasteJson(localItems, localProfile, raw)
+                    ?: error("Not a valid .mltaste.json file")
+            }.onSuccess { cmp ->
+                _tasteComparison.value = cmp
+                showToast("Compared with ${cmp.friendName}: ${cmp.scorePercent}%")
+            }.onFailure {
+                showToast(it.message ?: "Failed to compare friend taste file")
+            }
+        }
+    }
 
     fun pauseOrResumeSession(sessionId: String, pause: Boolean) {
         viewModelScope.launch { repository.pauseOrResumeSession(sessionId, pause) }

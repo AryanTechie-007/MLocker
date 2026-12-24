@@ -34,6 +34,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.medialocker.app.core.domain.DomainValidators
+import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.sync.SyncBadgeState
@@ -111,6 +112,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val searchResults by viewModel.searchResults.collectAsState()
     val searching by viewModel.searching.collectAsState()
     val toastMsg by viewModel.toastMessage.collectAsState()
+    val tasteComparison by viewModel.tasteComparison.collectAsState()
 
     val notificationPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -154,6 +156,24 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
         if (uri != null) viewModel.importBackup(uri)
     }
 
+    val tasteExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val rawName = syncState.accountEmail?.substringBefore("@local.mlocker")?.ifBlank { null } ?: "MLocker User"
+            viewModel.exportTasteJson(uri, rawName, allMedia)
+        }
+    }
+
+    val tasteImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val localProfile = EcosystemEngine.buildTasteProfile(allMedia)
+            viewModel.importAndCompareTaste(uri, allMedia, localProfile)
+        }
+    }
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showChrome = currentRoute in BottomTab.entries.map { it.route }
@@ -192,8 +212,13 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                                     .background(dotColor, shape = androidx.compose.foundation.shape.CircleShape),
                             )
                         }
-                        IconButton(onClick = { navController.navigate("settings") }) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MLockerColors.TextSecondary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { navController.navigate("explore") }) {
+                                Icon(Icons.Default.Explore, contentDescription = "Explore", tint = MLockerColors.TextSecondary)
+                            }
+                            IconButton(onClick = { navController.navigate("settings") }) {
+                                Icon(Icons.Default.Settings, contentDescription = "Settings", tint = MLockerColors.TextSecondary)
+                            }
                         }
                     }
                 }
@@ -289,7 +314,21 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                 StatsScreen(
                     allMedia = allMedia,
                     sealedSessions = sealedSessions,
+                    achievementsEnabled = trackingSettings.achievementsEnabled,
+                    onOpenExplore = { navController.navigate("explore") },
                     onOpenMedia = { id -> navController.navigate("detail/$id") },
+                )
+            }
+            composable("explore") {
+                ExploreScreen(
+                    allMedia = allMedia,
+                    sealedSessions = sealedSessions,
+                    comparison = tasteComparison,
+                    onBack = { navController.popBackStack() },
+                    onOpenMedia = { id -> navController.navigate("detail/$id") },
+                    onExportTaste = { tasteExportLauncher.launch("mlocker-taste.mltaste.json") },
+                    onPickFriendTaste = { tasteImportLauncher.launch(arrayOf("application/json", "*/*")) },
+                    onClearComparison = { viewModel.clearTasteComparison() },
                 )
             }
             composable(
@@ -391,6 +430,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onSetIdleCutoff = { secs -> viewModel.setIdleCutoffSeconds(secs) },
                     onSetKeepScreenOn = { enabled -> viewModel.setKeepScreenOnInReader(enabled) },
                     onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },
+                    onSetAchievementsEnabled = { enabled -> viewModel.setAchievementsEnabled(enabled) },
                     onUpsertApprovedApp = { link -> viewModel.upsertApprovedApp(link) },
                     onRemoveApprovedApp = { pkg -> viewModel.removeApprovedApp(pkg) },
                     onStartAppUsageTracking = { mid, title, pkg, label ->

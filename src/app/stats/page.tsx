@@ -481,8 +481,8 @@ export default function StatsPage() {
       )}
 
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "20px" }}>
-        <Link href="/wrapped" className="btn-primary btn-sm" style={{ textDecoration: "none" }}>
-          Open MLocker Wrapped & Taste Profile
+        <Link href="/taste" className="btn-primary btn-sm" style={{ textDecoration: "none" }}>
+          Open Taste Profile
         </Link>
         <Link href="/timeline" className="btn-secondary btn-sm" style={{ textDecoration: "none" }}>
           View Universal Timeline

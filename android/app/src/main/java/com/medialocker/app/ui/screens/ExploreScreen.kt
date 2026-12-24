@@ -1,0 +1,595 @@
+package com.medialocker.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.medialocker.app.core.domain.*
+import com.medialocker.app.data.db.ActivitySessionEntity
+import com.medialocker.app.data.db.UserMediaEntity
+import com.medialocker.app.ui.theme.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private enum class ExploreTab(val label: String) {
+    TASTE("Taste"),
+    DISCOVER("Discover"),
+    BACKLOG("Backlog"),
+    TIMELINE("Timeline"),
+}
+
+@Composable
+fun ExploreScreen(
+    allMedia: List<UserMediaEntity>,
+    sealedSessions: List<ActivitySessionEntity>,
+    comparison: TasteCompatibilityResult?,
+    onBack: () -> Unit,
+    onOpenMedia: (String) -> Unit,
+    onExportTaste: () -> Unit,
+    onPickFriendTaste: () -> Unit,
+    onClearComparison: () -> Unit,
+) {
+    var selectedTab by remember { mutableStateOf(ExploreTab.TASTE) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MLockerColors.BgMain),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MLockerColors.BgNav)
+                .statusBarsPadding()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MLockerColors.TextMain)
+            }
+            Column {
+                Text("Explore", color = MLockerColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Taste · Discovery · Backlog · Timeline", color = MLockerColors.TextMuted, fontSize = 11.sp)
+            }
+        }
+
+        TabRow(
+            selectedTabIndex = selectedTab.ordinal,
+            containerColor = MLockerColors.BgNav,
+            contentColor = MLockerColors.Accent,
+        ) {
+            for (tab in ExploreTab.entries) {
+                Tab(
+                    selected = selectedTab == tab,
+                    onClick = { selectedTab = tab },
+                    text = {
+                        Text(
+                            tab.label,
+                            fontSize = 12.sp,
+                            fontWeight = if (selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selectedTab == tab) MLockerColors.Accent else MLockerColors.TextSecondary,
+                        )
+                    },
+                )
+            }
+        }
+
+        when (selectedTab) {
+            ExploreTab.TASTE -> TasteTabContent(
+                allMedia = allMedia,
+                comparison = comparison,
+                onExportTaste = onExportTaste,
+                onPickFriendTaste = onPickFriendTaste,
+                onClearComparison = onClearComparison,
+            )
+            ExploreTab.DISCOVER -> DiscoverTabContent(
+                allMedia = allMedia,
+                onOpenMedia = onOpenMedia,
+            )
+            ExploreTab.BACKLOG -> BacklogTabContent(
+                allMedia = allMedia,
+                sealedSessions = sealedSessions,
+                onOpenMedia = onOpenMedia,
+            )
+            ExploreTab.TIMELINE -> TimelineTabContent(
+                allMedia = allMedia,
+                sealedSessions = sealedSessions,
+                onOpenMedia = onOpenMedia,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TasteTabContent(
+    allMedia: List<UserMediaEntity>,
+    comparison: TasteCompatibilityResult?,
+    onExportTaste: () -> Unit,
+    onPickFriendTaste: () -> Unit,
+    onClearComparison: () -> Unit,
+) {
+    val profile = remember(allMedia) { EcosystemEngine.buildTasteProfile(allMedia) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp, 14.dp, 14.dp, 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "MEDIA PERSONALITY · ${profile.totalTitles} TITLES",
+                        color = MLockerColors.Accent,
+                        fontFamily = MonoFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(profile.archetypeName, color = MLockerColors.TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(profile.archetypeDescription, color = MLockerColors.TextSecondary, fontSize = 13.sp)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onExportTaste, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Download, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export Taste", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        }
+                        OutlinedButton(onClick = onPickFriendTaste, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Upload, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Compare Friend", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        }
+                    }
+
+                    HorizontalDivider(color = MLockerColors.BorderSubtle)
+                    val favLabel = profile.favouriteMedium?.let { MediaType.fromWire(it).label } ?: "—"
+                    val avgText = profile.ratingAverage?.let { " (avg $it/10)" } ?: ""
+                    Text(
+                        "Rating style: ${profile.ratingLabel}$avgText · Favourite medium: $favLabel",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        }
+
+        if (comparison != null) {
+            item {
+                SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("VS ${comparison.friendName.uppercase(Locale.US)}", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 10.sp)
+                                Text(
+                                    "${comparison.scorePercent}% · ${comparison.label}",
+                                    color = MLockerColors.TextMain,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            IconButton(onClick = onClearComparison) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear comparison", tint = MLockerColors.TextMuted)
+                            }
+                        }
+                        if (comparison.sharedFavourites.isNotEmpty()) {
+                            Text(
+                                "Shared favourites: ${comparison.sharedFavourites.joinToString(", ")}",
+                                color = MLockerColors.TextSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        if (comparison.biggestDisagreements.isNotEmpty()) {
+                            Text(
+                                "Biggest splits: ${comparison.biggestDisagreements.joinToString(", ")}",
+                                color = MLockerColors.TextMuted,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Genre DNA", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    if (profile.genreDna.isEmpty()) {
+                        Text(
+                            "Add genres via Search or item details to build your Taste DNA.",
+                            color = MLockerColors.TextMuted,
+                            fontSize = 12.sp,
+                        )
+                    } else {
+                        for (g in profile.genreDna) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${g.label} (${g.count})", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                                    Text("${g.sharePercent}%", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 12.sp)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (g.barPercent / 100f).coerceIn(0f, 1f) },
+                                    color = MLockerColors.Accent,
+                                    trackColor = MLockerColors.BorderSubtle,
+                                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverTabContent(
+    allMedia: List<UserMediaEntity>,
+    onOpenMedia: (String) -> Unit,
+) {
+    var mode by remember { mutableStateOf(DiscoveryMode.SIMILAR_TO_FAVOURITES) }
+    var query by remember { mutableStateOf("") }
+    var seed by remember { mutableIntStateOf(1) }
+    var assistantQuery by remember { mutableStateOf("") }
+    var assistantResult by remember { mutableStateOf<Pair<String, List<DiscoveryResult>>?>(null) }
+
+    val results = remember(allMedia, mode, query, seed) {
+        EcosystemEngine.runDiscovery(allMedia, mode, query, seed)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp, 14.dp, 14.dp, 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Discovery Mode", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (m in DiscoveryMode.entries) {
+                        FilterChip(
+                            selected = mode == m,
+                            onClick = { mode = m },
+                            label = { Text(m.label, fontSize = 12.sp) },
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("Mood, genre, or keyword") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (mode == DiscoveryMode.RANDOM_PICK) {
+                        Button(
+                            onClick = { seed++ },
+                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                        ) {
+                            Icon(Icons.Default.Shuffle, contentDescription = "Roll again", tint = MLockerColors.AccentContrast, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+
+        if (results.isEmpty()) {
+            item {
+                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "No titles matched this mode and filter. Try clearing the mood text or switching modes.",
+                        color = MLockerColors.TextMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+        } else {
+            items(results, key = { "${it.mediaId ?: "ext"}-${it.mediaType}-${it.title}" }) { rec ->
+                DiscoveryCard(rec = rec, onOpenMedia = onOpenMedia)
+            }
+        }
+
+        item {
+            HorizontalDivider(color = MLockerColors.BorderSubtle)
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("LOCAL ASSISTANT (OFFLINE)", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Ask about your library privately — runs entirely on your phone.", color = MLockerColors.TextMuted, fontSize = 12.sp)
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (prompt in listOf("Check duplicates", "Survival Horror", "Cozy anime")) {
+                            AssistChip(
+                                onClick = {
+                                    assistantQuery = prompt
+                                    assistantResult = EcosystemEngine.answerAssistant(prompt, allMedia)
+                                },
+                                label = { Text(prompt, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = assistantQuery,
+                            onValueChange = { assistantQuery = it },
+                            label = { Text("Ask MLocker…") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            enabled = assistantQuery.isNotBlank(),
+                            onClick = { assistantResult = EcosystemEngine.answerAssistant(assistantQuery, allMedia) },
+                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                        ) {
+                            Text("Ask", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    assistantResult?.let { (answer, hits) ->
+                        Text(answer, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        for (hit in hits) {
+                            DiscoveryCard(rec = hit, onOpenMedia = onOpenMedia)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoveryCard(rec: DiscoveryResult, onOpenMedia: (String) -> Unit) {
+    SurfaceCard(
+        elevated = rec.mediaId != null,
+        onClick = rec.mediaId?.let { id -> { onOpenMedia(id) } },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(rec.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(rec.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(MediaType.fromWire(rec.mediaType).label, color = MLockerColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                val meta = rec.rating?.let { "★ $it" } ?: "~${rec.estimatedHours}h"
+                Text(meta, color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BacklogTabContent(
+    allMedia: List<UserMediaEntity>,
+    sealedSessions: List<ActivitySessionEntity>,
+    onOpenMedia: (String) -> Unit,
+) {
+    var moodQuery by remember { mutableStateOf("") }
+    var maxHoursText by remember { mutableStateOf("") }
+    val recent90DaysSec = remember(sealedSessions) {
+        val cutoff = System.currentTimeMillis() - 90L * 86_400_000L
+        sealedSessions.filter { it.startedAtMs >= cutoff }.sumOf { it.activeSeconds.toLong() }
+    }
+    val maxHours = maxHoursText.toDoubleOrNull()?.takeIf { it > 0.0 }
+    val overview = remember(allMedia, recent90DaysSec, moodQuery, maxHours) {
+        EcosystemEngine.buildBacklogOverview(allMedia, recent90DaysSec, moodQuery, maxHours)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp, 14.dp, 14.dp, 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricTile("Unstarted", overview.unstartedCount.toString(), null, Modifier.weight(1f))
+                MetricTile("Estimated Backlog", "${overview.estimatedTotalHours}h", null, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val paceSub = if (overview.monthlyPaceHours > 0.0) "~${overview.monthlyPaceHours}h/mo tracked" else "Track sessions to forecast"
+                MetricTile(
+                    "At Current Pace",
+                    overview.estimatedMonthsToClear?.let { "$it mo" } ?: "—",
+                    paceSub,
+                    Modifier.weight(1f),
+                )
+                MetricTile(
+                    "Oldest Saved",
+                    "${overview.oldestAgeDays}d",
+                    overview.oldestTitle,
+                    Modifier.weight(1f),
+                )
+            }
+        }
+
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("WHAT SHOULD I CONSUME NOW?", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = moodQuery,
+                            onValueChange = { moodQuery = it },
+                            label = { Text("Mood or genre (e.g. Survival Horror)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = maxHoursText,
+                            onValueChange = { maxHoursText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Max h") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.width(84.dp),
+                        )
+                    }
+                    val pick = overview.suggestedNext
+                    if (pick != null) {
+                        SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(pick.title, color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                    Text("${MediaType.fromWire(pick.mediaType).label} · ${pick.reason}", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                                }
+                                Button(
+                                    onClick = { onOpenMedia(pick.id) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                ) {
+                                    Text("Open", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                    } else if (overview.activeQuery != null) {
+                        Text(
+                            "No backlog titles matched \"${overview.activeQuery}\". Try a different mood, genre, or clear the search.",
+                            color = MLockerColors.TextMuted,
+                            fontSize = 12.sp,
+                        )
+                    } else {
+                        Text("Your backlog is empty — nice work!", color = MLockerColors.TextMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        if (overview.smartQueue.isNotEmpty()) {
+            item {
+                Text("Smart Priority Queue", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            }
+            items(overview.smartQueue, key = { it.id }) { entry ->
+                SurfaceCard(onClick = { onOpenMedia(entry.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(entry.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(entry.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                        }
+                        Text(MediaType.fromWire(entry.mediaType).label, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+
+        if (overview.abandonedRecovery.isNotEmpty()) {
+            item {
+                Text("Abandoned Recovery (${overview.abandonedCount})", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (entry in overview.abandonedRecovery) {
+                        AssistChip(
+                            onClick = { onOpenMedia(entry.id) },
+                            label = { Text(entry.title, fontSize = 12.sp) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricTile(label: String, value: String, subtitle: String?, modifier: Modifier = Modifier) {
+    SurfaceCard(modifier = modifier) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, color = MLockerColors.TextMuted, fontSize = 11.sp)
+            Text(value, color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, color = MLockerColors.TextSecondary, fontSize = 10.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineTabContent(
+    allMedia: List<UserMediaEntity>,
+    sealedSessions: List<ActivitySessionEntity>,
+    onOpenMedia: (String) -> Unit,
+) {
+    val events = remember(allMedia, sealedSessions) {
+        EcosystemEngine.buildTimeline(allMedia, sealedSessions)
+    }
+    val fmt = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp, 14.dp, 14.dp, 32.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (events.isEmpty()) {
+            item {
+                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        "Your entertainment timeline will appear here as you add, complete, and track titles.",
+                        color = MLockerColors.TextMuted,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        } else {
+            items(events, key = { it.id }) { ev ->
+                val badgeColor = when (ev.kind) {
+                    "completed" -> MLockerColors.StatusCompleted
+                    "session" -> MLockerColors.Accent
+                    "started" -> MLockerColors.StatusProgress
+                    else -> MLockerColors.TextMuted
+                }
+                val icon = when (ev.kind) {
+                    "completed" -> Icons.Default.CheckCircle
+                    "session" -> Icons.Default.Timer
+                    "started" -> Icons.Default.PlayCircle
+                    else -> Icons.Default.BookmarkAdd
+                }
+                SurfaceCard(onClick = { onOpenMedia(ev.mediaId) }, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(icon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(20.dp))
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(ev.headline, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            val sub = listOfNotNull(fmt.format(Date(ev.timestampMs)), ev.detail?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            Text(sub, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

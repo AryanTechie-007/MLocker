@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Compass, Sparkles, Clock, CalendarDays, Layers, ListChecks, BarChart3, Library, LayoutDashboard, FolderHeart } from "lucide-react";
+import { Search, Compass, Sparkles, Clock, ListChecks, BarChart3, Library, LayoutDashboard, FolderHeart, Settings } from "lucide-react";
 import { fuzzyIncludes } from "@/lib/domain/smart-collections";
 import { apiFetch } from "@/lib/api-client";
 
@@ -19,13 +19,12 @@ const QUICK_ROUTES = [
   { label: "My Library", href: "/library", hint: "Browse & filter", icon: Library },
   { label: "Search & Add", href: "/search", hint: "Catalogue search", icon: Search },
   { label: "Intelligent Discovery", href: "/discover", hint: "Modes & assistant", icon: Compass },
-  { label: "MLocker Wrapped & Taste", href: "/wrapped", hint: "Recaps & DNA", icon: Sparkles },
+  { label: "Taste Profile", href: "/taste", hint: "Archetype & DNA", icon: Sparkles },
   { label: "Backlog Intelligence", href: "/backlog", hint: "What next?", icon: ListChecks },
   { label: "Universal Timeline", href: "/timeline", hint: "Diary", icon: Clock },
-  { label: "Franchises & Universes", href: "/franchises", hint: "Orders & canon", icon: Layers },
-  { label: "Calendar & Releases", href: "/calendar", hint: "ICS export", icon: CalendarDays },
   { label: "Collections", href: "/collections", hint: "Lists & smart lists", icon: FolderHeart },
   { label: "Analytics & Stats", href: "/stats", hint: "Heatmap & charts", icon: BarChart3 },
+  { label: "Settings", href: "/settings", hint: "Account & sync", icon: Settings },
 ];
 
 export default function CommandPalette() {

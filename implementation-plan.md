@@ -715,12 +715,12 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **6. Browser extension MVP** | Complete (v1.2.0) | Chromium MV3 companion, scoped revocable extension tokens, `activeTab` 1-click link, cross-chapter & tab-title matching, offline session queue (`POST /api/sessions/offline`), matched-site popup UX |
 | **7. Local-only 1+2 mobile sync & Android app** | Complete (v1.2.0) | Schema v7 (`20261213000000_mobile_sync`), SPKI-pinned LAN TLS + mDNS gateway, `.mlsync` AES-256-GCM folder sync, native Kotlin/Compose Android app (`android/`), desktop system tray background mode |
 | **8. Analytics and quality** | Complete (v1.3.0) | Tracked-time calendar, weekly totals, streaks, export/import, Wrapped, Taste Profile, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, Command Palette, Universal Imports, 100–10k domain perf benchmarks |
-| **9. Local Ecosystem & Mobile Reader** | Complete (v1.3.0) | Android In-App WebView Reader + tracked Custom Tabs + opt-in Usage Tracking + Share-to-MLocker + Home Widget; schema v8; optional local-only Ollama/rules assistant; Electron compact mini-window & optional Discord IPC |
+| **9. Local Ecosystem & Mobile Reader** | Complete (v1.5.0) | Android In-App WebView Reader + tracked Custom Tabs + opt-in Usage Tracking + Share-to-MLocker + Home Widget + Explore suite (Taste DNA, Discovery, Backlog, Timeline, optional Achievements); dedicated `/settings` & `/taste` pages; username-only sidebar & sign-in; Wrapped/Calendar/Franchises removed; SQLite v9 |
 
 ---
 
 ## 12. Next developer deliverable
 
-**Current position (v1.3.0):** Local-only desktop, web, Chromium browser extension, and Android companion app with the 1+2+3+4 mobile reading/tracking suite, home widget, schema v8 local ecosystem, and 100–10k domain benchmarks. Next candidates (user decision needed for any cloud infrastructure):
+**Current position (v1.5.0):** Local-only desktop, web, Chromium browser extension, and Android companion app with full Taste DNA, Discovery, Backlog Intelligence, Universal Timeline, optional Achievements, dedicated Settings tab, username-only sign-in/footer, and the 1+2+3+4 mobile reading/tracking suite. Next candidates (user decision needed for any cloud infrastructure):
 1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, telemetry, or Plus billing (all require central cloud storage/hosting).
 2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.

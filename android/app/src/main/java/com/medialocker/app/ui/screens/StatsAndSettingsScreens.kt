@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
@@ -57,6 +58,8 @@ import java.util.concurrent.Executors
 fun StatsScreen(
     allMedia: List<UserMediaEntity>,
     sealedSessions: List<ActivitySessionEntity>,
+    achievementsEnabled: Boolean,
+    onOpenExplore: () -> Unit,
     onOpenMedia: (String) -> Unit,
 ) {
     val total = allMedia.size
@@ -68,6 +71,9 @@ fun StatsScreen(
     val topRated = remember(allMedia) {
         allMedia.filter { (it.rating ?: 0.0) > 0.0 }.sortedByDescending { it.rating }.take(6)
     }
+    val achievements = remember(allMedia, sealedSessions, achievementsEnabled) {
+        if (achievementsEnabled) EcosystemEngine.evaluateAchievements(allMedia, sealedSessions) else null
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -78,6 +84,22 @@ fun StatsScreen(
     ) {
         item {
             Text("Statistics", color = MLockerColors.TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+
+        item {
+            SurfaceCard(onClick = onOpenExplore, elevated = true, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Taste, Discovery & Backlog", color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Open Taste DNA, 11 discovery modes, Backlog & Timeline", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                    }
+                    Icon(Icons.Default.Explore, contentDescription = "Open Explore", tint = MLockerColors.Accent)
+                }
+            }
         }
 
         item {
@@ -112,6 +134,39 @@ fun StatsScreen(
                                 trackColor = MLockerColors.BorderSubtle,
                                 modifier = Modifier.fillMaxWidth().height(5.dp),
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (achievements != null) {
+            item {
+                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("ACHIEVEMENTS & LEVEL", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Lvl ${achievements.level} · ${achievements.xp} XP", color = MLockerColors.TextMain, fontFamily = MonoFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text("${achievements.unlockedCount} / ${achievements.achievements.size} unlocked", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        for (ach in achievements.achievements) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(
+                                        ach.name,
+                                        color = if (ach.unlocked) MLockerColors.Accent else MLockerColors.TextSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (ach.unlocked) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    Text("${ach.current}/${ach.target}", color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp)
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (ach.current.toFloat() / ach.target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
+                                    color = if (ach.unlocked) MLockerColors.StatusCompleted else MLockerColors.Accent,
+                                    trackColor = MLockerColors.BorderSubtle,
+                                    modifier = Modifier.fillMaxWidth().height(4.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -177,6 +232,7 @@ fun SettingsScreen(
     onSetIdleCutoff: (Int) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetBlockOffDomain: (Boolean) -> Unit,
+    onSetAchievementsEnabled: (Boolean) -> Unit,
     onUpsertApprovedApp: (ApprovedAppLink) -> Unit,
     onRemoveApprovedApp: (String) -> Unit,
     onStartAppUsageTracking: (String, String, String, String) -> Unit,
@@ -433,6 +489,26 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Optional Ecosystem Features
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("OPTIONAL ECOSYSTEM FEATURES", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Achievements & Leveling", color = MLockerColors.TextMain, fontSize = 13.sp)
+                            Text("Show optional XP and milestones inside Statistics", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                        Switch(checked = trackingSettings.achievementsEnabled, onCheckedChange = onSetAchievementsEnabled)
                     }
                 }
             }

@@ -20,6 +20,7 @@ data class TrackingSettingsState(
     val readerIdleCutoffSeconds: Int = ReaderTrackingRules.DEFAULT_IDLE_CUTOFF_SECONDS,
     val keepScreenOnInReader: Boolean = true,
     val blockOffDomainRedirects: Boolean = false,
+    val achievementsEnabled: Boolean = false,
     val approvedApps: List<ApprovedAppLink> = emptyList(),
 )
 
@@ -38,6 +39,7 @@ class TrackingPrefsStore(context: Context) {
             .let { if (it in ReaderTrackingRules.IDLE_CUTOFF_CHOICES) it else ReaderTrackingRules.DEFAULT_IDLE_CUTOFF_SECONDS }
         val keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)
         val blockOffDomain = prefs.getBoolean(KEY_BLOCK_OFF_DOMAIN, false)
+        val achievementsEnabled = prefs.getBoolean(KEY_ACHIEVEMENTS_ENABLED, false)
         val appsJson = prefs.getString(KEY_APPROVED_APPS, null)
         val apps = if (!appsJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<List<ApprovedAppLink>>(appsJson) }.getOrDefault(emptyList())
@@ -46,6 +48,7 @@ class TrackingPrefsStore(context: Context) {
             readerIdleCutoffSeconds = cutoff,
             keepScreenOnInReader = keepScreenOn,
             blockOffDomainRedirects = blockOffDomain,
+            achievementsEnabled = achievementsEnabled,
             approvedApps = apps,
         )
     }
@@ -64,6 +67,11 @@ class TrackingPrefsStore(context: Context) {
     fun setBlockOffDomainRedirects(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_BLOCK_OFF_DOMAIN, enabled).apply()
         _state.value = _state.value.copy(blockOffDomainRedirects = enabled)
+    }
+
+    fun setAchievementsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ACHIEVEMENTS_ENABLED, enabled).apply()
+        _state.value = _state.value.copy(achievementsEnabled = enabled)
     }
 
     fun upsertApprovedApp(link: ApprovedAppLink) {
@@ -88,6 +96,7 @@ class TrackingPrefsStore(context: Context) {
         private const val KEY_IDLE_CUTOFF = "reader_idle_cutoff_seconds"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_in_reader"
         private const val KEY_BLOCK_OFF_DOMAIN = "block_off_domain_redirects"
+        private const val KEY_ACHIEVEMENTS_ENABLED = "achievements_enabled"
         private const val KEY_APPROVED_APPS = "approved_usage_apps"
     }
 }

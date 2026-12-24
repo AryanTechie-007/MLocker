@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import { buildTasteProfile } from "@/lib/domain/taste-profile";
 import { buildBacklogOverview } from "@/lib/domain/backlog";
 import { applySmartFilter } from "@/lib/domain/smart-collections";
-import { buildWrappedSummary } from "@/lib/domain/wrapped";
 
 function generateLibrary(count: number) {
   const types = ["movie", "tv", "anime", "manga", "game", "novel"];
@@ -35,19 +34,17 @@ function generateLibrary(count: number) {
 
 describe("Large-library domain performance benchmarks (100 / 1k / 5k / 10k)", () => {
   for (const size of [100, 1000, 5000, 10000]) {
-    it(`handles ${size} titles quickly (< 1500ms across profile, backlog, filter, wrapped)`, () => {
+    it(`handles ${size} titles quickly (< 1500ms across profile, backlog, filter)`, () => {
       const items = generateLibrary(size);
       const t0 = performance.now();
       const profile = buildTasteProfile(items);
       const backlog = buildBacklogOverview(items, 36000);
       const filtered = applySmartFilter(items, { mediaTypes: ["anime"], minRating: 7 });
-      const wrapped = buildWrappedSummary(items, [], "year", 2026);
       const elapsedMs = performance.now() - t0;
 
       expect(profile.totalTitles).toBe(size);
       expect(backlog.unstartedCount).toBeGreaterThan(0);
       expect(filtered.length).toBeGreaterThan(0);
-      expect(wrapped.totalCompleted).toBeGreaterThan(0);
       expect(elapsedMs).toBeLessThan(1500);
     });
   }

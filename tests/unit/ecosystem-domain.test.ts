@@ -1,12 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { buildTasteProfile, exportPortableTaste, compareTasteProfiles } from "@/lib/domain/taste-profile";
-import { buildWrappedSummary, buildWrappedSvgCard } from "@/lib/domain/wrapped";
 import { parseMoodTimeQuery, runDiscoveryMode, DISCOVERY_MODES } from "@/lib/domain/discovery";
 import { buildBacklogOverview } from "@/lib/domain/backlog";
-import { buildIcsCalendar, groupEventsByDay } from "@/lib/domain/calendar";
 import { averageStructuredRating, compareRatingsDelta, parseStructuredRatings } from "@/lib/domain/journal";
 import { buildUniversalTimeline, groupTimelineByMonth } from "@/lib/domain/timeline";
-import { sortFranchiseEntries, computeFranchiseProgress, STARTER_FRANCHISE_TEMPLATES } from "@/lib/domain/franchises";
 import { evaluateAchievements } from "@/lib/domain/achievements";
 import { applySmartFilter, fuzzyIncludes, editDistance } from "@/lib/domain/smart-collections";
 import { answerLibraryQuery, findDuplicateCandidates } from "@/lib/domain/assistant";
@@ -149,24 +146,6 @@ describe("Ecosystem pure domain modules", () => {
     expect(compat.biggestDisagreements.some((d) => d.title === "Interstellar")).toBe(true);
   });
 
-  it("builds Wrapped recap excluding private sessions and renders SVG card", () => {
-    const summary = buildWrappedSummary(
-      SAMPLE_ITEMS,
-      [
-        { userMediaId: "m1", startedAt: "2026-01-05T12:00:00Z", activeSeconds: 7200, status: "completed", isPrivate: false },
-        { userMediaId: "m2", startedAt: "2026-02-05T12:00:00Z", activeSeconds: 36000, status: "completed", isPrivate: true },
-      ],
-      "year",
-      2026
-    );
-    expect(summary.totalCompleted).toBe(2);
-    expect(summary.totalTrackedSeconds).toBe(7200);
-    expect(summary.highestRated?.title).toBe("Cyberpunk: Edgerunners");
-    const svg = buildWrappedSvgCard(summary, "story");
-    expect(svg).toContain("viewBox=\"0 0 1080 1920\"");
-    expect(svg).toContain("MLOCKER WRAPPED");
-  });
-
   it("parses mood/time queries and runs all discovery modes including cross-medium", () => {
     const parsed = parseMoodTimeQuery("I have two hours tonight and want something atmospheric, psychological and futuristic movie");
     expect(parsed.maxMinutes).toBe(120);
@@ -215,17 +194,7 @@ describe("Ecosystem pure domain modules", () => {
     expect(actionProfile.genreDna[0].barPercent).toBe(100);
   });
 
-  it("exports valid RFC 5545 ICS calendar", () => {
-    const events = [
-      { id: "e1", title: "Dune; Part Two", mediaType: "movie", at: "2026-12-25T20:00:00Z", label: "Movie night, fun", kind: "session" as const },
-    ];
-    const ics = buildIcsCalendar(events);
-    expect(ics).toContain("BEGIN:VCALENDAR");
-    expect(ics).toContain("Dune\\; Part Two — Movie night\\, fun");
-    expect(groupEventsByDay(events)["2026-12-25"]).toHaveLength(1);
-  });
-
-  it("handles structured ratings, rating deltas, timeline, franchises, achievements", () => {
+  it("handles structured ratings, rating deltas, timeline, and achievements", () => {
     const parsed = parseStructuredRatings('{"story":9,"visuals":10}');
     expect(averageStructuredRating(parsed)).toBe(9.5);
     expect(compareRatingsDelta([
@@ -242,13 +211,8 @@ describe("Ecosystem pure domain modules", () => {
     expect(tl.length).toBeGreaterThan(4);
     expect(groupTimelineByMonth(tl).length).toBeGreaterThan(0);
 
-    const tmpl = STARTER_FRANCHISE_TEMPLATES[0];
-    const view = tmpl.entries.map((e, i) => ({ ...e, id: `fe-${i}`, userMediaId: null, status: i === 0 ? "completed" : null }));
-    expect(computeFranchiseProgress(view, true).percent).toBe(50);
-    expect(sortFranchiseEntries(view, "chronological", true)).toHaveLength(2);
-
-    const ach = evaluateAchievements({ items: SAMPLE_ITEMS, sessions: [], completedFranchises: 1 });
-    expect(ach.achievements.find((a) => a.id === "franchise_master")?.unlocked).toBe(true);
+    const ach = evaluateAchievements({ items: SAMPLE_ITEMS, sessions: [] });
+    expect(ach.achievements.find((a) => a.id === "world_traveller")).toBeDefined();
   });
 
   it("evaluates smart filters, fuzzy matching, and local assistant rules", () => {

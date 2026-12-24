@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
 import { loadUserMediaForDomain } from "@/lib/db/ecosystem-data";
 import { evaluateAchievements } from "@/lib/domain/achievements";
-import { computeFranchiseProgress } from "@/lib/domain/franchises";
 import { SafeIdSchema } from "@/lib/domain/validation";
 import {
   unauthorizedResponse,
@@ -26,17 +25,11 @@ export async function GET() {
     const userId = await getUserId();
     if (!userId) return unauthorizedResponse();
 
-    const [items, sessions, franchises, custom] = await Promise.all([
+    const [items, sessions, custom] = await Promise.all([
       loadUserMediaForDomain(userId),
       prisma.activitySession.findMany({
         where: { userId, isPrivate: false },
         select: { activeSeconds: true, startedAt: true, isPrivate: true, status: true },
-      }),
-      prisma.franchise.findMany({
-        where: { userId },
-        include: {
-          entries: { include: { userMedia: { select: { status: true } } } },
-        },
       }),
       prisma.customAchievement.findMany({
         where: { userId },
@@ -44,25 +37,7 @@ export async function GET() {
       }),
     ]);
 
-    const completedFranchises = franchises.filter((f) => {
-      const entries = f.entries.map((e) => ({
-        id: e.id,
-        userMediaId: e.userMediaId,
-        title: e.title,
-        mediaType: e.mediaType,
-        relationType: e.relationType,
-        isCanon: e.isCanon,
-        chronologicalOrder: e.chronologicalOrder,
-        releaseOrder: e.releaseOrder,
-        recommendedOrder: e.recommendedOrder,
-        notes: e.notes,
-        status: e.userMedia?.status ?? null,
-      }));
-      const p = computeFranchiseProgress(entries, false);
-      return p.total > 0 && p.completed === p.total;
-    }).length;
-
-    const summary = evaluateAchievements({ items, sessions, completedFranchises });
+    const summary = evaluateAchievements({ items, sessions });
     return NextResponse.json({ summary, custom });
   } catch (err) {
     console.error("GET /api/achievements error:", err);

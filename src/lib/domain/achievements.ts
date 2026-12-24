@@ -8,7 +8,6 @@ import { genreKey } from "./recommendations";
 export interface AchievementStatsInput {
   items: { mediaType: string; status: string; genres: string[]; rating: number | null; createdAt: Date | string; endDate?: Date | string | null }[];
   sessions: { activeSeconds: number; startedAt: Date | string; isPrivate?: boolean; status: string }[];
-  completedFranchises: number;
   now?: Date;
 }
 
@@ -90,7 +89,6 @@ export function evaluateAchievements(input: AchievementStatsInput): Gamification
     make("marathoner", "Marathoner", "Track 10 observed hours in one week.", Math.floor(bestWeekHours), 10),
     make("completionist", "Completionist", "Complete 100 titles across all mediums.", completed.length, 100),
     make("world_traveller", "World Traveller", "Explore 10 distinct genres.", uniqueGenres.size, 10),
-    make("franchise_master", "Franchise Master", "Complete an entire mapped franchise.", input.completedFranchises, 1),
     make("time_traveller", "Time Traveller", "Record activity across 12 separate months.", activeMonths.size, 12),
     make("the_archivist", "The Archivist", "Build a 500-title personal library.", input.items.length, 500),
   ];

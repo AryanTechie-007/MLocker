@@ -30,17 +30,17 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
+  `## Media Locker ${tagName} — Dedicated Settings, Streamlined Navigation & Android Ecosystem Parity`,
   "",
-  "### New in v1.4.3:",
-  "- **Fixed Taste Profile Archetype & Genre Share Math:** Weighted archetype scoring replaces first-match rule order (plus true `%` genre share and engagement-weighted favourite medium).",
-  "- **Fixed Backlog Mood & Keyword Filtering:** Typing queries like `Survival Horror` now scores exact phrases, genres, titles, and overviews, removes fake quick-win bias for unknown-length TV shows, and shows honest empty states when nothing matches.",
-  "- **Backward Compatible:** Existing accounts retain all library titles, collections, sessions, and paired devices; legacy API callers passing email still work cleanly.",
-  "- **Includes Everything from v1.3.0:** Android 1+2+3+4 tracking suite + Home Widget, Wrapped, Taste Profile, Discovery, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, `Ctrl+K`, and Universal Imports.",
+  "### New in v1.5.0:",
+  "- **Dedicated Settings Tab:** Replaced the compact Settings popup with a full-page `/settings` route (Account, Tracking & Reminders, Desktop Behavior, Optional Ecosystem Features, Mobile Sync, Browser Extension, Data & Backups, and App Updates).",
+  "- **Username-Only Sidebar Footer:** Removed the display name from the bottom-left sidebar and mobile header — displays only `@username` (or `Account`).",
+  "- **Removed Wrapped, Calendar & Franchises:** Streamlined navigation while keeping standalone **Taste Profile** (`/taste`). Existing SQLite tables are preserved untouched for zero migration risk.",
+  "- **Android Ecosystem Parity (`Explore`):** Added **Taste Profile** (with `.mltaste.json` export & friend compare), **Intelligent Discovery** (11 modes + cross-medium bridges + offline Assistant), **Backlog Intelligence** (mood/keyword matching), **Universal Timeline**, and optional **Achievements & Leveling** toggle (off by default) to the Android APK with zero Room DB migrations.",
   "",
   "### Assets Included:",
-  `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (local SQLite auto-migrates to v9).`,
-  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK.`,
+  `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v9).`,
+  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK (debug-signed).`,
   `- \`media-locker-extension-${version}.zip\` — Chromium MV3 browser extension.`,
 ].join("\n");
 
@@ -91,7 +91,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
+        name: `Media Locker ${tagName} — Dedicated Settings & Android Ecosystem Parity`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +105,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Username-Only Sign In & Local Ecosystem`,
+        name: `Media Locker ${tagName} — Dedicated Settings & Android Ecosystem Parity`,
         body: releaseNotes,
         draft: false,
         prerelease: false,
