@@ -60,11 +60,29 @@ export const OptionalSafeUrlSchema = z
   .optional()
   .nullable();
 
+export const UsernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Username must be at least 3 characters")
+  .max(32, "Username must be under 32 characters")
+  .regex(/^[a-z0-9][a-z0-9._-]*[a-z0-9]$/, "Username can only use letters, numbers, dots, underscores, and hyphens (no spaces or @)");
+
+export const OptionalUsernameSchema = z
+  .union([UsernameSchema, z.literal(""), z.null()])
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : null));
+
 // Registration
 export const RegisterUserSchema = z.object({
   name: z.string().trim().max(100, "Name must be under 100 characters").optional().nullable(),
+  username: OptionalUsernameSchema,
   email: z.string().trim().email("Valid email required").max(255),
   password: z.string().min(6, "Password must be at least 6 characters").max(128),
+});
+
+export const UpdateUsernameSchema = z.object({
+  username: OptionalUsernameSchema,
 });
 
 // Media creation

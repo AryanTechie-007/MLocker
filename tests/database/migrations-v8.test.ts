@@ -34,7 +34,7 @@ describe("Schema version 8: local-only ecosystem tables", () => {
   });
 
   it("registers migration v8 with authentic SHA-256 checksum", () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(8);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(8);
     const m8 = MIGRATIONS.find((m) => m.version === 8);
     expect(m8?.name).toBe("20261224000000_ecosystem");
     expect(m8?.checksum).toBe(getMigrationChecksum(ECOSYSTEM_MIGRATION_SQL));

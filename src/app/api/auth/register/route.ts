@@ -17,8 +17,9 @@ export async function POST(req: Request) {
       return validationErrorResponse(parseResult.error);
     }
 
-    const { name, email, password } = parseResult.data;
+    const { name, username, email, password } = parseResult.data;
     const normalizedEmail = email.toLowerCase().trim();
+    const normalizedUsername = username ? username.toLowerCase().trim() : null;
 
     const existingUser = await prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -28,17 +29,28 @@ export async function POST(req: Request) {
       return badRequestResponse("User already exists with this email", undefined, "USER_EXISTS");
     }
 
+    if (normalizedUsername) {
+      const existingByUsername = await prisma.user.findUnique({
+        where: { username: normalizedUsername },
+      });
+      if (existingByUsername) {
+        return badRequestResponse("That username is already taken", undefined, "USERNAME_EXISTS");
+      }
+    }
+
     const passwordHash = await bcrypt.hash(password, 10);
 
     const user = await prisma.user.create({
       data: {
         name: name ? name.trim() : null,
+        username: normalizedUsername,
         email: normalizedEmail,
         passwordHash,
       },
       select: {
         id: true,
         name: true,
+        username: true,
         email: true,
         image: true,
         createdAt: true,

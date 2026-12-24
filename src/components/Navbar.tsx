@@ -38,6 +38,7 @@ import { announceTrackingPrefs } from "@/lib/tracking-prefs-event";
 interface SessionUser {
   id?: string;
   name?: string | null;
+  username?: string | null;
   email?: string | null;
 }
 
@@ -83,6 +84,8 @@ export default function Navbar() {
     getSidebarServerSnapshot
   );
   const [user, setUser] = useState<SessionUser | null>(null);
+  const [usernameInput, setUsernameInput] = useState("");
+  const [usernameSaving, setUsernameSaving] = useState(false);
   const [isPrefsOpen, setIsPrefsOpen] = useState(false);
   const [prefsLoading, setPrefsLoading] = useState(false);
   const [prefsSaving, setPrefsSaving] = useState(false);
@@ -129,6 +132,11 @@ export default function Navbar() {
       if (data?.trackingPreferences) {
         setPrefs(data.trackingPreferences);
       }
+      const acct = await apiFetch<{ user: SessionUser | null }>("/api/auth/account").catch(() => null);
+      if (acct?.user) {
+        setUser(acct.user);
+        setUsernameInput(acct.user.username ?? "");
+      }
     } catch (err) {
       showToast(getErrorMessage(err, "Could not load preferences"), "error");
     } finally {
@@ -158,6 +166,23 @@ export default function Navbar() {
       showToast(getErrorMessage(err, "Failed to save preferences"), "error");
     } finally {
       setPrefsSaving(false);
+    }
+  };
+
+  const saveUsername = async () => {
+    setUsernameSaving(true);
+    try {
+      const res = await apiFetch<{ user: SessionUser }>("/api/auth/account", {
+        method: "PATCH",
+        body: { username: usernameInput.trim() || null },
+      });
+      setUser(res.user);
+      setUsernameInput(res.user.username ?? "");
+      showToast(res.user.username ? `Username set to @${res.user.username}` : "Username cleared", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Could not update username"), "error");
+    } finally {
+      setUsernameSaving(false);
     }
   };
 
@@ -195,8 +220,8 @@ export default function Navbar() {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const accountTitle = user?.name?.trim() || user?.email?.split("@")[0] || "Account";
-  const accountSubtitle = user?.email || "Signed in";
+  const accountTitle = user?.name?.trim() || (user?.username ? `@${user.username}` : user?.email?.split("@")[0]) || "Account";
+  const accountSubtitle = user?.username ? `@${user.username}` : user?.email || "Signed in";
 
   return (
     <>
@@ -568,6 +593,40 @@ export default function Navbar() {
             <ReminderSettings />
 
             <DesktopBehaviorPanel />
+
+            <div
+              style={{
+                padding: "12px",
+                borderRadius: "var(--radius-control)",
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border-subtle)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              }}
+            >
+              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-main)" }}>
+                Username (sign in alongside email)
+              </div>
+              <div style={{ display: "flex", gap: "8px" }}>
+                <input
+                  type="text"
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  placeholder="e.g. aryan_07"
+                  className="input-control"
+                  style={{ flex: 1, fontSize: "0.84rem" }}
+                />
+                <button
+                  type="button"
+                  disabled={usernameSaving}
+                  onClick={saveUsername}
+                  className="btn-secondary btn-sm"
+                >
+                  {usernameSaving ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </div>
 
             <div
               style={{

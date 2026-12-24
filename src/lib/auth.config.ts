@@ -16,12 +16,15 @@ export const authConfig = {
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
+        token.username = (user as { username?: string | null }).username ?? null;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user && token.id) {
         session.user.id = token.id as string;
+        (session.user as { username?: string | null }).username =
+          (token.username as string | null | undefined) ?? null;
       }
       return session;
     },

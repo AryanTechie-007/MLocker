@@ -11,6 +11,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [isRegister, setIsRegister] = useState(false);
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -25,7 +26,7 @@ export default function LoginPage() {
       if (isRegister) {
         await apiFetch("/api/auth/register", {
           method: "POST",
-          body: { name, email, password },
+          body: { name, username: username.trim() || undefined, email, password },
           skipAuthRedirect: true,
         });
 
@@ -49,7 +50,7 @@ export default function LoginPage() {
         });
 
         if (res?.error) {
-          setError("Invalid email or password");
+          setError("Invalid email/username or password");
         } else {
           router.push("/");
           router.refresh();
@@ -127,33 +128,58 @@ export default function LoginPage() {
           style={{ display: "flex", flexDirection: "column", gap: "14px" }}
         >
           {isRegister && (
-            <div>
-              <label className="field-label">Name</label>
-              <div style={{ position: "relative" }}>
-                <UserIcon
-                  size={15}
-                  style={{
-                    position: "absolute",
-                    left: "12px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--text-muted)",
-                  }}
-                />
-                <input
-                  type="text"
-                  placeholder="Your name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="input-control"
-                  style={{ paddingLeft: "36px" }}
-                />
+            <>
+              <div>
+                <label className="field-label">Name</label>
+                <div style={{ position: "relative" }}>
+                  <UserIcon
+                    size={15}
+                    style={{
+                      position: "absolute",
+                      left: "12px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      color: "var(--text-muted)",
+                    }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Your name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="input-control"
+                    style={{ paddingLeft: "36px" }}
+                  />
+                </div>
               </div>
-            </div>
+              <div>
+                <label className="field-label">Username (optional)</label>
+                <div style={{ position: "relative" }}>
+                  <UserIcon
+                    size={15}
+                    style={{
+                      position: "absolute",
+                      left: "12px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      color: "var(--text-muted)",
+                    }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="e.g. aryan_07 (letters, numbers, _ . -)"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="input-control"
+                    style={{ paddingLeft: "36px" }}
+                  />
+                </div>
+              </div>
+            </>
           )}
 
           <div>
-            <label className="field-label">Email</label>
+            <label className="field-label">{isRegister ? "Email" : "Email or Username"}</label>
             <div style={{ position: "relative" }}>
               <Mail
                 size={15}
@@ -166,9 +192,9 @@ export default function LoginPage() {
                 }}
               />
               <input
-                type="email"
+                type={isRegister ? "email" : "text"}
                 required
-                placeholder="you@example.com"
+                placeholder={isRegister ? "you@example.com" : "you@example.com or username"}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-control"
