@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   BarChart,
@@ -14,7 +14,7 @@ import {
   Cell,
   Legend,
 } from "recharts";
-import { AlertCircle, BarChart3 } from "lucide-react";
+import { AlertCircle, BarChart3, ImageDown } from "lucide-react";
 import { Skeleton, StatCardSkeleton } from "@/components/Skeleton";
 import ActivitySection from "@/components/ActivitySection";
 import AchievementsPanel from "@/components/AchievementsPanel";
@@ -25,6 +25,8 @@ import { useApi } from "@/lib/use-api";
 import { StatsResponse, UserMediaItem } from "@/lib/types";
 import { getMediaTypeLabel } from "@/lib/media-display";
 import { CATEGORY_COLORS } from "@/lib/domain/themes";
+import { downloadRecapCardPng, type ShareCardFormat } from "@/lib/share-cards";
+import { useToast } from "@/components/Toast";
 
 const TOOLTIP_STYLE = {
   backgroundColor: "var(--bg-elevated)",
@@ -49,6 +51,8 @@ interface StatsViewData {
 }
 
 export default function StatsPage() {
+  const { showToast } = useToast();
+  const [exportingRecap, setExportingRecap] = useState<string | null>(null);
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const { data, loading, error, errorMessage, refetch } = useApi<StatsViewData>(
@@ -469,7 +473,70 @@ export default function StatsPage() {
         </section>
       )}
 
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "20px" }}>
+      <div className="surface-card" style={{ padding: "18px 20px", marginTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <div style={{ fontSize: "0.72rem", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--accent)", fontWeight: 700 }}>
+            Shareable Recap Cards
+          </div>
+          <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+            Generate a local Monthly or Yearly PNG summary styled with your active palette.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {(["monthly", "yearly"] as const).map((scope) => (
+            <button
+              key={scope}
+              type="button"
+              disabled={exportingRecap !== null || !stats}
+              className={scope === "yearly" ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+              onClick={async () => {
+                if (!stats) return;
+                setExportingRecap(scope);
+                try {
+                  const now = new Date();
+                  const periodLabel =
+                    scope === "monthly"
+                      ? now.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+                      : `${now.getFullYear()} Recap`;
+                  const fmt: ShareCardFormat = scope === "monthly" ? "square" : "story";
+                  const topGenre = stats.topGenres?.[0]?.genre ?? stats.topGenres?.[0]?.name ?? null;
+                  const avg = Number(stats.averageRating);
+                  await downloadRecapCardPng(
+                    {
+                      periodLabel,
+                      totalTitles: stats.totalTracked ?? 0,
+                      completedCount: stats.statusCounts?.completed ?? 0,
+                      activeHours: stats.totalHoursPlayed ?? 0,
+                      averageRating: Number.isFinite(avg) && avg > 0 ? avg : null,
+                      topGenre,
+                      highlights: topRated.map((t) => ({
+                        title: t.title,
+                        mediaType: t.mediaType,
+                        rating: t.rating,
+                      })),
+                    },
+                    fmt
+                  );
+                  showToast(`Saved ${periodLabel} PNG`, "success");
+                } catch {
+                  showToast("Failed to render recap PNG", "error");
+                } finally {
+                  setExportingRecap(null);
+                }
+              }}
+            >
+              <ImageDown size={13} />
+              {exportingRecap === scope
+                ? "Rendering…"
+                : scope === "monthly"
+                ? "Month Card (Square)"
+                : "Year Card (Story)"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "16px" }}>
         <Link href="/taste" className="btn-primary btn-sm" style={{ textDecoration: "none" }}>
           Open Taste Profile
         </Link>

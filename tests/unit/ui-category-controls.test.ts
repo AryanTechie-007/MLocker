@@ -23,8 +23,9 @@ describe("UI Category Controls: Six Media Categories Across App", () => {
       expect(modalSource).toContain('resolveInitialType(mediaType)');
     });
 
-    it("renders chapter progress fields for both 'manga' and 'novel'", () => {
-      expect(modalSource).toContain('mediaType === "manga" || mediaType === "novel"');
+    it("renders chapter progress fields only for 'manga' (not books/novels)", () => {
+      expect(modalSource).toContain('mediaType === "manga"');
+      expect(modalSource).not.toContain('mediaType === "manga" || mediaType === "novel"');
       expect(modalSource).toContain("Read Chapters");
       expect(modalSource).toContain("Total Chapters");
       expect(modalSource).toContain("readChapters");

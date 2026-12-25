@@ -62,9 +62,13 @@ const isNetworkError = (err) => !(err instanceof HttpError);
 
 const getConfig = () => chrome.storage.local.get(DEFAULTS);
 const setConfig = (patch) => chrome.storage.local.set(patch);
-const getCurrent = async () => (await chrome.storage.session.get({ current: null })).current;
+const getCurrent = async () => {
+  const store = chrome.storage.session || chrome.storage.local;
+  return (await store.get({ current: null })).current;
+};
 const setCurrent = async (current) => {
-  await chrome.storage.session.set({ current });
+  const store = chrome.storage.session || chrome.storage.local;
+  await store.set({ current });
   const offlineCopy = current && current.offline ? current : null;
   await setConfig({ offlineCurrent: offlineCopy });
 };
@@ -94,7 +98,8 @@ async function api(cfg, path, init = {}) {
       offlineCurrent: null,
       lastError: "This browser was disconnected from Media Locker.",
     });
-    await chrome.storage.session.set({ current: null });
+    const store = chrome.storage.session || chrome.storage.local;
+    await store.set({ current: null });
     throw new HttpError(401, body);
   }
   return { ok: res.ok, status: res.status, body };

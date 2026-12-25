@@ -2,6 +2,20 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [2.0.0] — 2026-12-25
+- **Bookmark M Identity (Theme-Reactive):** Replaced the app mark across Web/Desktop, Electron `.ico`/`.png`, Extension icon, Android Compose & launcher vectors, Share PNG cards, and GitHub Pages with the new **Bookmark M** emblem whose ribbon color adapts dynamically to all 5 selectable palettes.
+- **Android Self-Updater & Parity:** Added `AndroidUpdateChecker` (checks GitHub Releases automatically and on-demand in Settings, downloads the APK, and opens the system installer via `FileProvider`), theme-reactive `MLockerBookmarkLogo`, and Books (no chapters) + expanded Taste Archetype parity. In-app reader remains mobile-specific while Desktop launches external sites.
+- **Browser Extension Movie/Show Logging Fix + Firefox MV3 Port:** Fixed `tracker.js` so logging continues while the registered tab stays active & focused (even with zero mouse/keyboard movement during movies/shows), pausing only on tab switch, unfocus, screen lock, or manual pause. Added `scripts/pack-extension-firefox.mjs` for Firefox 121+ MV3 builds.
+- **Taste Profile Archetype Overhaul & Friend Compare (.zip / .json):** Split `sports` out of **The Odyssey Seeker** into **The Competitor** and expanded to 10 distinct archetypes (**The Futurist**, **The Realm Walker**, **The Chronicler**, **The Quiet Observer**, etc.) on both Web/Desktop and Android. Compare Friend File now accepts both `.zip` backups and `.json` / `.mltaste.json` files, with **Export taste (.json)** in Settings.
+- **Books Cleanup:** Removed chapter fields/steppers/prompts from Books & Novels (`novel`/`book`) across Web/Desktop and Android while keeping Manga chapter tracking intact.
+- **Collections & Lists Polish:** Added drag-and-drop manual ordering (`POST /api/collections/[id]/reorder`) + accessible arrows, shareable Collection PNG cards (`1080×1080` / `1080×1920`), and Markdown (`.md`) / XSS-safe HTML (`.html`) list exports.
+- **Progress History Log (Schema v10):** Added `ProgressLog` model/migration (`20261225000000_progress_log`) recording date-stamped episode, chapter, hour, and status changes automatically on title detail pages.
+- **Monthly / Yearly Recap PNG Cards:** Added shareable recap card exports right on `/stats` reusing the active theme palette.
+- **Scheduled Automatic Local Backups & Dry-Run Previews:** Added rolling compressed `.zip` snapshots (`electron/auto-backup.js`, daily/weekly, keep last N, folder picker in Settings) and dry-run merge previews in `DuplicateMergePanel` (`POST /api/media/merge` `dryRun: true`).
+- **Desktop Quick-Log Hotkey & Batch Tagging:** Added global `Ctrl+Shift+M` shortcut launching the hardened `/quick-log` mini-window, plus batch `addTags` / `removeTags` in `BulkActionBar` & `POST /api/media/bulk`.
+- **Spotlight Hero & Timeline Redesign:** Added Netflix-style animated 5-second progress bar on Spotlight Hero and redesigned Universal Media Timeline with poster title cards, spine nodes, KPI strip, and event-kind filters.
+- **CI & Tooling:** Wired Playwright E2E and Android Gradle build/unit-test jobs into `.github/workflows/ci.yml` and updated Electron Windows schema verification to v10.
+
 ## [1.8.0] — 2026-12-25
 - **Offline Local Poster Cache:** Added SSRF-safe SHA-256 disk poster cache (`GET /api/posters`) on Desktop/Web (`userData/posters/`) and a 150 MB Coil disk cache on Android (`MLockerApp.kt`).
 - **Expanded Poster Sources & Faster Search:** Added key-free **AniList GraphQL** and **Jikan (MAL)** providers for Anime/Manga on both Web and Android, added **iTunes TV Shows** (`600×900` portrait), fixed `media=movie&entity=movie` on Apple movie search, added 3.5s per-provider timeouts + 5-min TTL search caching, adopted posters from duplicate provider hits, and enabled automatic cover hunting for items stored with `posterUrl: null`.

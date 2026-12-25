@@ -20,6 +20,12 @@ export interface DesktopLanSyncInfo {
 export interface DesktopPreferences {
   closeToTray: boolean;
   openAtLogin: boolean;
+  quickLogHotkeyEnabled?: boolean;
+  autoBackupEnabled?: boolean;
+  autoBackupInterval?: "daily" | "weekly";
+  autoBackupDir?: string | null;
+  autoBackupKeepCount?: number;
+  lastAutoBackupAt?: string | null;
   isPackaged: boolean;
 }
 
@@ -45,8 +51,11 @@ declare global {
       desktop?: {
         getPreferences: () => Promise<DesktopPreferences>;
         setPreferences: (
-          patch: Partial<Pick<DesktopPreferences, "closeToTray" | "openAtLogin">>
+          patch: Partial<Omit<DesktopPreferences, "isPackaged" | "lastAutoBackupAt">>
         ) => Promise<DesktopPreferences>;
+        toggleWidget?: () => Promise<boolean>;
+        pickBackupDir?: () => Promise<string | null>;
+        runAutoBackupNow?: () => Promise<{ skipped: boolean; path?: string; createdAt?: string; reason?: string }>;
         onPreferencesChanged: (callback: (prefs: DesktopPreferences) => void) => () => void;
       };
     };

@@ -1,14 +1,14 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active Implementation Plan (Milestones 0–4 Complete, Formally Approved & Verified; Milestone 5 Authorized / Planning Phase)  
+**Status:** Active — v2.0.0 Released (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
 **Product decisions:** Web + desktop; automatic activity tracking; local-first storage with optional cloud synchronisation.
 
 ---
 
 ## Current Project Position
 
-**Current position (v1.2.0, 2026-12-14):** Local-first desktop (with system tray background mode & optional launch on login), web, Chromium extension (with offline session buffering & matched-site status UX), and native Android companion app (`20261213000000_mobile_sync`, schema v7). Zero central cloud server: mobile sync runs over opt-in SPKI-pinned LAN TLS (`1`) plus encrypted AES-256-GCM `.mlsync` Syncthing folder deltas (`2`). See the progress tracker in section 11.
+**Current position (v2.0.0, 2026-12-25):** Local-first desktop (with system tray background mode, global `Ctrl+Shift+M` Quick-Log mini-window, & scheduled rolling `.zip` backups), web, Chromium & Firefox MV3 extensions (continuous tab logging for movies/shows with zero input required), and native Android companion app with GitHub Releases self-updater (`20261225000000_progress_log`, schema v10). Features the theme-reactive **Bookmark M** identity across all 5 palettes, ranked drag-and-drop collections with PNG/Markdown/HTML exports, `ProgressLog` history, Monthly/Yearly recap PNG cards, batch tagging, dry-run duplicate merge previews, 10 balanced Taste Archetypes, `.zip`/`.json` friend compare, and redesigned poster-card Timeline. See [CHANGELOG.md](file:///CHANGELOG.md).
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -22,7 +22,7 @@ Verified evidence preserved:
 - **Automated Tests:** 22 test files, 295 automated tests passing with zero failures, `npx tsc --noEmit` clean (0 errors), `npm run lint` clean (0 errors), and Next.js production build (`npm run build`) passing.
 
 > [!NOTE]
-> **Milestone 4 is complete and formally approved by the project owner. Milestone 5 (Session Engine) is authorized for planning and architecture design.**
+> **Historical milestone records below (Milestones 0–5) are preserved for audit traceability.** For current v1.8.0 status, see Sections 11–12 and [CHANGELOG.md](file:///CHANGELOG.md).
 
 ---
 
@@ -715,12 +715,12 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **6. Browser extension MVP** | Complete (v1.2.0) | Chromium MV3 companion, scoped revocable extension tokens, `activeTab` 1-click link, cross-chapter & tab-title matching, offline session queue (`POST /api/sessions/offline`), matched-site popup UX |
 | **7. Local-only 1+2 mobile sync & Android app** | Complete (v1.2.0) | Schema v7 (`20261213000000_mobile_sync`), SPKI-pinned LAN TLS + mDNS gateway, `.mlsync` AES-256-GCM folder sync, native Kotlin/Compose Android app (`android/`), desktop system tray background mode |
 | **8. Analytics and quality** | Complete (v1.3.0) | Tracked-time calendar, weekly totals, streaks, export/import, Wrapped, Taste Profile, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, Command Palette, Universal Imports, 100–10k domain perf benchmarks |
-| **9. Local Ecosystem & Mobile Reader** | Complete (v1.8.0) | Offline poster disk cache (Desktop/Web + 150 MB Android Coil), AniList/Jikan/iTunes TV/movie poster upgrades + 3.5s timeouts + 5m cache + auto-healing null posters, Diagnostics API/UI, MIT LICENSE/CHANGELOG/CONTRIBUTING/issue templates, Shareable PNGs, Onboarding, Duplicate Merge, swipeable 5s Spotlight; SQLite v9 |
+| **9. Local Ecosystem & v2.0.0** | Complete (v2.0.0) | Theme-reactive Bookmark M logo, Android GitHub Releases self-updater, Firefox MV3 extension, continuous tab tracking for movies/shows, `ProgressLog` (SQLite v10), DnD collections + PNG/MD/HTML exports, recap cards, scheduled local backups, Quick-Log hotkey (`Ctrl+Shift+M`), batch tags, duplicate merge dry-run, 10 Taste Archetypes, Books without chapters, redesigned Timeline, CI E2E + Android jobs |
 
 ---
 
 ## 12. Next developer deliverable
 
-**Current position (v1.8.0):** Local-first desktop, web, Chromium browser extension, and Android companion app with offline poster caching, expanded key-free multi-source search, privacy-safe diagnostics, shareable PNG exports, onboarding, duplicate merge, swipeable 5s Spotlight carousels, and 5 color palettes. Next candidates (user decision needed for any cloud infrastructure):
-1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, telemetry, or Plus billing (all require central cloud storage/hosting).
+**Current position (v2.0.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
+1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, or telemetry.
 2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.

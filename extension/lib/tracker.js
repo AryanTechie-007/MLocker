@@ -3,9 +3,9 @@
  * true right now, what should be sent to Media Locker? Mirrors the server's
  * session engine (src/lib/domain/session-engine.ts):
  *
- *  - tracked tab focused and the user active      -> START / RESUME, then HEARTBEAT every 15 s
- *  - tab changed, window lost focus, idle, paused -> PAUSE (the session can resume)
- *  - paused for ~5 minutes, or a different title  -> STOP (the session is closed)
+ *  - tracked tab focused (even with no mouse/keyboard movement) -> START / RESUME, then HEARTBEAT every 15 s
+ *  - tab changed, window lost focus, screen locked, paused      -> PAUSE (the session can resume)
+ *  - paused for ~5 minutes, or a different title                -> STOP (the session is closed)
  *
  * When Media Locker is unreachable (closed), the offline state helper mirrors
  * the exact same rules locally (45 s active gap cutoff, 17 s max credit per
@@ -39,10 +39,15 @@ export function elapsedSeconds(current, now) {
   return Math.max(0, Math.min(60, Math.round((now - current.lastPulseAt) / 1000)));
 }
 
-/** True when the extension should be counting time right now. */
+/**
+ * True when the extension should be counting time right now.
+ * As long as the registered tab is active & focused (and the screen is not
+ * locked), logging continues even without mouse or keyboard input — so watching
+ * a movie or show on Netflix logs accurately.
+ */
 export function shouldTrack(obs) {
   return Boolean(
-    obs.ready && !obs.paused && obs.trackingEnabled && obs.focused && obs.idleState === "active" && obs.match
+    obs.ready && !obs.paused && obs.trackingEnabled && obs.focused && obs.idleState !== "locked" && obs.match
   );
 }
 

@@ -273,6 +273,9 @@ const ECOSYSTEM_MIGRATION_CHECKSUM = getMigrationChecksum(ECOSYSTEM_MIGRATION_SQ
 const USERNAME_MIGRATION_SQL = resolveMigrationSql("20261224010000_username");
 const USERNAME_MIGRATION_CHECKSUM = getMigrationChecksum(USERNAME_MIGRATION_SQL);
 
+const PROGRESS_LOG_MIGRATION_SQL = resolveMigrationSql("20261225000000_progress_log");
+const PROGRESS_LOG_MIGRATION_CHECKSUM = getMigrationChecksum(PROGRESS_LOG_MIGRATION_SQL);
+
 /**
  * Ordered registry of migrations.
  */
@@ -330,6 +333,12 @@ const MIGRATIONS = [
     name: "20261224010000_username",
     sql: USERNAME_MIGRATION_SQL,
     checksum: USERNAME_MIGRATION_CHECKSUM,
+  },
+  {
+    version: 10,
+    name: "20261225000000_progress_log",
+    sql: PROGRESS_LOG_MIGRATION_SQL,
+    checksum: PROGRESS_LOG_MIGRATION_CHECKSUM,
   },
 ];
 

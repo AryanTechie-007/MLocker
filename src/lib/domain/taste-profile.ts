@@ -99,7 +99,15 @@ function titleCase(key: string): string {
 
 const ARCHETYPE_SCORERS: { keywords: string[]; archetype: TasteArchetype }[] = [
   {
-    keywords: ["action", "adventure", "rpg", "shooter", "fighting", "racing", "sports", "martial arts"],
+    keywords: ["sports", "racing", "motorsport", "football", "basketball", "soccer", "baseball", "boxing", "tennis", "hockey", "golf", "olympics", "wrestling", "athletics"],
+    archetype: {
+      name: "The Competitor",
+      tagline: "Fueled by rivalry, grit, and clutch moments.",
+      description: "High-stakes matches, teamwork, and underdog breakthroughs sit at the heart of your library.",
+    },
+  },
+  {
+    keywords: ["action", "adventure", "rpg", "shooter", "fighting", "martial arts", "hack and slash", "platformer", "roguelike"],
     archetype: {
       name: "The Odyssey Seeker",
       tagline: "Always chasing momentum, stakes, and grand journeys.",
@@ -107,15 +115,23 @@ const ARCHETYPE_SCORERS: { keywords: string[]; archetype: TasteArchetype }[] = [
     },
   },
   {
-    keywords: ["science fiction", "cyberpunk", "fantasy", "space", "mecha", "dystopian"],
+    keywords: ["science fiction", "sci-fi", "cyberpunk", "space", "mecha", "dystopian", "time travel", "post-apocalyptic"],
     archetype: {
-      name: "The Worldbuilder",
-      tagline: "Drawn to vast universes and imaginative storytelling.",
-      description: "You gravitate toward immersive fictional worlds, layered lore, and stories that reimagine reality.",
+      name: "The Futurist",
+      tagline: "Drawn to tomorrow's technology, stars, and big ideas.",
+      description: "Speculative worlds, cosmic scale, and thought-provoking futures shape what pulls you back in.",
     },
   },
   {
-    keywords: ["psychological", "thriller", "mystery", "crime", "noir", "detective", "espionage"],
+    keywords: ["fantasy", "high fantasy", "epic fantasy", "isekai", "magic", "mythology", "sword and sorcery"],
+    archetype: {
+      name: "The Realm Walker",
+      tagline: "Drawn to vast lore, magic systems, and mythic quests.",
+      description: "You gravitate toward richly built realms, legendary journeys, and imaginative escapism.",
+    },
+  },
+  {
+    keywords: ["psychological", "thriller", "mystery", "crime", "noir", "detective", "espionage", "suspense"],
     archetype: {
       name: "The Mind Detective",
       tagline: "Obsessed with tension, twists, and moral grey areas.",
@@ -123,7 +139,7 @@ const ARCHETYPE_SCORERS: { keywords: string[]; archetype: TasteArchetype }[] = [
     },
   },
   {
-    keywords: ["romance", "slice of life", "drama", "family", "music"],
+    keywords: ["romance", "drama", "melodrama", "coming of age", "josei", "shojo", "shoujo"],
     archetype: {
       name: "The Heartfelt Collector",
       tagline: "Driven by emotion, relationships, and human stories.",
@@ -131,7 +147,23 @@ const ARCHETYPE_SCORERS: { keywords: string[]; archetype: TasteArchetype }[] = [
     },
   },
   {
-    keywords: ["horror", "supernatural", "survival", "dark fantasy", "slasher"],
+    keywords: ["slice of life", "iyashikei", "cozy", "family", "music", "food", "cooking", "simulation", "farming"],
+    archetype: {
+      name: "The Quiet Observer",
+      tagline: "Finding warmth in everyday rhythms and small moments.",
+      description: "Comforting atmospheres, genuine charm, and unhurried storytelling define your favourite picks.",
+    },
+  },
+  {
+    keywords: ["history", "historical", "documentary", "biography", "memoir", "war", "politics", "true crime", "non-fiction", "nonfiction"],
+    archetype: {
+      name: "The Chronicler",
+      tagline: "Curating real lives, eras, and turning points.",
+      description: "You gravitate toward grounded stories, historical depth, and narratives rooted in reality.",
+    },
+  },
+  {
+    keywords: ["horror", "supernatural", "survival", "dark fantasy", "slasher", "zombie", "gothic"],
     archetype: {
       name: "The Night Stalker",
       tagline: "Drawn to tension, dread, and the supernatural.",
@@ -139,7 +171,7 @@ const ARCHETYPE_SCORERS: { keywords: string[]; archetype: TasteArchetype }[] = [
     },
   },
   {
-    keywords: ["comedy", "parody", "satire", "humor", "humour"],
+    keywords: ["comedy", "parody", "satire", "humor", "humour", "sitcom", "rom-com"],
     archetype: {
       name: "The Laugh Track",
       tagline: "Curating wit, charm, and unforgettable comedic timing.",

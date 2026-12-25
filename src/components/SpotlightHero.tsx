@@ -218,19 +218,36 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
 
         {slides.length > 1 && (
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "4px" }}>
-            <div className="spotlight-dots" role="tablist" aria-label="Featured slides">
-              {slides.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === safeIndex}
-                  aria-label={`Spotlight ${idx + 1}: ${s.title}`}
-                  data-active={idx === safeIndex ? "true" : "false"}
-                  className="spotlight-dot"
-                  onClick={() => setIndex(idx)}
-                />
-              ))}
+            <div
+              className="spotlight-dots"
+              role="tablist"
+              aria-label="Featured slides"
+              style={{ ["--spotlight-duration" as string]: `${AUTO_SLIDE_MS}ms` }}
+            >
+              {slides.map((s, idx) => {
+                const isActive = idx === safeIndex;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`Spotlight ${idx + 1}: ${s.title}`}
+                    data-active={isActive ? "true" : "false"}
+                    data-paused={paused ? "true" : "false"}
+                    className="spotlight-dot"
+                    onClick={() => setIndex(idx)}
+                  >
+                    {isActive && (
+                      <span
+                        key={`${s.id}-${safeIndex}`}
+                        className="spotlight-dot-fill"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
             <div style={{ display: "inline-flex", alignItems: "center", gap: "4px", marginLeft: "6px" }}>
               <button

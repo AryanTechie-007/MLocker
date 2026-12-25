@@ -28,6 +28,7 @@ model User {
   smartCollections     SmartCollection[]
   plannedEntries       PlannedEntry[]
   customAchievements   CustomAchievement[]
+  progressLogs         ProgressLog[]
   createdAt            DateTime          @default(now())
 }
 
@@ -76,6 +77,7 @@ model UserMedia {
   journalEntries  JournalEntry[]
   franchiseLinks  FranchiseEntry[]
   plannedEntries  PlannedEntry[]
+  progressLogs    ProgressLog[]
 
   @@unique([userId, mediaType, externalId])
   @@unique([id, userId])
@@ -397,4 +399,21 @@ model CustomAchievement {
   createdAt    DateTime  @default(now())
 
   @@index([userId])
+}
+
+/// Date-stamped progress history log (episodes, chapters, hours, status changes).
+model ProgressLog {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId   String
+  userMedia     UserMedia @relation(fields: [userMediaId, userId], references: [id, userId], onDelete: Cascade)
+  field         String    // "watchedEpisodes" | "readChapters" | "hoursPlayed" | "status"
+  previousValue String?
+  newValue      String?
+  note          String?
+  recordedAt    DateTime  @default(now())
+
+  @@index([userId, userMediaId, recordedAt])
+  @@index([userId, recordedAt])
 }

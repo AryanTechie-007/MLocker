@@ -128,7 +128,7 @@ describe("Ecosystem pure domain modules", () => {
 
   it("builds Taste Profile and computes offline friend compatibility", () => {
     const profile = buildTasteProfile(SAMPLE_ITEMS);
-    expect(profile.archetype.name).toBe("The Worldbuilder");
+    expect(profile.archetype.name).toBe("The Futurist");
     expect(profile.genreDna[0].key).toBe("science fiction");
     expect(profile.ratingPersonality.average).toBe(9);
 

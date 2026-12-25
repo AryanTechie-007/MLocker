@@ -32,7 +32,7 @@ class MLockerWidgetProvider : AppWidgetProvider() {
                 val completedCount = all.count { it.status == "completed" }
                 val titleText = inProgress?.title ?: if (all.isEmpty()) "No titles yet" else "${all.size} titles tracked"
                 val subtitleText = when {
-                    inProgress != null && (inProgress.readChapters ?: 0) > 0 ->
+                    inProgress != null && inProgress.mediaType == "manga" && (inProgress.readChapters ?: 0) > 0 ->
                         "Ch ${inProgress.readChapters}" + (inProgress.totalChapters?.let { " / $it" } ?: "")
                     inProgress != null && (inProgress.watchedEpisodes ?: 0) > 0 ->
                         "Ep ${inProgress.watchedEpisodes}" + (inProgress.totalEpisodes?.let { " / $it" } ?: "")

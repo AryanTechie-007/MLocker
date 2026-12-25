@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Heart, HeartOff, Trash2, X } from "lucide-react";
+import { Heart, HeartOff, Tag, Trash2, X } from "lucide-react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
@@ -12,6 +12,8 @@ type BulkPayload =
   | { action: "setStatus"; status: string }
   | { action: "setFavorite"; isFavorite: boolean }
   | { action: "addToCollection"; collectionId: string }
+  | { action: "addTags"; tags: string[] }
+  | { action: "removeTags"; tags: string[] }
   | { action: "delete" };
 
 interface BulkResult {
@@ -51,6 +53,7 @@ export default function BulkActionBar({
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tagInput, setTagInput] = useState("");
   const { data: collections } = useApi<Collection[]>(
     async (signal) => (await apiFetch<{ collections: Collection[] }>("/api/collections", { signal })).collections || [],
     []
@@ -154,6 +157,41 @@ export default function BulkActionBar({
       >
         <HeartOff size={13} /> Unfavorite
       </button>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+        <input
+          type="text"
+          value={tagInput}
+          onChange={(e) => setTagInput(e.target.value)}
+          placeholder="Tag…"
+          aria-label="Tag name for selected titles"
+          className="input-control"
+          style={{ width: "110px", height: "32px", padding: "4px 8px", fontSize: "0.78rem" }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && tagInput.trim() && count > 0) {
+              const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
+              if (tags.length) {
+                setTagInput("");
+                void run({ action: "addTags", tags }, (r) => `Tagged ${plural(r.updated)}`);
+              }
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="btn-secondary btn-sm"
+          disabled={busy || count === 0 || !tagInput.trim()}
+          onClick={() => {
+            const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
+            if (tags.length) {
+              setTagInput("");
+              void run({ action: "addTags", tags }, (r) => `Tagged ${plural(r.updated)}`);
+            }
+          }}
+          title="Add comma-separated tags"
+        >
+          <Tag size={13} /> Tag
+        </button>
+      </div>
       <button
         type="button"
         className="btn-secondary btn-sm"

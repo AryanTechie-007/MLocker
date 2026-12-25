@@ -68,32 +68,52 @@ private data class ArchetypeScorer(val keywords: List<String>, val name: String,
 
 private val ARCHETYPE_SCORERS = listOf(
     ArchetypeScorer(
-        listOf("action", "adventure", "rpg", "shooter", "fighting", "racing", "sports", "martial arts"),
+        listOf("sports", "racing", "motorsport", "football", "basketball", "soccer", "baseball", "boxing", "tennis", "hockey", "golf", "olympics", "wrestling", "athletics"),
+        "The Competitor",
+        "High-stakes matches, teamwork, and underdog breakthroughs sit at the heart of your library.",
+    ),
+    ArchetypeScorer(
+        listOf("action", "adventure", "rpg", "shooter", "fighting", "martial arts", "hack and slash", "platformer", "roguelike"),
         "The Odyssey Seeker",
         "High-energy arcs, bold heroes, and unforgettable quests define your favourite corners of media.",
     ),
     ArchetypeScorer(
-        listOf("science fiction", "cyberpunk", "fantasy", "space", "mecha", "dystopian"),
-        "The Worldbuilder",
-        "You gravitate toward immersive fictional worlds, layered lore, and stories that reimagine reality.",
+        listOf("science fiction", "sci-fi", "cyberpunk", "space", "mecha", "dystopian", "time travel", "post-apocalyptic"),
+        "The Futurist",
+        "Speculative worlds, cosmic scale, and thought-provoking futures shape what pulls you back in.",
     ),
     ArchetypeScorer(
-        listOf("psychological", "thriller", "mystery", "crime", "noir", "detective", "espionage"),
+        listOf("fantasy", "high fantasy", "epic fantasy", "isekai", "magic", "mythology", "sword and sorcery"),
+        "The Realm Walker",
+        "You gravitate toward richly built realms, legendary journeys, and imaginative escapism.",
+    ),
+    ArchetypeScorer(
+        listOf("psychological", "thriller", "mystery", "crime", "noir", "detective", "espionage", "suspense"),
         "The Mind Detective",
         "You enjoy slow-burn suspense, unreliable perspectives, and narratives that keep you guessing.",
     ),
     ArchetypeScorer(
-        listOf("romance", "slice of life", "drama", "family", "music"),
+        listOf("romance", "drama", "melodrama", "coming of age", "josei", "shojo", "shoujo"),
         "The Heartfelt Collector",
         "You value character growth, memorable bonds, and stories that linger long after the credits roll.",
     ),
     ArchetypeScorer(
-        listOf("horror", "supernatural", "survival", "dark fantasy", "slasher"),
+        listOf("slice of life", "iyashikei", "cozy", "family", "music", "food", "cooking", "simulation", "farming"),
+        "The Quiet Observer",
+        "Comforting atmospheres, genuine charm, and unhurried storytelling define your favourite picks.",
+    ),
+    ArchetypeScorer(
+        listOf("history", "historical", "documentary", "biography", "memoir", "war", "politics", "true crime", "non-fiction", "nonfiction"),
+        "The Chronicler",
+        "You gravitate toward grounded stories, historical depth, and narratives rooted in reality.",
+    ),
+    ArchetypeScorer(
+        listOf("horror", "supernatural", "survival", "dark fantasy", "slasher", "zombie", "gothic"),
         "The Night Stalker",
         "Eerie atmospheres, survival stakes, and dark thrills pull you straight back in.",
     ),
     ArchetypeScorer(
-        listOf("comedy", "parody", "satire", "humor", "humour"),
+        listOf("comedy", "parody", "satire", "humor", "humour", "sitcom", "rom-com"),
         "The Laugh Track",
         "You love sharp banter, lighthearted escapes, and stories that know how to keep things fun.",
     ),

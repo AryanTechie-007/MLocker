@@ -957,6 +957,8 @@ textarea {
 }
 
 .spotlight-dot {
+  position: relative;
+  overflow: hidden;
   width: 18px;
   height: 3px;
   border-radius: 999px;
@@ -964,12 +966,35 @@ textarea {
   background: color-mix(in srgb, var(--text-primary) 24%, transparent);
   cursor: pointer;
   padding: 0;
-  transition: width 0.2s ease, background-color 0.2s ease;
+  transition: width 0.25s ease, background-color 0.25s ease;
 }
 
 .spotlight-dot[data-active="true"] {
-  width: 30px;
+  width: 34px;
+  background: color-mix(in srgb, var(--text-primary) 26%, transparent);
+}
+
+.spotlight-dot-fill {
+  position: absolute;
+  inset: 0;
   background: var(--accent);
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: spotlightProgress var(--spotlight-duration, 5000ms) linear forwards;
+}
+
+.spotlight-dot[data-paused="true"] .spotlight-dot-fill {
+  animation-play-state: paused;
+}
+
+@keyframes spotlightProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 @keyframes spotlightFadeIn {
@@ -1471,11 +1496,15 @@ textarea {
   .media-card-poster-img,
   .media-card-hover-peek,
   .spotlight-dot,
+  .spotlight-dot-fill,
   .shelf-nav-btn,
   .spotlight-fade,
   .toast-enter {
     transition: none !important;
     animation: none !important;
+  }
+  .spotlight-dot-fill {
+    transform: scaleX(1) !important;
   }
 }
 

@@ -1,5 +1,5 @@
 /**
- * Optional hardened compact floating desktop tracking widget (always-on-top).
+ * Hardened always-on-top Quick-Log mini-window for Desktop (Ctrl+Shift+M).
  * Runs with contextIsolation: true, nodeIntegration: false, sandbox: true.
  */
 const path = require("node:path");
@@ -22,14 +22,14 @@ function createCompactWidgetController({ BrowserWindow, getTargetUrl, logger = (
 
     try {
       widgetWin = new BrowserWindow({
-        width: 300,
-        height: 170,
-        minWidth: 260,
-        minHeight: 140,
+        width: 340,
+        height: 430,
+        minWidth: 290,
+        minHeight: 280,
         alwaysOnTop: true,
         resizable: true,
-        backgroundColor: "#17191B",
-        title: "MLocker Mini",
+        backgroundColor: "#171614",
+        title: "MLocker Quick-Log",
         autoHideMenuBar: true,
         webPreferences: {
           preload: path.join(__dirname, "preload.js"),
@@ -38,13 +38,13 @@ function createCompactWidgetController({ BrowserWindow, getTargetUrl, logger = (
           sandbox: true,
         },
       });
-      widgetWin.loadURL(`${baseUrl.replace(/\/$/, "")}/backlog`);
+      widgetWin.loadURL(`${baseUrl.replace(/\/$/, "")}/quick-log`);
       widgetWin.on("closed", () => {
         widgetWin = null;
       });
       return true;
     } catch (err) {
-      logger(`[MLocker Widget] Could not open widget: ${err?.message || err}`);
+      logger(`[MLocker Quick-Log] Could not open mini-window: ${err?.message || err}`);
       widgetWin = null;
       return false;
     }

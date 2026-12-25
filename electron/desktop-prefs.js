@@ -1,6 +1,6 @@
 /**
  * Persistent desktop shell preferences stored in `app.getPath("userData")`.
- * Strictly validates keys and boolean values before reading or writing.
+ * Strictly validates keys and value types before reading or writing.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -9,14 +9,53 @@ const DEFAULT_DESKTOP_PREFS = Object.freeze({
   closeToTray: true,
   openAtLogin: false,
   trayHintShown: false,
+  quickLogHotkeyEnabled: true,
+  autoBackupEnabled: false,
+  autoBackupInterval: "daily",
+  autoBackupDir: null,
+  autoBackupKeepCount: 7,
+  lastAutoBackupAt: null,
 });
 
 function sanitizeDesktopPrefs(raw, base = DEFAULT_DESKTOP_PREFS) {
   const input = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const interval =
+    input.autoBackupInterval === "daily" || input.autoBackupInterval === "weekly"
+      ? input.autoBackupInterval
+      : base.autoBackupInterval;
+  const keepCount =
+    typeof input.autoBackupKeepCount === "number" && Number.isFinite(input.autoBackupKeepCount)
+      ? Math.max(1, Math.min(30, Math.round(input.autoBackupKeepCount)))
+      : base.autoBackupKeepCount;
+  const backupDir =
+    input.autoBackupDir === null
+      ? null
+      : typeof input.autoBackupDir === "string" && input.autoBackupDir.trim().length > 0 && input.autoBackupDir.length <= 500
+      ? input.autoBackupDir.trim()
+      : base.autoBackupDir;
+  const lastBackup =
+    input.lastAutoBackupAt === null
+      ? null
+      : typeof input.lastAutoBackupAt === "string"
+      ? input.lastAutoBackupAt
+      : base.lastAutoBackupAt;
+
   return {
     closeToTray: typeof input.closeToTray === "boolean" ? input.closeToTray : base.closeToTray,
     openAtLogin: typeof input.openAtLogin === "boolean" ? input.openAtLogin : base.openAtLogin,
     trayHintShown: typeof input.trayHintShown === "boolean" ? input.trayHintShown : base.trayHintShown,
+    quickLogHotkeyEnabled:
+      typeof input.quickLogHotkeyEnabled === "boolean"
+        ? input.quickLogHotkeyEnabled
+        : base.quickLogHotkeyEnabled,
+    autoBackupEnabled:
+      typeof input.autoBackupEnabled === "boolean"
+        ? input.autoBackupEnabled
+        : base.autoBackupEnabled,
+    autoBackupInterval: interval,
+    autoBackupDir: backupDir,
+    autoBackupKeepCount: keepCount,
+    lastAutoBackupAt: lastBackup,
   };
 }
 
@@ -25,11 +64,30 @@ function validateDesktopPrefsPatch(patch) {
     return null;
   }
   const out = {};
-  for (const key of ["closeToTray", "openAtLogin", "trayHintShown"]) {
+  for (const key of ["closeToTray", "openAtLogin", "trayHintShown", "quickLogHotkeyEnabled", "autoBackupEnabled"]) {
     if (Object.prototype.hasOwnProperty.call(patch, key)) {
       if (typeof patch[key] !== "boolean") return null;
       out[key] = patch[key];
     }
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "autoBackupInterval")) {
+    if (patch.autoBackupInterval !== "daily" && patch.autoBackupInterval !== "weekly") return null;
+    out.autoBackupInterval = patch.autoBackupInterval;
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "autoBackupDir")) {
+    if (patch.autoBackupDir !== null && (typeof patch.autoBackupDir !== "string" || patch.autoBackupDir.length > 500)) {
+      return null;
+    }
+    out.autoBackupDir = patch.autoBackupDir ? patch.autoBackupDir.trim() || null : null;
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "autoBackupKeepCount")) {
+    const n = Number(patch.autoBackupKeepCount);
+    if (!Number.isFinite(n) || n < 1 || n > 30) return null;
+    out.autoBackupKeepCount = Math.round(n);
+  }
+  if (Object.prototype.hasOwnProperty.call(patch, "lastAutoBackupAt")) {
+    if (patch.lastAutoBackupAt !== null && typeof patch.lastAutoBackupAt !== "string") return null;
+    out.lastAutoBackupAt = patch.lastAutoBackupAt;
   }
   return out;
 }

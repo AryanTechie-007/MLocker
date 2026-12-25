@@ -8,10 +8,26 @@ import { useToast } from "@/components/Toast";
 import type { DuplicateGroup } from "@/lib/domain/duplicates";
 import { getMediaTypeLabel } from "@/lib/media-display";
 
+interface MergePreview {
+  groupKey: string;
+  primaryTitle: string;
+  duplicateTitle: string;
+  mergedFields: Record<string, unknown>;
+  reassignedCounts: {
+    sources: number;
+    collections: number;
+    sessions: number;
+    journalEntries: number;
+    ratingHistory: number;
+  };
+}
+
 export default function DuplicateMergePanel() {
   const { showToast } = useToast();
   const [selectedPrimary, setSelectedPrimary] = useState<Record<string, string>>({});
   const [mergingKey, setMergingKey] = useState<string | null>(null);
+  const [previewingKey, setPreviewingKey] = useState<string | null>(null);
+  const [preview, setPreview] = useState<MergePreview | null>(null);
 
   const { data, loading, refetch } = useApi<{ groups: DuplicateGroup[]; totalDuplicateEntries: number }>(
     (signal) => apiFetch("/api/media/duplicates", { signal }),
@@ -19,6 +35,25 @@ export default function DuplicateMergePanel() {
   );
 
   const groups = data?.groups ?? [];
+
+  const handlePreviewGroup = async (group: DuplicateGroup) => {
+    const primaryId = selectedPrimary[group.key] || group.suggestedPrimaryId;
+    const duplicates = group.items.filter((i) => i.id !== primaryId);
+    if (duplicates.length === 0) return;
+
+    setPreviewingKey(group.key);
+    try {
+      const res = await apiFetch<Omit<MergePreview, "groupKey">>("/api/media/merge", {
+        method: "POST",
+        body: { primaryId, duplicateId: duplicates[0].id, dryRun: true },
+      });
+      setPreview({ ...res, groupKey: group.key });
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to preview merge"), "error");
+    } finally {
+      setPreviewingKey(null);
+    }
+  };
 
   const handleMergeGroup = async (group: DuplicateGroup) => {
     const primaryId = selectedPrimary[group.key] || group.suggestedPrimaryId;
@@ -33,6 +68,7 @@ export default function DuplicateMergePanel() {
           body: { primaryId, duplicateId: dup.id },
         });
       }
+      setPreview(null);
       showToast(`Merged ${duplicates.length} duplicate${duplicates.length === 1 ? "" : "s"}`, "success");
       refetch();
     } catch (err) {
@@ -89,16 +125,69 @@ export default function DuplicateMergePanel() {
                   <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>
                     {getMediaTypeLabel(group.mediaType)} · {group.items.length} matching entries
                   </div>
-                  <button
-                    type="button"
-                    disabled={mergingKey === group.key}
-                    onClick={() => handleMergeGroup(group)}
-                    className="btn-primary btn-sm"
-                  >
-                    <GitMerge size={13} />
-                    {mergingKey === group.key ? "Merging..." : "Merge into Selected"}
-                  </button>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      disabled={previewingKey === group.key || mergingKey === group.key}
+                      onClick={() => handlePreviewGroup(group)}
+                      className="btn-secondary btn-sm"
+                    >
+                      {previewingKey === group.key ? "Previewing..." : "Preview Merge"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={mergingKey === group.key}
+                      onClick={() => handleMergeGroup(group)}
+                      className="btn-primary btn-sm"
+                    >
+                      <GitMerge size={13} />
+                      {mergingKey === group.key ? "Merging..." : "Merge into Selected"}
+                    </button>
+                  </div>
                 </div>
+
+                {preview && preview.groupKey === group.key && (
+                  <div
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "var(--radius-control)",
+                      background: "var(--bg-subtle)",
+                      border: "1px solid var(--accent-border)",
+                      fontSize: "0.78rem",
+                      color: "var(--text-secondary)",
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, color: "var(--accent)", marginBottom: "4px" }}>
+                      Dry-Run Preview: &ldquo;{preview.duplicateTitle}&rdquo; → &ldquo;{preview.primaryTitle}&rdquo;
+                    </div>
+                    <div>
+                      Will reassign: {preview.reassignedCounts.sources} link(s),{" "}
+                      {preview.reassignedCounts.collections} list(s),{" "}
+                      {preview.reassignedCounts.sessions} session(s),{" "}
+                      {preview.reassignedCounts.journalEntries} note(s),{" "}
+                      {preview.reassignedCounts.ratingHistory} rating record(s).
+                    </div>
+                    <div>
+                      Resulting status:{" "}
+                      <strong style={{ color: "var(--text-primary)" }}>
+                        {String(preview.mergedFields.status ?? "").replace(/_/g, " ") || "unchanged"}
+                      </strong>
+                      {typeof preview.mergedFields.rating === "number"
+                        ? ` · ★ ${preview.mergedFields.rating}`
+                        : ""}
+                      {typeof preview.mergedFields.watchedEpisodes === "number"
+                        ? ` · Ep ${preview.mergedFields.watchedEpisodes}`
+                        : ""}
+                      {typeof preview.mergedFields.readChapters === "number"
+                        ? ` · Ch ${preview.mergedFields.readChapters}`
+                        : ""}
+                      {typeof preview.mergedFields.hoursPlayed === "number"
+                        ? ` · ${preview.mergedFields.hoursPlayed}h`
+                        : ""}
+                    </div>
+                  </div>
+                )}
 
                 {group.items.map((item) => {
                   const isKeep = item.id === primaryId;

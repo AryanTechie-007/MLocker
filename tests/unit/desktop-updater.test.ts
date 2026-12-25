@@ -177,6 +177,8 @@ describe("auto-update release configuration", () => {
         "desktop:get-preferences",
         "desktop:set-preferences",
         "desktop:toggle-widget",
+        "desktop:pick-backup-dir",
+        "desktop:run-auto-backup",
         "desktop:preferences-changed",
       ])
     );

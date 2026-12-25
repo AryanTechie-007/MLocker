@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, ipcMain, Menu, dialog, Tray, nativeImage } = require("electron");
+const { app, BrowserWindow, shell, ipcMain, Menu, dialog, Tray, nativeImage, globalShortcut } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -11,6 +11,9 @@ const { createDesktopSyncController } = require("./sync-server");
 const { createDesktopPrefsStore, validateDesktopPrefsPatch } = require("./desktop-prefs");
 const { createTrayController } = require("./tray");
 const { createCompactWidgetController } = require("./widget");
+const { createAutoBackupController } = require("./auto-backup");
+
+const QUICK_LOG_HOTKEY = "CommandOrControl+Shift+M";
 
 // Auto-updates from GitHub Releases. Only active in the packaged app; the
 // library is bundled to a single file by scripts/bundle-updater.mjs.
@@ -42,6 +45,7 @@ let databaseConfig = null;
 let syncController = null;
 let desktopPrefsStore = null;
 let trayController = null;
+let autoBackupController = null;
 const compactWidget = createCompactWidgetController({
   BrowserWindow,
   getTargetUrl: () => currentAppUrl,
@@ -61,8 +65,31 @@ function serializeDesktopPrefs(prefs) {
   return {
     closeToTray: Boolean(prefs.closeToTray),
     openAtLogin: Boolean(prefs.openAtLogin),
+    quickLogHotkeyEnabled: prefs.quickLogHotkeyEnabled !== false,
+    autoBackupEnabled: Boolean(prefs.autoBackupEnabled),
+    autoBackupInterval: prefs.autoBackupInterval || "daily",
+    autoBackupDir: prefs.autoBackupDir || null,
+    autoBackupKeepCount: Number(prefs.autoBackupKeepCount) || 7,
+    lastAutoBackupAt: prefs.lastAutoBackupAt || null,
     isPackaged: Boolean(app.isPackaged),
   };
+}
+
+function syncQuickLogHotkey(enabled) {
+  if (isTestMode) return;
+  try {
+    globalShortcut.unregister(QUICK_LOG_HOTKEY);
+    if (enabled) {
+      const ok = globalShortcut.register(QUICK_LOG_HOTKEY, () => {
+        compactWidget.toggle();
+      });
+      if (!ok) {
+        console.warn(`[Media Locker] Could not register global shortcut ${QUICK_LOG_HOTKEY}`);
+      }
+    }
+  } catch (err) {
+    console.warn("[Media Locker] Shortcut registration error:", err?.message || err);
+  }
 }
 
 function broadcastDesktopPrefs(prefs) {
@@ -80,10 +107,18 @@ function applyDesktopPrefsUpdate(rawPatch, { fromRenderer = false } = {}) {
     ? {
         ...(validated.closeToTray !== undefined ? { closeToTray: validated.closeToTray } : {}),
         ...(validated.openAtLogin !== undefined ? { openAtLogin: validated.openAtLogin } : {}),
+        ...(validated.quickLogHotkeyEnabled !== undefined ? { quickLogHotkeyEnabled: validated.quickLogHotkeyEnabled } : {}),
+        ...(validated.autoBackupEnabled !== undefined ? { autoBackupEnabled: validated.autoBackupEnabled } : {}),
+        ...(validated.autoBackupInterval !== undefined ? { autoBackupInterval: validated.autoBackupInterval } : {}),
+        ...(validated.autoBackupDir !== undefined ? { autoBackupDir: validated.autoBackupDir } : {}),
+        ...(validated.autoBackupKeepCount !== undefined ? { autoBackupKeepCount: validated.autoBackupKeepCount } : {}),
       }
     : validated;
 
   const next = getPrefsStore().update(safePatch);
+  if (Object.prototype.hasOwnProperty.call(safePatch, "quickLogHotkeyEnabled")) {
+    syncQuickLogHotkey(next.quickLogHotkeyEnabled);
+  }
   if (Object.prototype.hasOwnProperty.call(safePatch, "openAtLogin") && app.isPackaged && !isTestMode) {
     try {
       app.setLoginItemSettings({ openAtLogin: next.openAtLogin });
@@ -404,6 +439,22 @@ ipcMain.handle("desktop:set-preferences", (_event, patch) => {
   return serializeDesktopPrefs(next);
 });
 ipcMain.handle("desktop:toggle-widget", () => compactWidget.toggle());
+ipcMain.handle("desktop:pick-backup-dir", async () => {
+  const result = await dialog.showOpenDialog(mainWindow || undefined, {
+    title: "Select Automatic Backup Folder for MLocker",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+    return null;
+  }
+  return result.filePaths[0];
+});
+ipcMain.handle("desktop:run-auto-backup", () => {
+  if (!autoBackupController) return { skipped: true, reason: "unavailable" };
+  const result = autoBackupController.runBackup({ force: true });
+  broadcastDesktopPrefs(getPrefsStore().load());
+  return result;
+});
 
 // Second instance focus
 app.on("second-instance", () => {
@@ -500,6 +551,15 @@ app.whenReady().then(async () => {
     }
     updates.start();
     if (!isTestMode) {
+      syncQuickLogHotkey(getPrefsStore().load().quickLogHotkeyEnabled);
+      autoBackupController = createAutoBackupController({
+        getPrefs: () => getPrefsStore().load(),
+        updatePrefs: (patch) => applyDesktopPrefsUpdate(patch, { fromRenderer: false }),
+        getDbPath: () => databaseConfig && databaseConfig.dbPath,
+        defaultDir: path.join(app.getPath("userData"), "auto-backups"),
+        logger: (...args) => console.log(...args),
+      });
+      autoBackupController.start();
       syncController = createDesktopSyncController({
         userDataDir: app.getPath("userData"),
         getDbPath: () => databaseConfig && databaseConfig.dbPath,
@@ -559,6 +619,10 @@ app.on("before-quit", async (event) => {
   } catch (err) {
     console.error("[Media Locker] Error during graceful shutdown:", err);
   } finally {
+    try {
+      globalShortcut.unregisterAll();
+    } catch {}
+    autoBackupController?.stop();
     compactWidget.destroy();
     trayController?.destroy();
     updates.stop();

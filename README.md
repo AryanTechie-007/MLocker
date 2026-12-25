@@ -6,8 +6,8 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 
 ## Features
 
-- **6 Supported Media Types**: Movies (Wikipedia + iTunes), TV Shows (TVMaze + Wikipedia), Anime (Kitsu API), Manga (Kitsu API), Novels/Books (Open Library + Apple Books + Wikipedia), and Video Games (Steam + Wikipedia, or manual).
-- **Self-Healing Posters**: If a saved poster stops loading (e.g. its image host is down), Media Locker finds the same title from another source and saves the new cover.
+- **6 Supported Media Types**: Movies (Wikipedia + iTunes), TV Shows (TVMaze + iTunes TV + Wikipedia), Anime (AniList + Jikan/MAL + Kitsu), Manga (AniList + Jikan/MAL + Kitsu), Novels/Books (Open Library + Apple Books + Wikipedia), and Video Games (Steam + Wikipedia, or manual).
+- **Offline Poster Cache & Self-Healing Posters**: Downloaded posters are cached locally (Desktop/Web SHA-256 disk cache at `GET /api/posters`, Android 150 MB Coil cache). If a saved poster stops loading, Media Locker automatically hunts for the same title from another source and saves the new cover.
 - **Desktop Application (Electron)**: Dedicated Electron shell with single-instance lock and system menu integration.
 - **Zero API Keys Required**: Seamlessly integrates with open, free public APIs without requiring any third-party developer tokens.
 - **Interactive In-Progress Shelf**: One-click quick steppers (`+1 Ep`, `+1 Ch`, `+1h`) on the command center dashboard with auto-completion recognition.
@@ -16,12 +16,16 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 - **Universal Search & Fast Entry**: Live search across 6 media categories with instant additions directly to your library.
 - **Export / Import**: Back up your whole library as a `.zip` (with a spreadsheet-friendly CSV) and restore it into any account without overwriting what's already there.
 - **Up Next & Release Reminders**: The dashboard lists the next episode or chapter for what you're in the middle of, and reminds you when a title you're waiting for comes out.
-- **Bulk Actions**: Select several titles in the library and change their status, favourite them, add them to a list or remove them in one go.
+- **Bookmark M Theme-Reactive Emblem**: Dynamically adapts its color across all 5 selectable palettes (Midnight Amber, Obsidian Blue, Forest Noir, Burgundy Cinema, Graphite Minimal) on Desktop, Web, Android, and GitHub Pages.
+- **Custom Collections, Ranked Lists & Exports**: Drag-and-drop manual ordering (plus accessible arrows), shareable Collection PNG cards (`1080×1080` / `1080×1920`), and Markdown / HTML list exports.
+- **Progress History Log & Recap Cards**: Automatic date-stamped episode, chapter, hour, and status logs (SQLite v10), plus shareable Monthly / Yearly Recap PNG cards on `/stats`.
+- **Scheduled Local Backups & Quick-Log Hotkey**: Daily/weekly rolling `.zip` snapshots in Settings (Desktop), Duplicate Merge dry-run previews, and a global `Ctrl+Shift+M` Quick-Log mini-window.
+- **Bulk Actions**: Select several titles in the library and change their status, add/remove tags, favourite them, add them to a list or remove them in one go.
 - **Tracked-Time Stats**: A calendar of observed active time, weekly totals, streaks and your most-tracked titles.
 - **Import from Letterboxd, Goodreads and MyAnimeList**: Drop in their export files; covers and details are filled in afterwards from the free catalogues.
-- **Recommendations**: Suggestions drawn from the genres you rate highly, using the same key-free catalogues as search.
-- **Android Companion & Local-Only 1+2 Mobile Sync**: Native Kotlin + Jetpack Compose Android app in [`android/`](android/) with Room SQLite storage, QR code pairing, SPKI-pinned LAN TLS + mDNS instant Wi-Fi sync, and optional AES-256-GCM `.mlsync` Syncthing folder deltas (zero central cloud server).
-- **Browser Extension (Chromium)**: Counts observed active time on the streaming, reading and game sites saved on your titles (with 1-click linking and cross-chapter/tab-title matching). See [Browser extension](#browser-extension).
+- **Recommendations & 10 Taste Archetypes**: Suggestions drawn from the genres you rate highly, plus 10 distinct personality archetypes (including *The Competitor* for sports) and `.zip`/`.json` offline friend comparison.
+- **Android Companion & Local-Only 1+2 Mobile Sync**: Native Kotlin + Jetpack Compose Android app in [`android/`](android/) with Room SQLite storage, QR code pairing, SPKI-pinned LAN TLS + mDNS instant Wi-Fi sync, optional AES-256-GCM `.mlsync` Syncthing folder deltas, and automatic GitHub Releases self-updater (zero central cloud server).
+- **Browser Extensions (Chromium & Firefox)**: Counts time continuously while the active tab is on any saved site (no constant mouse/keyboard input needed for movies or shows). Supports Chrome/Edge/Brave 120+ and Firefox 121+. See [Browser extension](#browser-extension).
 - **Automatic Updates (desktop)**: The Windows app checks GitHub Releases and installs new versions when you're ready.
 - **100% Local-First SQLite Database**: All data lives locally on your system in SQLite via Prisma ORM — nothing is synced or saved to any remote server.
 - **Secure Auth**: NextAuth v5 credentials with secure bcrypt password hashing and strict relational tenant isolation.
@@ -37,7 +41,7 @@ A warm, dark, editorial-style personal archive to track Movies, TV Shows, Anime,
 - **Auth**: NextAuth v5 (Credentials with bcrypt)
 - **Data Visualization**: Recharts
 - **Styling**: Vanilla CSS design tokens (warm dark palette, single brass accent)
-- **Metadata Sources (no API keys)**: iTunes Search (movies and Apple Books), TVMaze, Kitsu, Steam Store, Open Library, Wikipedia
+- **Metadata Sources (no API keys)**: AniList GraphQL, Jikan (MAL), Kitsu, iTunes Search (movies, TV shows, and Apple Books), TVMaze, Steam Store, Open Library, Wikipedia
 
 ---
 

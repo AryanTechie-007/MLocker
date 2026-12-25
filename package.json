@@ -1,6 +1,6 @@
 {
   "name": "media-locker",
-  "version": "1.8.0",
+  "version": "2.0.0",
   "description": "Local-first personal archive for movies, TV shows, anime, manga, books, and video games.",
   "author": "AryanTechie-007",
   "private": true,
@@ -11,12 +11,14 @@
     "start": "next start",
     "lint": "eslint src",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "electron:dev": "concurrently -k -s first \"npm run dev\" \"wait-on http://localhost:3000 && electron .\"",
     "electron:start": "electron .",
     "electron:prepare": "npm run build && node scripts/prepare-standalone.mjs && node scripts/bundle-updater.mjs",
     "electron:pack": "npm run electron:prepare && electron-builder --dir --publish never",
     "electron:dist": "npm run electron:prepare && electron-builder --publish never",
-    "extension:pack": "node scripts/pack-extension.mjs"
+    "extension:pack": "node scripts/pack-extension.mjs",
+    "extension:pack:firefox": "node scripts/pack-extension-firefox.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.4.1",
@@ -33,6 +35,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/qrcode-generator": "^0.0.16",

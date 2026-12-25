@@ -34,7 +34,7 @@ describe("Schema version 9: optional unique username", () => {
   });
 
   it("registers migration v9 with authentic SHA-256 checksum", () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(9);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(9);
     const m9 = MIGRATIONS.find((m) => m.version === 9);
     expect(m9?.name).toBe("20261224010000_username");
     expect(m9?.checksum).toBe(getMigrationChecksum(USERNAME_MIGRATION_SQL));

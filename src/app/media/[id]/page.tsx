@@ -19,6 +19,7 @@ import {
 import StatusBadge from "@/components/StatusBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExternalSourceManager from "@/components/ExternalSourceManager";
+import ProgressHistoryPanel from "@/components/ProgressHistoryPanel";
 import ActiveSessionTracker from "@/components/ActiveSessionTracker";
 import ManualSessionModal from "@/components/ManualSessionModal";
 import SessionHistory from "@/components/SessionHistory";
@@ -127,7 +128,7 @@ export default function MediaDetailPage({
       const nextEp = (watchedEpisodes || 0) + 1;
       return `You completed an observed active session of ${mins} min(s). Would you like to mark Episode ${nextEp} as watched (+1 Ep)?`;
     }
-    if (item.mediaType === "manga" || item.mediaType === "novel") {
+    if (item.mediaType === "manga") {
       const nextCh = (readChapters || 0) + 1;
       return `You completed an observed active session of ${mins} min(s). Would you like to mark Chapter ${nextCh} as read (+1 Ch)?`;
     }
@@ -148,7 +149,7 @@ export default function MediaDetailPage({
     if (item.mediaType === "anime" || item.mediaType === "tv") {
       updatedWatched = (watchedEpisodes || 0) + 1;
       setWatchedEpisodes(updatedWatched);
-    } else if (item.mediaType === "manga" || item.mediaType === "novel") {
+    } else if (item.mediaType === "manga") {
       updatedRead = (readChapters || 0) + 1;
       setReadChapters(updatedRead);
     } else if (item.mediaType === "game") {
@@ -764,7 +765,7 @@ export default function MediaDetailPage({
               </div>
             )}
 
-            {(normalizedType === "manga" || normalizedType === "novel") && (
+            {normalizedType === "manga" && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
                 <div>
                   <label className="field-label">Chapters Read</label>
@@ -919,7 +920,9 @@ export default function MediaDetailPage({
           onSessionComplete={handleActiveSessionComplete}
         />
 
-        <SessionHistory
+        <ProgressHistoryPanel userMediaId={item.id} refreshKey={historyRefreshTrigger} />
+
+      <SessionHistory
           userMediaId={item.id}
           mediaTitle={item.title}
           refreshTrigger={historyRefreshTrigger}
@@ -953,7 +956,7 @@ export default function MediaDetailPage({
         currentProgress={
           item.mediaType === "anime" || item.mediaType === "tv"
             ? watchedEpisodes
-            : item.mediaType === "manga" || item.mediaType === "novel"
+            : item.mediaType === "manga"
             ? readChapters
             : hoursPlayed
         }

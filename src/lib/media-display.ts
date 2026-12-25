@@ -99,7 +99,7 @@ export function getMediaProgress(item: UserMediaItem): ProgressInfo {
     return { text: "", percent: null, hasProgress: false };
   }
 
-  if (type === "manga" || type === "novel") {
+  if (type === "manga") {
     const read = item.readChapters ?? 0;
     const total = item.totalChapters ?? null;
     if (total && total > 0) {
@@ -116,6 +116,14 @@ export function getMediaProgress(item: UserMediaItem): ProgressInfo {
         percent: null,
         hasProgress: true,
       };
+    }
+    return { text: "", percent: null, hasProgress: false };
+  }
+
+  // Books/Novels: no chapters section — progress is completion
+  if (type === "novel") {
+    if (item.status === "completed") {
+      return { text: "Finished", percent: 100, hasProgress: false };
     }
     return { text: "", percent: null, hasProgress: false };
   }
@@ -186,7 +194,7 @@ export function getQuickIncrementSpec(item: UserMediaItem): {
     };
   }
 
-  if (type === "manga" || type === "novel") {
+  if (type === "manga") {
     const nextCh = (item.readChapters || 0) + 1;
     const completed = Boolean(item.totalChapters && nextCh >= item.totalChapters);
     return {

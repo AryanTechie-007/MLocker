@@ -17,13 +17,24 @@ describe("electron desktop preferences & tray controller", () => {
 
   it("persists validated desktop preferences and rejects invalid patches", () => {
     const store = createDesktopPrefsStore(tmpDir);
-    expect(store.load()).toEqual({ closeToTray: true, openAtLogin: false, trayHintShown: false });
+    const defaults = {
+      closeToTray: true,
+      openAtLogin: false,
+      trayHintShown: false,
+      quickLogHotkeyEnabled: true,
+      autoBackupEnabled: false,
+      autoBackupInterval: "daily",
+      autoBackupDir: null,
+      autoBackupKeepCount: 7,
+      lastAutoBackupAt: null,
+    };
+    expect(store.load()).toEqual(defaults);
 
     const updated = store.update({ closeToTray: false, openAtLogin: true });
-    expect(updated).toEqual({ closeToTray: false, openAtLogin: true, trayHintShown: false });
+    expect(updated).toEqual({ ...defaults, closeToTray: false, openAtLogin: true });
 
     const reloaded = createDesktopPrefsStore(tmpDir).load();
-    expect(reloaded).toEqual({ closeToTray: false, openAtLogin: true, trayHintShown: false });
+    expect(reloaded).toEqual({ ...defaults, closeToTray: false, openAtLogin: true });
 
     expect(validateDesktopPrefsPatch({ closeToTray: "yes" })).toBeNull();
     expect(validateDesktopPrefsPatch(null)).toBeNull();

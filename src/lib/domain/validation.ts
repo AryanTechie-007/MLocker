@@ -469,6 +469,16 @@ export const BulkMediaActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("setStatus"), ids: BulkIdsSchema, status: MediaStatusEnum }),
   z.object({ action: z.literal("setFavorite"), ids: BulkIdsSchema, isFavorite: z.boolean() }),
   z.object({ action: z.literal("addToCollection"), ids: BulkIdsSchema, collectionId: SafeIdSchema }),
+  z.object({
+    action: z.literal("addTags"),
+    ids: BulkIdsSchema,
+    tags: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
+  }),
+  z.object({
+    action: z.literal("removeTags"),
+    ids: BulkIdsSchema,
+    tags: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
+  }),
   z.object({ action: z.literal("delete"), ids: BulkIdsSchema }),
 ]);
 

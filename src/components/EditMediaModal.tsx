@@ -268,7 +268,7 @@ export default function EditMediaModal({
             </div>
           )}
 
-          {(item.mediaType === "manga" || item.mediaType === "novel") && (
+          {item.mediaType === "manga" && (
             <div>
               <label className="field-label">
                 Chapters Read {item.totalChapters ? `/ ${item.totalChapters}` : ""}

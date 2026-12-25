@@ -32,6 +32,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     getPreferences: () => ipcRenderer.invoke("desktop:get-preferences"),
     setPreferences: (patch) => ipcRenderer.invoke("desktop:set-preferences", patch),
     toggleWidget: () => ipcRenderer.invoke("desktop:toggle-widget"),
+    pickBackupDir: () => ipcRenderer.invoke("desktop:pick-backup-dir"),
+    runAutoBackupNow: () => ipcRenderer.invoke("desktop:run-auto-backup"),
     onPreferencesChanged: (callback) => {
       if (typeof callback !== "function") return () => {};
       const listener = (_event, prefs) => callback(prefs);

@@ -165,10 +165,15 @@ describe("extension: session state machine", () => {
     expect(decide({ ...active, lastPulseAt: 95_000 }, base)).toEqual([]);
   });
 
-  it("pauses when the window loses focus, the user goes idle, tracking is paused or the tab leaves the site", () => {
+  it("keeps logging when idle (no mouse/keyboard movement while watching a movie)", () => {
+    expect(decide(active, { ...base, idleState: "idle" })).toEqual([
+      { type: "event", event: "HEARTBEAT", durationSeconds: 15 },
+    ]);
+  });
+
+  it("pauses when the window loses focus, the screen locks, tracking is paused or the tab leaves the site", () => {
     for (const obs of [
       { ...base, focused: false },
-      { ...base, idleState: "idle" },
       { ...base, idleState: "locked" },
       { ...base, paused: true },
       { ...base, trackingEnabled: false },

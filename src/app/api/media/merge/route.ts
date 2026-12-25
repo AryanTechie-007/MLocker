@@ -17,6 +17,7 @@ const MergeMediaSchema = z
   .object({
     primaryId: SafeIdSchema,
     duplicateId: SafeIdSchema,
+    dryRun: z.boolean().optional().default(false),
   })
   .strict();
 
@@ -29,7 +30,7 @@ export async function POST(req: Request) {
     const parsed = MergeMediaSchema.safeParse(rawBody);
     if (!parsed.success) return validationErrorResponse(parsed.error);
 
-    const { primaryId, duplicateId } = parsed.data;
+    const { primaryId, duplicateId, dryRun } = parsed.data;
     if (primaryId === duplicateId) {
       return badRequestResponse("Cannot merge a title with itself", "SELF_MERGE");
     }
@@ -44,6 +45,30 @@ export async function POST(req: Request) {
     }
 
     const mergedData = computeMergedFields(primary, duplicate);
+
+    if (dryRun) {
+      const [sourcesCount, collectionsCount, sessionsCount, journalCount, ratingHistoryCount] =
+        await Promise.all([
+          prisma.mediaSource.count({ where: { userMediaId: duplicateId } }),
+          prisma.collectionItem.count({ where: { userMediaId: duplicateId } }),
+          prisma.activitySession.count({ where: { userId, userMediaId: duplicateId } }),
+          prisma.journalEntry.count({ where: { userId, userMediaId: duplicateId } }),
+          prisma.ratingHistory.count({ where: { userId, userMediaId: duplicateId } }),
+        ]);
+      return NextResponse.json({
+        dryRun: true,
+        primaryTitle: primary.title,
+        duplicateTitle: duplicate.title,
+        mergedFields: mergedData,
+        reassignedCounts: {
+          sources: sourcesCount,
+          collections: collectionsCount,
+          sessions: sessionsCount,
+          journalEntries: journalCount,
+          ratingHistory: ratingHistoryCount,
+        },
+      });
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       // 1. Reassign external sources

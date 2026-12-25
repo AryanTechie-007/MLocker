@@ -15,16 +15,15 @@ saved on your titles in Media Locker ("Where to watch / read / play" links).
 5. Click **Allow access to these sites**. Chrome asks you to confirm access to
    exactly your saved sites.
 
-Supported: Chrome, Edge, Brave and other Chromium browsers, version 120 or later.
+Supported:
+- **Chromium:** Chrome, Edge, Brave and other Chromium browsers, version 120 or later (`media-locker-extension-<version>.zip`).
+- **Firefox:** Firefox 121 or later (`media-locker-extension-firefox-<version>.zip`, load temporarily via `about:debugging` → This Firefox → Load Temporary Add-on).
 
 ## How tracking works
 
 - **Quick-link from the popup:** While on any site you want to track, open the Media Locker toolbar popup, pick the title from your library (pre-suggested from the tab title when possible), and click **Link & track** to save the link, grant Chrome permission for that site, and start tracking immediately.
-- A session runs while the active tab is on one of your saved sites, its window
-  has focus and you're not idle (60 seconds without input).
-- The extension sends a heartbeat every 15 seconds. It pauses when you switch
-  tabs or windows or go idle, resumes when you come back, and finishes the
-  session after about five minutes away.
+- A session runs while the active tab is on one of your saved sites and its window has focus — **even without mouse or keyboard input**, so watching a full movie or show logs accurately. It only pauses if you switch tabs, unfocus the window, lock your screen, or click Pause.
+- The extension sends a heartbeat every 15 seconds. It pauses when you switch tabs/windows, lock your screen, or pause tracking; resumes when you return; and finishes the session after about five minutes away.
 - **Cross-chapter & multi-title matching:** If several of your titles use the same site (e.g. a manga reader or streaming site), the extension matches automatically by:
   1. Your saved series path or sibling chapter/episode path (e.g. `/manga/sora-no-otoshimono/chapter-1` → `chapter-2`), then
   2. The browser tab's title on already-approved sites (e.g. MangaDex `/chapter/<uuid>` tabs whose title names the series), then
@@ -44,10 +43,9 @@ Supported: Chrome, Edge, Brave and other Chromium browsers, version 120 or later
 
 ## Known limitations
 
-- Playback state is not detected: a paused video in a focused tab still counts
-  until the idle timer (60 s without input) kicks in.
+- Playback state is not detected: a paused video in a focused tab still counts until you switch tabs, close it, lock your screen, or click Pause.
 - Background tabs (audio playing while you work elsewhere) are not counted.
-- Firefox and Safari are not supported yet.
+- Safari is not supported yet.
 - Chrome may stop the extension's service worker between events; it wakes on
   tab and focus changes and every 30 seconds, so a heartbeat can occasionally
   arrive late and earn less credit.

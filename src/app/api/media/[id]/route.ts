@@ -136,6 +136,44 @@ export async function PATCH(
       });
     }
 
+    // Date-stamped progress history log (episodes, chapters, hours, status transitions)
+    const logEntries: { field: string; previousValue: string | null; newValue: string | null }[] = [];
+    if (body.status !== undefined && body.status !== existing.status) {
+      logEntries.push({ field: "status", previousValue: existing.status, newValue: updated.status });
+    }
+    if (body.watchedEpisodes !== undefined && body.watchedEpisodes !== existing.watchedEpisodes) {
+      logEntries.push({
+        field: "watchedEpisodes",
+        previousValue: existing.watchedEpisodes !== null ? String(existing.watchedEpisodes) : null,
+        newValue: updated.watchedEpisodes !== null ? String(updated.watchedEpisodes) : null,
+      });
+    }
+    if (body.readChapters !== undefined && body.readChapters !== existing.readChapters) {
+      logEntries.push({
+        field: "readChapters",
+        previousValue: existing.readChapters !== null ? String(existing.readChapters) : null,
+        newValue: updated.readChapters !== null ? String(updated.readChapters) : null,
+      });
+    }
+    if (body.hoursPlayed !== undefined && body.hoursPlayed !== existing.hoursPlayed) {
+      logEntries.push({
+        field: "hoursPlayed",
+        previousValue: existing.hoursPlayed !== null ? String(existing.hoursPlayed) : null,
+        newValue: updated.hoursPlayed !== null ? String(updated.hoursPlayed) : null,
+      });
+    }
+    if (logEntries.length > 0) {
+      await prisma.progressLog.createMany({
+        data: logEntries.map((e) => ({
+          userId,
+          userMediaId: id,
+          field: e.field,
+          previousValue: e.previousValue,
+          newValue: e.newValue,
+        })),
+      });
+    }
+
     emitSyncChanged(userId, { source: "local" });
     return NextResponse.json({ item: updated });
   } catch (error) {

@@ -40,9 +40,14 @@ import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.sync.SyncBadgeState
 import com.medialocker.app.ui.MainViewModel
 import com.medialocker.app.ui.screens.*
+import com.medialocker.app.ui.theme.MLockerBookmarkLogo
 import com.medialocker.app.ui.theme.MLockerColors
 import com.medialocker.app.ui.theme.MLockerTheme
 import com.medialocker.app.ui.theme.MonoFamily
+import com.medialocker.app.data.update.AndroidReleaseInfo
+import com.medialocker.app.data.update.AndroidUpdateChecker
+import com.medialocker.app.data.update.UpdateCheckResult
+import kotlinx.coroutines.launch
 
 private enum class BottomTab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Home", Icons.Default.Dashboard),
@@ -114,6 +119,16 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val searching by viewModel.searching.collectAsState()
     val toastMsg by viewModel.toastMessage.collectAsState()
     val tasteComparison by viewModel.tasteComparison.collectAsState()
+    val appScope = rememberCoroutineScope()
+    var availableUpdate by remember { mutableStateOf<AndroidReleaseInfo?>(null) }
+    var updatingApk by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        when (val res = AndroidUpdateChecker.checkLatest()) {
+            is UpdateCheckResult.Available -> availableUpdate = res.release
+            else -> Unit
+        }
+    }
 
     val notificationPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -194,11 +209,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_mlocker_mark),
-                                contentDescription = "MLocker",
-                                modifier = Modifier.size(22.dp),
-                            )
+                            MLockerBookmarkLogo(modifier = Modifier.size(24.dp))
                             Text("MLocker", color = MLockerColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                             val dotColor = when (syncState.badge) {
                                 SyncBadgeState.LAN_LIVE, SyncBadgeState.FOLDER_READY -> MLockerColors.StatusCompleted
@@ -508,6 +519,42 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
             confirmButton = {
                 TextButton(onClick = { viewModel.clearPendingSharedUrl() }) {
                     Text("Dismiss", color = MLockerColors.TextSecondary)
+                }
+            },
+        )
+    }
+
+    availableUpdate?.let { rel ->
+        AlertDialog(
+            onDismissRequest = { if (!updatingApk) availableUpdate = null },
+            containerColor = MLockerColors.BgElevated,
+            title = { Text("Update Available: ${rel.tagName}", color = MLockerColors.TextMain) },
+            text = {
+                Text(
+                    "A newer version of MLocker for Android is ready to download and install from GitHub Releases.",
+                    color = MLockerColors.TextSecondary,
+                    fontSize = 13.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !updatingApk,
+                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                    onClick = {
+                        updatingApk = true
+                        appScope.launch {
+                            AndroidUpdateChecker.downloadAndInstall(context, rel)
+                            updatingApk = false
+                            availableUpdate = null
+                        }
+                    },
+                ) {
+                    Text(if (updatingApk) "Downloading…" else "Download & Install", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !updatingApk, onClick = { availableUpdate = null }) {
+                    Text("Later", color = MLockerColors.TextSecondary)
                 }
             },
         )

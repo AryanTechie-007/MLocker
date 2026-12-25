@@ -30,18 +30,22 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Offline Poster Cache, Faster Multi-Source Search & Diagnostics`,
+  `## Media Locker ${tagName} — Bookmark M Redesign, Android Auto-Updater, Firefox, Quick-Log & Ranked Lists`,
   "",
-  "### New in v1.8.0:",
-  "- **Offline Poster Disk Cache (Desktop/Web & Android):** Remote covers are cached safely to disk via SSRF-protected `GET /api/posters` (`userData/posters/`) and a **150 MB Coil disk cache** on Android so artwork keeps loading offline.",
-  "- **More Poster Alternatives & Much Faster Search:** Added key-free **AniList GraphQL** and **Jikan (MAL)** providers for Anime & Manga on both Desktop/Web and Android, added **iTunes TV Shows** (`600×900` portrait), fixed `media=movie&entity=movie` on Apple movie search, added 3.5s per-provider timeouts + 5-min TTL search cache, adopted missing posters across duplicate provider hits, and enabled automatic cover hunting for items stored with `posterUrl: null`.",
-  "- **5–8× Faster Cover Enrichment:** `POST /api/media/enrich` now enriches *any* poster-less item in parallel batches (`BATCH = 10`).",
-  "- **Diagnostics & Repo Hygiene:** Added privacy-safe `GET /api/diagnostics` + `Settings → Diagnostics → Copy Diagnostic Info`, `LICENSE` (MIT), `CHANGELOG.md`, `CONTRIBUTING.md`, GitHub issue templates, `package.json` metadata (`author`/`description`), and smoke-test blueprint `tests/e2e/smoke.spec.ts`.",
+  "### Highlights in v2.0.0:",
+  "- **Theme-Reactive Bookmark M Identity:** New Bookmark M logo across Web/Desktop, Electron icons, Extension, Android Compose & launcher icons, Share PNG cards, and GitHub Pages — dynamically adapts to all 5 palettes.",
+  "- **Android Self-Updater & Parity:** Checks GitHub Releases automatically & on-demand, downloads the APK, and opens the system installer via `FileProvider`. In-app reader remains mobile-only while Desktop launches external sites.",
+  "- **Movie/Show Extension Tracking Fix + Firefox MV3:** Keeps logging continuously while the registered tab stays active & focused (no mouse/keyboard input required!). Added Firefox 121+ MV3 extension build.",
+  "- **Collections & Lists Polish:** Drag-and-drop manual ordering (`POST /api/collections/[id]/reorder`), shareable Collection PNG cards (`1080×1080` / `1080×1920`), and Markdown/HTML exports.",
+  "- **Progress History Log (SQLite v10), Recap Cards & Timeline Redesign:** Automatic date-stamped `ProgressLog`, Monthly/Yearly recap PNGs on `/stats`, and poster-card Universal Timeline with KPI strip & filters.",
+  "- **Backup Safety Net & QoL:** Scheduled rolling local `.zip` backups in Settings (Desktop), Duplicate Merge dry-run previews, `Ctrl+Shift+M` Quick-Log mini-window, batch tagging in Library, `.zip`/`.json` Taste compare, Books without chapters, and 10 balanced Taste Archetypes (including **The Competitor** for sports).",
+  "- **Spotlight Hero:** Netflix-style animated 5-second progress bar that wraps smoothly from the last card back to the first.",
   "",
   "### Assets Included:",
-  `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v9).`,
-  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK (debug-signed).`,
+  `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
+  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK.`,
   `- \`media-locker-extension-${version}.zip\` — Chromium MV3 browser extension.`,
+  `- \`media-locker-extension-firefox-${version}.zip\` — Firefox 121+ MV3 browser extension.`,
 ].join("\n");
 
 async function uploadAsset(release, filePath, assetName, contentType) {
@@ -91,7 +95,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Offline Poster Cache & Faster Multi-Source Search`,
+        name: `Media Locker ${tagName} — Bookmark M, Android Auto-Updater, Firefox & Ranked Lists`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +109,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Offline Poster Cache & Faster Multi-Source Search`,
+        name: `Media Locker ${tagName} — Bookmark M, Android Auto-Updater, Firefox & Ranked Lists`,
         body: releaseNotes,
         draft: false,
         prerelease: false,
@@ -121,6 +125,7 @@ async function main() {
   await uploadAsset(release, path.resolve("dist", "latest.yml"), "latest.yml", "text/yaml");
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Android-${version}.apk`), `Media-Locker-Android-${version}.apk`, "application/vnd.android.package-archive");
   await uploadAsset(release, path.resolve("dist", `media-locker-extension-${version}.zip`), `media-locker-extension-${version}.zip`, "application/zip");
+  await uploadAsset(release, path.resolve("dist", `media-locker-extension-firefox-${version}.zip`), `media-locker-extension-firefox-${version}.zip`, "application/zip");
 }
 
 main().catch((err) => {

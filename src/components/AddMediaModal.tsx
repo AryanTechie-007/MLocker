@@ -352,7 +352,7 @@ export default function AddMediaModal({
           </div>
         )}
 
-        {(mediaType === "manga" || mediaType === "novel") && (
+        {mediaType === "manga" && (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
             <div>
               <label className="field-label">Read Chapters</label>

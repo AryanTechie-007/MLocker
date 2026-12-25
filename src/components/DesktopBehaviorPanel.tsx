@@ -32,7 +32,9 @@ export default function DesktopBehaviorPanel() {
   if (!prefs) return null;
   const api = window.electronAPI?.desktop;
 
-  const update = async (patch: Partial<Pick<DesktopPreferences, "closeToTray" | "openAtLogin">>) => {
+  const update = async (
+    patch: Partial<Pick<DesktopPreferences, "closeToTray" | "openAtLogin" | "quickLogHotkeyEnabled">>
+  ) => {
     if (!api) return;
     const prev = prefs;
     setPrefs({ ...prefs, ...patch });
@@ -113,6 +115,48 @@ export default function DesktopBehaviorPanel() {
           style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px" }}
         />
       </label>
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "14px",
+          padding: "12px",
+          borderRadius: "var(--radius-control)",
+          background: "var(--bg-subtle)",
+          border: "1px solid var(--border-subtle)",
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ flex: 1, minWidth: "200px" }}>
+          <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--text-main)" }}>
+            Quick-Log Global Hotkey (Ctrl+Shift+M)
+          </div>
+          <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+            Open the compact always-on-top Quick-Log window from anywhere to log progress or pause tracking.
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          {api?.toggleWidget && (
+            <button
+              type="button"
+              onClick={() => void api.toggleWidget?.()}
+              className="btn-secondary btn-sm"
+            >
+              Open Quick-Log
+            </button>
+          )}
+          <input
+            type="checkbox"
+            checked={prefs.quickLogHotkeyEnabled !== false}
+            disabled={saving}
+            onChange={(e) => void update({ quickLogHotkeyEnabled: e.target.checked })}
+            style={{ width: "16px", height: "16px", accentColor: "var(--accent)" }}
+            aria-label="Enable Quick-Log global hotkey"
+          />
+        </div>
+      </div>
     </div>
   );
 }

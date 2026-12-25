@@ -9,6 +9,14 @@ import {
   Edit2,
   Loader2,
   AlertCircle,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  ImageDown,
+  FileText,
+  FileCode2,
+  ListOrdered,
+  LayoutGrid,
 } from "lucide-react";
 import MediaCard from "@/components/MediaCard";
 import EditMediaModal from "@/components/EditMediaModal";
@@ -23,6 +31,13 @@ import { Skeleton, MediaCardSkeleton } from "@/components/Skeleton";
 import { Collection, UserMediaItem } from "@/lib/types";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
+import { downloadCollectionCardPng, type ShareCardFormat } from "@/lib/share-cards";
+import {
+  exportCollectionHtml,
+  exportCollectionMarkdown,
+  slugifyCollectionName,
+} from "@/lib/domain/collection-export";
+import { getMediaTypeLabel } from "@/lib/media-display";
 
 export default function CollectionsPage() {
   const { showToast } = useToast();
@@ -42,6 +57,12 @@ export default function CollectionsPage() {
     name: string;
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Ranked reorder & exports
+  const [rankMode, setRankMode] = useState(false);
+  const [draggedMediaId, setDraggedMediaId] = useState<string | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [exportingCard, setExportingCard] = useState<string | null>(null);
 
   const {
     data: collectionsData,
@@ -144,6 +165,126 @@ export default function CollectionsPage() {
       showToast(getErrorMessage(err, "Failed to delete collection"), "error");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const persistReorder = async (col: Collection, nextItems: NonNullable<Collection["items"]>) => {
+    setSelectedCollection({ ...col, items: nextItems });
+    setSavingOrder(true);
+    try {
+      await apiFetch(`/api/collections/${col.id}/reorder`, {
+        method: "POST",
+        body: { orderedMediaIds: nextItems.map((ci) => ci.userMedia.id) },
+      });
+      showToast("Saved collection order", "success");
+      fetchCollections();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to save order"), "error");
+      fetchCollections();
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const moveItem = (idx: number, delta: number) => {
+    if (!selectedCollection?.items) return;
+    const target = idx + delta;
+    if (target < 0 || target >= selectedCollection.items.length) return;
+    const copy = [...selectedCollection.items];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(target, 0, moved);
+    void persistReorder(selectedCollection, copy);
+  };
+
+  const handleDropOn = (targetMediaId: string) => {
+    if (!selectedCollection?.items || !draggedMediaId || draggedMediaId === targetMediaId) {
+      setDraggedMediaId(null);
+      return;
+    }
+    const items = [...selectedCollection.items];
+    const fromIdx = items.findIndex((ci) => ci.userMedia.id === draggedMediaId);
+    const toIdx = items.findIndex((ci) => ci.userMedia.id === targetMediaId);
+    setDraggedMediaId(null);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = items.splice(fromIdx, 1);
+    items.splice(toIdx, 0, moved);
+    void persistReorder(selectedCollection, items);
+  };
+
+  const downloadBlob = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleExportMarkdown = () => {
+    if (!selectedCollection) return;
+    const items = (selectedCollection.items ?? []).map((ci, idx) => ({
+      order: idx + 1,
+      title: ci.userMedia.title,
+      mediaType: ci.userMedia.mediaType,
+      year: ci.userMedia.year,
+      rating: ci.userMedia.rating,
+      status: ci.userMedia.status,
+      overview: ci.userMedia.overview,
+    }));
+    const md = exportCollectionMarkdown({
+      name: selectedCollection.name,
+      description: selectedCollection.description,
+      items,
+    });
+    downloadBlob(md, `${slugifyCollectionName(selectedCollection.name)}.md`, "text/markdown;charset=utf-8");
+    showToast("Exported Markdown list", "success");
+  };
+
+  const handleExportHtml = () => {
+    if (!selectedCollection) return;
+    const items = (selectedCollection.items ?? []).map((ci, idx) => ({
+      order: idx + 1,
+      title: ci.userMedia.title,
+      mediaType: ci.userMedia.mediaType,
+      year: ci.userMedia.year,
+      rating: ci.userMedia.rating,
+      status: ci.userMedia.status,
+      overview: ci.userMedia.overview,
+    }));
+    const html = exportCollectionHtml({
+      name: selectedCollection.name,
+      description: selectedCollection.description,
+      items,
+    });
+    downloadBlob(html, `${slugifyCollectionName(selectedCollection.name)}.html`, "text/html;charset=utf-8");
+    showToast("Exported HTML list", "success");
+  };
+
+  const handleExportPng = async (format: ShareCardFormat) => {
+    if (!selectedCollection) return;
+    setExportingCard(format);
+    try {
+      await downloadCollectionCardPng(
+        {
+          name: selectedCollection.name,
+          description: selectedCollection.description,
+          items: (selectedCollection.items ?? []).map((ci) => ({
+            title: ci.userMedia.title,
+            mediaType: ci.userMedia.mediaType,
+            rating: ci.userMedia.rating,
+            posterUrl: ci.userMedia.posterUrl,
+          })),
+        },
+        format
+      );
+      showToast(`Saved ${format} collection PNG`, "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to render collection PNG"), "error");
+    } finally {
+      setExportingCard(null);
     }
   };
 
@@ -356,7 +497,54 @@ export default function CollectionsPage() {
                   )}
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  {(selectedCollection.items?.length ?? 0) > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setRankMode((v) => !v)}
+                        className={rankMode ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+                        title="Drag-and-drop ranked ordering"
+                      >
+                        {rankMode ? <LayoutGrid size={13} /> : <ListOrdered size={13} />}
+                        {rankMode ? "Grid View" : "Rank / Reorder"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={exportingCard !== null}
+                        onClick={() => handleExportPng("square")}
+                        className="btn-secondary btn-sm"
+                        title="Shareable 1080×1080 PNG card"
+                      >
+                        <ImageDown size={13} /> {exportingCard === "square" ? "Rendering…" : "PNG"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={exportingCard !== null}
+                        onClick={() => handleExportPng("story")}
+                        className="btn-secondary btn-sm"
+                        title="Shareable 1080×1920 Story PNG card"
+                      >
+                        <ImageDown size={13} /> Story
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportMarkdown}
+                        className="btn-secondary btn-sm"
+                        title="Export as Markdown list"
+                      >
+                        <FileText size={13} /> .md
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportHtml}
+                        className="btn-secondary btn-sm"
+                        title="Export as standalone HTML list"
+                      >
+                        <FileCode2 size={13} /> .html
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => openEditModal(selectedCollection)}
@@ -380,16 +568,92 @@ export default function CollectionsPage() {
               </div>
 
               {selectedCollection.items && selectedCollection.items.length > 0 ? (
-                <MediaGrid>
-                  {selectedCollection.items.map((ci) => (
-                    <MediaCard
-                      key={ci.id}
-                      item={ci.userMedia}
-                      showTypeTag
-                      onEdit={(it) => setSelectedEditItem(it)}
-                    />
-                  ))}
-                </MediaGrid>
+                rankMode ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: "4px" }}>
+                      Drag rows to reorder or use the arrows.{savingOrder ? " Saving…" : ""}
+                    </div>
+                    {selectedCollection.items.map((ci, idx) => (
+                      <div
+                        key={ci.id}
+                        draggable
+                        onDragStart={() => setDraggedMediaId(ci.userMedia.id)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => handleDropOn(ci.userMedia.id)}
+                        onDragEnd={() => setDraggedMediaId(null)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "12px",
+                          padding: "10px 12px",
+                          borderRadius: "var(--radius-control)",
+                          background: draggedMediaId === ci.userMedia.id ? "var(--bg-elevated)" : "var(--bg-subtle)",
+                          border:
+                            draggedMediaId === ci.userMedia.id
+                              ? "1px dashed var(--accent)"
+                              : "1px solid var(--border-subtle)",
+                          cursor: "grab",
+                        }}
+                      >
+                        <GripVertical size={16} style={{ color: "var(--text-muted)", flexShrink: 0 }} />
+                        <span
+                          style={{
+                            fontFamily: "var(--font-mono)",
+                            fontSize: "0.85rem",
+                            fontWeight: 700,
+                            color: "var(--accent)",
+                            width: "28px",
+                            textAlign: "right",
+                            flexShrink: 0,
+                          }}
+                        >
+                          #{idx + 1}
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {ci.userMedia.title}
+                          </div>
+                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
+                            {getMediaTypeLabel(ci.userMedia.mediaType)}
+                            {ci.userMedia.year ? ` · ${ci.userMedia.year}` : ""}
+                            {ci.userMedia.rating ? ` · ★ ${ci.userMedia.rating}` : ""}
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            className="btn-icon"
+                            disabled={idx === 0 || savingOrder}
+                            aria-label={`Move ${ci.userMedia.title} up`}
+                            onClick={() => moveItem(idx, -1)}
+                          >
+                            <ArrowUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-icon"
+                            disabled={idx === (selectedCollection.items?.length ?? 1) - 1 || savingOrder}
+                            aria-label={`Move ${ci.userMedia.title} down`}
+                            onClick={() => moveItem(idx, 1)}
+                          >
+                            <ArrowDown size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <MediaGrid>
+                    {selectedCollection.items.map((ci) => (
+                      <MediaCard
+                        key={ci.id}
+                        item={ci.userMedia}
+                        showTypeTag
+                        onEdit={(it) => setSelectedEditItem(it)}
+                      />
+                    ))}
+                  </MediaGrid>
+                )
               ) : (
                 <EmptyState
                   compact

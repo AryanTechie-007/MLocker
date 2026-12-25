@@ -1,10 +1,15 @@
 package com.medialocker.app.ui.theme
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.*
@@ -49,6 +54,53 @@ data class MLockerPalette(
     val warning: Color,
     val error: Color,
 )
+
+/**
+ * Dynamic Bookmark M logo for MLocker v2.0.
+ * Automatically adapts its ribbon and cutout color to the active palette.
+ */
+@Composable
+fun MLockerBookmarkLogo(
+    modifier: Modifier = Modifier,
+    accentColor: Color = MLockerColors.Accent,
+    bgColor: Color = MLockerColors.BgNav,
+) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 256f
+        val sy = size.height / 256f
+        drawRoundRect(
+            color = bgColor,
+            topLeft = Offset(8f * sx, 8f * sy),
+            size = Size(240f * sx, 240f * sy),
+            cornerRadius = CornerRadius(56f * sx, 56f * sy),
+        )
+        val bookmark = Path().apply {
+            moveTo(68f * sx, 42f * sy)
+            lineTo(188f * sx, 42f * sy)
+            lineTo(188f * sx, 214f * sy)
+            lineTo(128f * sx, 172f * sy)
+            lineTo(68f * sx, 214f * sy)
+            close()
+        }
+        drawPath(bookmark, color = accentColor)
+        val letterM = Path().apply {
+            moveTo(85f * sx, 150f * sy)
+            lineTo(85f * sx, 66f * sy)
+            lineTo(106f * sx, 66f * sy)
+            lineTo(128f * sx, 106f * sy)
+            lineTo(150f * sx, 66f * sy)
+            lineTo(171f * sx, 66f * sy)
+            lineTo(171f * sx, 150f * sy)
+            lineTo(150f * sx, 150f * sy)
+            lineTo(150f * sx, 102f * sy)
+            lineTo(128f * sx, 139f * sy)
+            lineTo(106f * sx, 102f * sy)
+            lineTo(106f * sx, 150f * sy)
+            close()
+        }
+        drawPath(letterM, color = bgColor)
+    }
+}
 
 val MLOCKER_PALETTES: List<MLockerPalette> = listOf(
     MLockerPalette(

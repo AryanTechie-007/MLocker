@@ -39,10 +39,16 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.medialocker.app.BuildConfig
 import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
+import com.medialocker.app.data.update.AndroidReleaseInfo
+import com.medialocker.app.data.update.AndroidUpdateChecker
+import com.medialocker.app.data.update.UpdateCheckResult
+import com.medialocker.app.ui.theme.MLockerBookmarkLogo
+import kotlinx.coroutines.launch
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.data.sync.SyncUiState
@@ -306,6 +312,11 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
+                                    MLockerBookmarkLogo(
+                                        modifier = Modifier.size(28.dp),
+                                        accentColor = palette.accent,
+                                        bgColor = palette.bgNav,
+                                    )
                                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Box(modifier = Modifier.size(16.dp).background(palette.bgMain, RoundedCornerShape(4.dp)))
                                         Box(modifier = Modifier.size(16.dp).background(palette.bgSubtle, RoundedCornerShape(4.dp)))
@@ -557,6 +568,80 @@ fun SettingsScreen(
                             Text("Show optional XP and milestones inside Statistics", color = MLockerColors.TextMuted, fontSize = 11.sp)
                         }
                         Switch(checked = trackingSettings.achievementsEnabled, onCheckedChange = onSetAchievementsEnabled)
+                    }
+                }
+            }
+        }
+
+        // App Updates (GitHub Releases self-updater)
+        item {
+            val scope = rememberCoroutineScope()
+            var checkingUpdate by remember { mutableStateOf(false) }
+            var updateStatus by remember { mutableStateOf("Installed version: v${BuildConfig.VERSION_NAME}") }
+            var availableRelease by remember { mutableStateOf<AndroidReleaseInfo?>(null) }
+            var downloadProgress by remember { mutableStateOf<Int?>(null) }
+
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("APP UPDATES", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(updateStatus, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    downloadProgress?.let { pct ->
+                        LinearProgressIndicator(
+                            progress = { pct / 100f },
+                            color = MLockerColors.Accent,
+                            trackColor = MLockerColors.BorderSubtle,
+                            modifier = Modifier.fillMaxWidth().height(5.dp),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !checkingUpdate && downloadProgress == null,
+                            onClick = {
+                                checkingUpdate = true
+                                updateStatus = "Checking GitHub Releases…"
+                                scope.launch {
+                                    when (val res = AndroidUpdateChecker.checkLatest()) {
+                                        is UpdateCheckResult.UpToDate -> {
+                                            availableRelease = null
+                                            updateStatus = "You're up to date (v${BuildConfig.VERSION_NAME})."
+                                        }
+                                        is UpdateCheckResult.Available -> {
+                                            availableRelease = res.release
+                                            updateStatus = "Update available: ${res.release.tagName}"
+                                        }
+                                        is UpdateCheckResult.Error -> {
+                                            updateStatus = res.message
+                                        }
+                                    }
+                                    checkingUpdate = false
+                                }
+                            },
+                        ) {
+                            Text(if (checkingUpdate) "Checking…" else "Check for Updates", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        }
+                        availableRelease?.let { rel ->
+                            Button(
+                                enabled = downloadProgress == null,
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                onClick = {
+                                    downloadProgress = 0
+                                    updateStatus = "Downloading ${rel.tagName}…"
+                                    scope.launch {
+                                        val dl = AndroidUpdateChecker.downloadAndInstall(context, rel) { pct ->
+                                            downloadProgress = pct
+                                        }
+                                        downloadProgress = null
+                                        updateStatus = if (dl.isSuccess) {
+                                            "Opening installer for ${rel.tagName}…"
+                                        } else {
+                                            dl.exceptionOrNull()?.message ?: "Update download failed"
+                                        }
+                                    }
+                                },
+                            ) {
+                                Text("Install ${rel.tagName}", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }

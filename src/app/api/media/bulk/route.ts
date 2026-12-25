@@ -82,9 +82,62 @@ export async function POST(req: Request) {
     const where = { id: { in: ownedIds }, userId };
     let updated = 0;
     if (body.action === "setStatus") {
+      const beforeRows = await prisma.userMedia.findMany({
+        where,
+        select: { id: true, status: true },
+      });
       updated = (await prisma.userMedia.updateMany({ where, data: { status: body.status } })).count;
+      const changedLogs = beforeRows
+        .filter((r) => r.status !== body.status)
+        .map((r) => ({
+          userId,
+          userMediaId: r.id,
+          field: "status",
+          previousValue: r.status,
+          newValue: body.status,
+        }));
+      if (changedLogs.length > 0) {
+        await prisma.progressLog.createMany({ data: changedLogs });
+      }
     } else if (body.action === "setFavorite") {
       updated = (await prisma.userMedia.updateMany({ where, data: { isFavorite: body.isFavorite } })).count;
+    } else if (body.action === "addTags" || body.action === "removeTags") {
+      const rows = await prisma.userMedia.findMany({ where, select: { id: true, tags: true } });
+      const targetTags = body.tags.map((t) => t.trim()).filter(Boolean);
+      const targetLower = new Set(targetTags.map((t) => t.toLowerCase()));
+      await prisma.$transaction(
+        rows.map((row) => {
+          let existing: string[] = [];
+          if (row.tags) {
+            try {
+              const parsedTags = JSON.parse(row.tags);
+              if (Array.isArray(parsedTags)) {
+                existing = parsedTags.filter((x): x is string => typeof x === "string");
+              }
+            } catch {
+              existing = [];
+            }
+          }
+          let nextTags: string[];
+          if (body.action === "addTags") {
+            const seen = new Set(existing.map((t) => t.toLowerCase()));
+            nextTags = [...existing];
+            for (const t of targetTags) {
+              if (!seen.has(t.toLowerCase())) {
+                seen.add(t.toLowerCase());
+                nextTags.push(t);
+              }
+            }
+          } else {
+            nextTags = existing.filter((t) => !targetLower.has(t.toLowerCase()));
+          }
+          updated += 1;
+          return prisma.userMedia.update({
+            where: { id: row.id },
+            data: { tags: nextTags.length > 0 ? JSON.stringify(nextTags) : null },
+          });
+        })
+      );
     } else if (body.action === "delete") {
       updated = (await prisma.userMedia.deleteMany({ where })).count;
     }

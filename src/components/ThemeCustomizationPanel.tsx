@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Check } from "lucide-react";
+import { BrandMark } from "@/components/ui/BrandMark";
 import {
   CATEGORY_COLORS,
   DEFAULT_THEME_ID,
@@ -125,6 +126,18 @@ export default function ThemeCustomizationPanel() {
                     padding: "0 8px",
                   }}
                 >
+                  <div
+                    style={{
+                      width: "28px",
+                      height: "28px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <BrandMark size={26} accentColor={palette.accent} bgColor={palette.bgSidebar} />
+                  </div>
                   <div
                     style={{
                       width: "22px",

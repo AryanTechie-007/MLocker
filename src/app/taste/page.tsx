@@ -69,15 +69,21 @@ export default function TastePage() {
   const handleCompareFile = async (file: File | null) => {
     if (!file) return;
     try {
-      const parsed = JSON.parse(await file.text());
-      const res = await apiFetch<{ compatibility: TasteCompatibilityResult }>("/api/taste-profile", {
-        method: "POST",
-        body: parsed,
-      });
-      setCompat(res.compatibility);
-      showToast(`Compared with ${res.compatibility.friendName}`, "success");
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/taste-profile", { method: "POST", body: form });
+      const data = (await res.json().catch(() => null)) as
+        | { compatibility?: TasteCompatibilityResult; error?: string }
+        | null;
+      if (!res.ok || !data?.compatibility) {
+        throw new Error(data?.error || "Could not compare this file");
+      }
+      setCompat(data.compatibility);
+      showToast(`Compared with ${data.compatibility.friendName}`, "success");
     } catch (err) {
-      showToast(getErrorMessage(err, "Invalid .mltaste.json file"), "error");
+      showToast(getErrorMessage(err, "Upload an MLocker .zip backup or .json taste file"), "error");
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
     }
   };
 
@@ -105,9 +111,9 @@ export default function TastePage() {
                 <Download size={14} /> Export .mltaste.json
               </a>
               <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
-                <Upload size={14} /> Compare Friend File
+                <Upload size={14} /> Compare Friend File (.zip / .json)
               </button>
-              <input ref={fileRef} type="file" accept=".json,.mltaste.json" style={{ display: "none" }} onChange={(e) => handleCompareFile(e.target.files?.[0] ?? null)} />
+              <input ref={fileRef} type="file" accept=".zip,.json,.mltaste.json" style={{ display: "none" }} onChange={(e) => handleCompareFile(e.target.files?.[0] ?? null)} />
             </div>
           </div>
 

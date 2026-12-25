@@ -46,6 +46,77 @@ jobs:
       - name: Build Next.js
         run: npm run build
 
+  e2e:
+    name: E2E Smoke Tests (Playwright)
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: "file:./dev.db"
+      NEXTAUTH_SECRET: "ci-secret-key-for-build-and-tests-12345"
+      NEXTAUTH_URL: "http://127.0.0.1:3000"
+      MLOCKER_E2E_URL: "http://127.0.0.1:3000"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client & apply SQLite migrations
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build Next.js
+        run: npm run build
+
+      - name: Run Playwright smoke tests
+        run: |
+          npx next start -H 127.0.0.1 -p 3000 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          npx wait-on http://127.0.0.1:3000/login --timeout 60000
+          npm run test:e2e
+
+  android:
+    name: Android Build & Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Ensure gradlew is executable
+        run: chmod +x android/gradlew
+
+      - name: Run Android unit tests and assemble debug APK
+        working-directory: android
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Upload Android debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlocker-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
   electron-windows:
     name: Electron Windows Package & Runtime Validation
     runs-on: windows-latest
@@ -112,20 +183,25 @@ jobs:
           console.log('Version:', JSON.stringify(version));
           console.log('Integrity:', JSON.stringify(integrity));
           console.log('Tables:', JSON.stringify(tables));
-          if (!version || version.user_version !== 7) {
-            console.error('Invalid version: expected 7, got', version);
+          if (!version || version.user_version !== 10) {
+            console.error('Invalid version: expected 10, got', version);
             process.exit(1);
           }
           if (!integrity || integrity.length === 0 || integrity[0].integrity_check !== 'ok') {
             console.error('Integrity check failed:', integrity);
             process.exit(1);
           }
-          const required = ['User', 'UserMedia', 'Collection', 'CollectionItem', '_prisma_migrations', 'MediaSource', 'ActivitySession', 'ActivityEvent', 'Device', 'UserSyncConfig', 'SyncPeerCursor', 'SyncChange', 'SyncState', 'SyncTombstone', 'SyncIdAlias'];
+          const required = ['User', 'UserMedia', 'Collection', 'CollectionItem', '_prisma_migrations', 'MediaSource', 'ActivitySession', 'ActivityEvent', 'Device', 'UserSyncConfig', 'SyncPeerCursor', 'SyncChange', 'SyncState', 'SyncTombstone', 'SyncIdAlias', 'RatingHistory', 'JournalEntry', 'SmartCollection', 'CustomAchievement', 'ProgressLog'];
           for (const req of required) {
             if (!tables.includes(req)) {
               console.error('Missing table:', req);
               process.exit(1);
             }
+          }
+          const userCols = db.prepare('PRAGMA table_info("User")').all().map(c => c.name);
+          if (!userCols.includes('username')) {
+            console.error('Missing User.username column from schema v9');
+            process.exit(1);
           }
           console.log('CI Database Verification Passed Successfully!');
           "@

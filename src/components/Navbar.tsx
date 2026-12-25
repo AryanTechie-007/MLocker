@@ -54,7 +54,7 @@ export function getSidebarServerSnapshot(): boolean {
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const isAuthRoute = pathname === "/login";
+  const isAuthRoute = pathname === "/login" || pathname === "/quick-log";
 
   const collapsed = useSyncExternalStore(
     subscribeSidebar,

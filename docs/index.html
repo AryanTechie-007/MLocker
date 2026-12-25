@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Media Locker — One Personal Archive for Everything You Watch, Read &amp; Play</title>
-  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Books, and Video Games — Windows desktop, Android companion with zero-cloud P2P sync, web app, and Chromium extension." />
+  <meta name="description" content="A 100% local-first personal archive for Movies, TV Shows, Anime, Manga, Books, and Video Games — Windows desktop, Android companion with zero-cloud P2P sync and self-updater, web app, and Chromium + Firefox extensions." />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <style>
     :root, :root[data-theme="midnight-amber"] {
@@ -218,7 +218,11 @@
     <div class="container">
       <nav>
         <a class="brand" href="./">
-          <img src="assets/icon.svg" alt="Media Locker emblem" />
+          <svg viewBox="0 0 256 256" width="28" height="28" fill="none" aria-hidden="true" style="display:block;flex-shrink:0;">
+            <rect x="8" y="8" width="240" height="240" rx="56" style="fill:var(--bg-sidebar);stroke:var(--border-subtle);stroke-width:6;" />
+            <path d="M68 42H188V214L128 172L68 214V42Z" style="fill:var(--accent);" />
+            <path d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z" style="fill:var(--bg-sidebar);" />
+          </svg>
           <span>Media Locker</span>
         </a>
         <div class="nav-links">
@@ -237,24 +241,27 @@
     <div class="container">
       <div class="hero">
         <div>
-          <div class="pill">v1.8.0 · Offline Poster Cache, Faster Search &amp; Diagnostics</div>
+          <div class="pill">v2.0.0 · Bookmark M Identity, Android Auto-Updater, Firefox, Quick-Log &amp; Ranked Lists</div>
           <h1>Your entire entertainment life. One calm archive.</h1>
           <p class="subtitle">
-            Track Movies, TV Shows, Anime, Manga, Books, and Video Games privately across Windows Desktop, Android Companion, Web App, and Chromium Extension — with five cinematic color palettes, Spotlight shelves, and zero cloud tracking.
+            Track Movies, TV Shows, Anime, Manga, Books, and Video Games privately across Windows Desktop, Android Companion, Web App, and Chromium/Firefox Extensions — with a theme-reactive Bookmark M logo, five cinematic palettes, ranked collections, scheduled backups, and zero cloud tracking.
           </p>
           <div class="cta-row">
-            <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.8.0/Media-Locker-Setup-1.8.0.exe">
-              Download Windows (v1.8.0)
+            <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v2.0.0/Media-Locker-Setup-2.0.0.exe">
+              Download Windows (v2.0.0)
             </a>
-            <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.8.0/Media-Locker-Android-1.8.0.apk">
+            <a class="btn btn-primary" href="https://github.com/AryanTechie-007/MLocker/releases/download/v2.0.0/Media-Locker-Android-2.0.0.apk">
               Download Android (.apk)
             </a>
-            <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v1.8.0/media-locker-extension-1.8.0.zip">
-              Extension (.zip)
+            <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v2.0.0/media-locker-extension-2.0.0.zip">
+              Chrome / Edge (.zip)
+            </a>
+            <a class="btn" href="https://github.com/AryanTechie-007/MLocker/releases/download/v2.0.0/media-locker-extension-firefox-2.0.0.zip">
+              Firefox (.zip)
             </a>
           </div>
           <p class="note">
-            Local SQLite in <code>%APPDATA%\media-locker\</code> · Username-only sign-in · Auto-updates via GitHub Releases
+            Local SQLite v10 in <code>%APPDATA%\media-locker\</code> · Scheduled rolling backups · Auto-updates on Desktop &amp; Android
           </p>
         </div>
 
@@ -316,19 +323,24 @@
         </p>
         <div class="palette-row" role="group" aria-label="Preview color palette">
           <button type="button" class="swatch-btn" data-palette="midnight-amber" data-label="Midnight Amber" data-active="true">
-            <span class="swatch-dot" style="background:#C9A66B"></span>Midnight Amber
+            <svg viewBox="0 0 256 256" width="22" height="22" fill="none" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1D1B18"/><path d="M68 42H188V214L128 172L68 214V42Z" fill="#C9A66B"/><path d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z" fill="#1D1B18"/></svg>
+            Midnight Amber
           </button>
           <button type="button" class="swatch-btn" data-palette="obsidian-blue" data-label="Obsidian Blue">
-            <span class="swatch-dot" style="background:#7AA2C8"></span>Obsidian Blue
+            <svg viewBox="0 0 256 256" width="22" height="22" fill="none" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#161A22"/><path d="M68 42H188V214L128 172L68 214V42Z" fill="#7AA2C8"/><path d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z" fill="#161A22"/></svg>
+            Obsidian Blue
           </button>
           <button type="button" class="swatch-btn" data-palette="forest-noir" data-label="Forest Noir">
-            <span class="swatch-dot" style="background:#8FAE88"></span>Forest Noir
+            <svg viewBox="0 0 256 256" width="22" height="22" fill="none" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#171C19"/><path d="M68 42H188V214L128 172L68 214V42Z" fill="#8FAE88"/><path d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z" fill="#171C19"/></svg>
+            Forest Noir
           </button>
           <button type="button" class="swatch-btn" data-palette="burgundy-cinema" data-label="Burgundy Cinema">
-            <span class="swatch-dot" style="background:#C4848B"></span>Burgundy Cinema
+            <svg viewBox="0 0 256 256" width="22" height="22" fill="none" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1E1719"/><path d="M68 42H188V214L128 172L68 214V42Z" fill="#C4848B"/><path d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z" fill="#1E1719"/></svg>
+            Burgundy Cinema
           </button>
           <button type="button" class="swatch-btn" data-palette="graphite-minimal" data-label="Graphite Minimal">
-            <span class="swatch-dot" style="background:#B8B4AA"></span>Graphite Minimal
+            <svg viewBox="0 0 256 256" width="22" height="22" fill="none" aria-hidden="true"><rect x="8" y="8" width="240" height="240" rx="56" fill="#1A1B1D"/><path d="M68 42H188V214L128 172L68 214V42Z" fill="#B8B4AA"/><path d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z" fill="#1A1B1D"/></svg>
+            Graphite Minimal
           </button>
         </div>
       </section>
@@ -407,18 +419,18 @@
           <div class="card"><h3><span class="cat-dot" style="background:var(--cat-tv)"></span>TV Shows</h3><p>Episode tracking, Up Next cues, and session history.</p><span class="tag">TVMaze + Wikipedia</span></div>
           <div class="card"><h3><span class="cat-dot" style="background:var(--cat-anime)"></span>Anime</h3><p>Episode steppers, recommendations, and MAL XML import.</p><span class="tag">Kitsu API</span></div>
           <div class="card"><h3><span class="cat-dot" style="background:var(--cat-manga)"></span>Manga</h3><p>Chapter steppers and series-level extension matching.</p><span class="tag">Kitsu API</span></div>
-          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-novel)"></span>Books &amp; Novels</h3><p>Chapters, journal quotes, and Goodreads CSV import.</p><span class="tag">Open Library + Apple Books</span></div>
+          <div class="card"><h3><span class="cat-dot" style="background:var(--cat-novel)"></span>Books &amp; Novels</h3><p>Ratings, reviews, journal quotes, and Goodreads CSV import.</p><span class="tag">Open Library + Apple Books</span></div>
           <div class="card"><h3><span class="cat-dot" style="background:var(--cat-game)"></span>Video Games</h3><p>Playtime hours, optional auto-accumulation, and storefronts.</p><span class="tag">Steam Store + Wikipedia</span></div>
         </div>
       </section>
 
       <section id="install" class="reveal">
-        <h2 class="section-title">Quick Setup (v1.8.0)</h2>
-        <p class="section-desc">Install Windows Desktop, pair your Android phone over local Wi-Fi, and optionally load the Chromium extension.</p>
+        <h2 class="section-title">Quick Setup (v2.0.0)</h2>
+        <p class="section-desc">Install Windows Desktop, pair your Android phone over local Wi-Fi (with built-in GitHub release updates), and load the Chromium or Firefox extension.</p>
         <div class="grid">
-          <div class="card"><h3>1. Windows Desktop</h3><p>Run <code>Media-Locker-Setup-1.8.0.exe</code>. If SmartScreen appears for the unsigned installer, click <strong>More info → Run anyway</strong>.</p></div>
-          <div class="card"><h3>2. Android Companion</h3><p>Install <code>Media-Locker-Android-1.8.0.apk</code> on Android 8.0+, open <strong>Settings → Scan Desktop QR</strong>, and pair locally.</p></div>
-          <div class="card"><h3>3. Browser Extension</h3><p>Unzip <code>media-locker-extension-1.8.0.zip</code>, open <code>chrome://extensions</code>, enable <strong>Developer mode</strong>, and click <strong>Load unpacked</strong>.</p></div>
+          <div class="card"><h3>1. Windows Desktop</h3><p>Run <code>Media-Locker-Setup-2.0.0.exe</code>. Press <code>Ctrl+Shift+M</code> anytime for Quick-Log. If SmartScreen appears, click <strong>More info → Run anyway</strong>.</p></div>
+          <div class="card"><h3>2. Android Companion</h3><p>Install <code>Media-Locker-Android-2.0.0.apk</code> on Android 8.0+, open <strong>Settings → Scan Desktop QR</strong>, and pair locally. Checks GitHub Releases automatically for updates.</p></div>
+          <div class="card"><h3>3. Browser Extension</h3><p>Unzip <code>media-locker-extension-2.0.0.zip</code> (Chrome/Edge/Brave) or <code>media-locker-extension-firefox-2.0.0.zip</code> (Firefox 121+). Logs movies &amp; shows continuously while on the tab.</p></div>
         </div>
       </section>
     </div>

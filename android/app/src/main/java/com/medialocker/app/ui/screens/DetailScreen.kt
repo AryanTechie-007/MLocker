@@ -211,7 +211,7 @@ fun DetailScreen(
                                 },
                             )
                         }
-                        MediaType.MANGA, MediaType.NOVEL -> {
+                        MediaType.MANGA -> {
                             ProgressStepperRow(
                                 label = "Chapters Read",
                                 value = readCh,

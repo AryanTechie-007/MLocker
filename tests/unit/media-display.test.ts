@@ -107,9 +107,15 @@ describe("Media Display Helpers & Provider Correctness", () => {
 
     expect(
       getMediaProgress(
-        makeItem({ mediaType: "novel", readChapters: 15, totalChapters: 10 })
+        makeItem({ mediaType: "manga", readChapters: 15, totalChapters: 10 })
       )
     ).toEqual({ text: "Ch. 15/10", percent: 100, hasProgress: true });
+
+    expect(
+      getMediaProgress(
+        makeItem({ mediaType: "novel", readChapters: 15, totalChapters: 10 })
+      )
+    ).toEqual({ text: "", percent: null, hasProgress: false });
   });
 
   it("builds quick increment payloads for episodic, chapter, and game items", () => {
