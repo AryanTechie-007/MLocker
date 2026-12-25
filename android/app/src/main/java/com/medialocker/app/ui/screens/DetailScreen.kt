@@ -236,7 +236,7 @@ fun DetailScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        MediaType.MOVIE -> Unit
+                        MediaType.MOVIE, MediaType.NOVEL -> Unit
                     }
 
                     OutlinedTextField(
