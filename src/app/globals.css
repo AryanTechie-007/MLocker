@@ -1583,3 +1583,54 @@ textarea {
   border: 1px solid var(--border-strong);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
+
+/* Custom Background Image, Tint & Frosted Glass Mode (v3.1.0) */
+.mlocker-backdrop-root {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mlocker-backdrop-img {
+  position: absolute;
+  inset: -12px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.mlocker-backdrop-tint {
+  position: absolute;
+  inset: 0;
+}
+
+:root[data-bg-active="true"] body,
+:root[data-bg-active="true"] .app-container {
+  background: transparent;
+}
+
+:root[data-bg-active="true"] .app-container {
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-bg-active="true"] .desktop-sidebar {
+  background: color-mix(in srgb, var(--bg-sidebar) calc(var(--ml-surface-wash, 55) * 1%), transparent);
+  backdrop-filter: blur(calc(var(--ml-frost, 52) * 0.28px)) saturate(calc(var(--ml-saturation, 112) * 1%));
+  -webkit-backdrop-filter: blur(calc(var(--ml-frost, 52) * 0.28px)) saturate(calc(var(--ml-saturation, 112) * 1%));
+}
+
+:root[data-bg-active="true"] .surface-card,
+:root[data-bg-active="true"] .glass-panel {
+  background: color-mix(in srgb, var(--bg-subtle) calc(var(--ml-surface-wash, 55) * 1%), transparent);
+  backdrop-filter: blur(calc(var(--ml-frost, 52) * 0.24px)) saturate(calc(var(--ml-saturation, 112) * 1%));
+  -webkit-backdrop-filter: blur(calc(var(--ml-frost, 52) * 0.24px)) saturate(calc(var(--ml-saturation, 112) * 1%));
+}
+
+:root[data-bg-active="true"] .surface-elevated {
+  background: color-mix(in srgb, var(--bg-elevated) calc(min(100, var(--ml-surface-wash, 55) + 12) * 1%), transparent);
+  backdrop-filter: blur(calc(var(--ml-frost, 52) * 0.28px)) saturate(calc(var(--ml-saturation, 112) * 1%));
+  -webkit-backdrop-filter: blur(calc(var(--ml-frost, 52) * 0.28px)) saturate(calc(var(--ml-saturation, 112) * 1%));
+}

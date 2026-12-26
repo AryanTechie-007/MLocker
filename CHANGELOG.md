@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.1.0] — 2026-12-26
+- **Background Image & Glass Tint (RustyFiles-Style):** Added local wallpaper picker (stored privately in IndexedDB), 16 preset background tint swatches plus custom hex tint, **Frost** / **Tint** / **Colour saturation** / **Surface wash** sliders, translucent frosted cards/sidebar, and **Reset to defaults** in Settings → Customization.
+
 ## [3.0.0] — 2026-12-26
 - **Custom Theme Builder (Major Release):** Added a full custom theme creator across Desktop/Web and Android — name, pick, preview, edit, save, apply, and delete custom palettes (Background, Sidebar, Cards, Accent, Text) with automatic derived hover/border/contrast shades and flash-free boot hydration.
 

@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Check, Palette, Plus, Trash2, Edit2 } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
+import BackgroundGlassPanel from "@/components/BackgroundGlassPanel";
 import {
   CATEGORY_COLORS,
   CUSTOM_THEMES_STORAGE_KEY,
@@ -597,6 +598,9 @@ export default function ThemeCustomizationPanel() {
           </div>
         </div>
       )}
+
+      {/* Background Image & Glass Tint (v3.1.0) */}
+      <BackgroundGlassPanel />
 
       {/* Category Accent Key */}
       <div
