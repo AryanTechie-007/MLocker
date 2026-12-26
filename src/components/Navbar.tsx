@@ -124,7 +124,7 @@ export default function Navbar() {
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
-  const usernameLabel = user?.username ? `@${user.username}` : "Account";
+  const usernameLabel = user?.username ? user.username : "Account";
 
   return (
     <>

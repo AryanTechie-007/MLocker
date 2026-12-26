@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [2.1.1] — 2026-12-26
+- **Clean Username Display:** Removed the leading \@\ prefix from displayed usernames in the sidebar footer, Settings account header/toasts, and shareable PNG cards.
+
 ## [2.1.0] — 2026-12-26
 - **Direct Resume Launch (Desktop/Web & Android):** Clicking **Resume** on the top Spotlight Hero title card now directly opens the title's registered external link in your browser (movies, TV shows, anime, manga, books, games — any `in_progress` title with a valid HTTP/HTTPS source saved).
 - **Smart Primary Link Selection:** Added pure-domain `pickPrimaryLaunchSource` on both Desktop/Web (`src/lib/domain/source-domain.ts`) and Android (`DomainValidators.pickPrimaryLaunchSource`) to pick the best safe link matching the media category (preferring `stream`/`reader`/`game` over reference databases like IMDb/MAL, with deterministic `createdAt` tie-breaking).

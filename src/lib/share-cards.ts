@@ -138,7 +138,7 @@ export async function downloadTasteCardPng(
   ctx.fillStyle = palette.accent;
   ctx.font = "600 22px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(
-    `MEDIA PERSONALITY · ${profile.totalTitles} TITLES${displayName ? ` · @${displayName.toUpperCase()}` : ""}`,
+    `MEDIA PERSONALITY · ${profile.totalTitles} TITLES${displayName ? ` · ${displayName.toUpperCase()}` : ""}`,
     pad,
     y
   );
@@ -257,7 +257,7 @@ export async function downloadTopTenCardPng(
   ctx.fillStyle = palette.accent;
   ctx.font = "600 20px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(
-    `TOP ${top.length} FAVOURITES${displayName ? ` · @${displayName.toUpperCase()}` : ""}`,
+    `TOP ${top.length} FAVOURITES${displayName ? ` · ${displayName.toUpperCase()}` : ""}`,
     pad,
     y
   );
@@ -438,7 +438,7 @@ export async function downloadCollectionCardPng(
   ctx.fillStyle = palette.accent;
   ctx.font = "700 20px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(
-    `RANKED COLLECTION${displayName ? ` · @${displayName}` : ""}`,
+    `RANKED COLLECTION${displayName ? ` · ${displayName}` : ""}`,
     pad + 58,
     pad + 24
   );
@@ -578,7 +578,7 @@ export async function downloadRecapCardPng(
   ctx.fillStyle = palette.accent;
   ctx.font = "700 21px ui-monospace, SFMono-Regular, Menlo, monospace";
   ctx.fillText(
-    `MLOCKER RECAP${displayName ? ` · @${displayName}` : ""}`,
+    `MLOCKER RECAP${displayName ? ` · ${displayName}` : ""}`,
     pad + 64,
     pad + 26
   );

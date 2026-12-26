@@ -100,7 +100,7 @@ export default function SettingsPage() {
       setAccount(res.user);
       setUsernameInput(res.user.username ?? "");
       window.dispatchEvent(new Event("mlocker-account-updated"));
-      showToast(res.user.username ? `Username set to @${res.user.username}` : "Username cleared", "success");
+      showToast(res.user.username ? `Username set to ${res.user.username}` : "Username cleared", "success");
     } catch (err) {
       showToast(getErrorMessage(err, "Could not update username"), "error");
     } finally {
@@ -161,7 +161,7 @@ export default function SettingsPage() {
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "12px" }}>
               <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>
-                Account {account?.username ? `(@${account.username})` : ""}
+                Account {account?.username ? `(${account.username})` : ""}
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                 <label className="field-label" style={{ marginBottom: 0 }}>Username</label>
