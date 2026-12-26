@@ -20,7 +20,11 @@ import {
   extractNormalizedDomain,
   detectSourceType,
 } from "@/lib/domain/source-domain";
-import { launchExternalUrl } from "@/lib/launch-url";
+import {
+  launchExternalUrl,
+  launchInAppBrowser,
+  isElectronApp,
+} from "@/lib/launch-url";
 import { useToast } from "@/components/Toast";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Dialog } from "@/components/ui/Dialog";
@@ -319,16 +323,29 @@ export default function ExternalSourceManager({
                   borderTop: "1px solid var(--border-subtle)",
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => launchExternalUrl(src.url)}
-                  className="btn-secondary btn-sm"
-                  style={{ color: "var(--accent)", borderColor: "var(--accent-border)" }}
-                  title={`Launch ${src.name}`}
-                >
-                  <ExternalLink size={13} />
-                  Launch
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                  {isElectronApp() && (
+                    <button
+                      type="button"
+                      onClick={() => launchInAppBrowser(src.url, mediaTitle)}
+                      className="btn-primary btn-sm"
+                      title={`Read ${src.name} inside MLocker`}
+                    >
+                      <BookOpen size={13} />
+                      In App
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => launchExternalUrl(src.url)}
+                    className="btn-secondary btn-sm"
+                    style={{ color: "var(--accent)", borderColor: "var(--accent-border)" }}
+                    title={`Launch ${src.name} in browser`}
+                  >
+                    <ExternalLink size={13} />
+                    {isElectronApp() ? "Browser" : "Launch"}
+                  </button>
+                </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <button

@@ -14,7 +14,7 @@ import {
 } from "@/lib/media-display";
 import { getCategoryColor } from "@/lib/domain/themes";
 import { pickPrimaryLaunchSource } from "@/lib/domain/source-domain";
-import { launchExternalUrl } from "@/lib/launch-url";
+import { launchPreferredUrl } from "@/lib/launch-url";
 
 interface SpotlightHeroProps {
   items: UserMediaItem[];
@@ -104,7 +104,7 @@ export default function SpotlightHero({
 
   const handleResume = async () => {
     if (!primarySource) return;
-    const launched = await launchExternalUrl(primarySource.url);
+    const launched = await launchPreferredUrl(primarySource.url, current.title);
     if (!launched) {
       onResumeError?.(primarySource);
     }

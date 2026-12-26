@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { DesktopPreferences } from "@/lib/launch-url";
+import {
+  getPreferredLinkOpenMode,
+  setPreferredLinkOpenMode,
+  type DesktopPreferences,
+  type LinkOpenMode,
+} from "@/lib/launch-url";
 import { useToast } from "@/components/Toast";
 
 /** Desktop background & tray behavior controls; renders only inside Electron. */
@@ -9,6 +14,7 @@ export default function DesktopBehaviorPanel() {
   const { showToast } = useToast();
   const [prefs, setPrefs] = useState<DesktopPreferences | null>(null);
   const [saving, setSaving] = useState(false);
+  const [linkMode, setLinkMode] = useState<LinkOpenMode>(() => getPreferredLinkOpenMode());
 
   useEffect(() => {
     const api = typeof window !== "undefined" ? window.electronAPI?.desktop : undefined;
@@ -156,6 +162,49 @@ export default function DesktopBehaviorPanel() {
             aria-label="Enable Quick-Log global hotkey"
           />
         </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: "14px",
+          padding: "12px",
+          borderRadius: "var(--radius-control)",
+          background: "var(--bg-subtle)",
+          border: "1px solid var(--border-subtle)",
+          flexWrap: "wrap",
+        }}
+      >
+        <div style={{ flex: 1, minWidth: "200px" }}>
+          <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--text-main)" }}>
+            Default Link / Resume Behavior
+          </div>
+          <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+            Choose whether Resume opens in your external OS browser or inside MLocker&apos;s built-in reader window.
+          </div>
+        </div>
+        <select
+          value={linkMode}
+          onChange={(e) => {
+            const next = e.target.value === "in_app" ? "in_app" : "external";
+            setLinkMode(next);
+            setPreferredLinkOpenMode(next);
+            showToast(
+              next === "in_app"
+                ? "Resume will open in the in-app browser window"
+                : "Resume will open in your external browser",
+              "success"
+            );
+          }}
+          className="select-control"
+          style={{ width: "auto", minWidth: "180px" }}
+          aria-label="Default link open mode"
+        >
+          <option value="external">External Browser</option>
+          <option value="in_app">In-App Browser Window</option>
+        </select>
       </div>
     </div>
   );

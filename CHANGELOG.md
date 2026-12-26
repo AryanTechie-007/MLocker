@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [2.3.0] — 2026-12-26
+- **Desktop In-App Browser Option:** Added an isolated, hardened in-app browser window (\open-in-app-browser\ IPC) with Back/Forward/Reload/External menu controls, side-by-side **In App** / **Browser** actions on saved links, and a **Default Link / Resume Behavior** setting in Desktop Settings.
+
 ## [2.2.0] — 2026-12-26
 - **Android Direct In-App Browser Resume:** Clicking **Resume** on the mobile Spotlight Hero opens the registered link directly inside MLocker's built-in WebView browser interface (\ReaderScreen\) instead of prompting the system browser chooser.
 

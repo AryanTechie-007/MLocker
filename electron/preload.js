@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   isElectron: true,
   platform: process.platform,
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
+  openInAppBrowser: (url, title) => ipcRenderer.invoke("open-in-app-browser", url, title),
   getAppVersion: () => ipcRenderer.invoke("get-app-version"),
   updates: {
     getStatus: () => ipcRenderer.invoke("updates:get-status"),

@@ -90,10 +90,128 @@ function handleWillNavigate(event, navigationUrl, appOrigin, shell) {
 }
 
 /**
+ * Opens an external HTTP/HTTPS link inside a hardened, isolated in-app reader window.
+ * Uses a separate cookie partition and zero preload script so remote sites never
+ * receive Electron IPC access or MLocker session cookies.
+ */
+function handleOpenInAppBrowser(BrowserWindow, Menu, shell, url, title) {
+  if (!BrowserWindow || typeof url !== "string") return false;
+  let parsed;
+  try {
+    const trimmed = url.trim();
+    if (!trimmed || trimmed.length > 2000) return false;
+    parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+  } catch {
+    return false;
+  }
+
+  const safeTitle =
+    typeof title === "string" && title.trim()
+      ? `${title.trim().slice(0, 80)} — MLocker Browser`
+      : "MLocker Browser";
+
+  const readerWin = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 720,
+    minHeight: 480,
+    title: safeTitle,
+    backgroundColor: "#171614",
+    autoHideMenuBar: false,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInWorker: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      partition: "persist:mlocker-reader",
+    },
+  });
+
+  if (Menu && typeof Menu.buildFromTemplate === "function") {
+    const readerMenu = Menu.buildFromTemplate([
+      {
+        label: "Navigate",
+        submenu: [
+          {
+            label: "Back",
+            accelerator: "Alt+Left",
+            click: () => {
+              if (!readerWin.isDestroyed() && readerWin.webContents.canGoBack()) {
+                readerWin.webContents.goBack();
+              }
+            },
+          },
+          {
+            label: "Forward",
+            accelerator: "Alt+Right",
+            click: () => {
+              if (!readerWin.isDestroyed() && readerWin.webContents.canGoForward()) {
+                readerWin.webContents.goForward();
+              }
+            },
+          },
+          {
+            label: "Reload",
+            accelerator: "CmdOrControl+R",
+            click: () => {
+              if (!readerWin.isDestroyed()) readerWin.webContents.reload();
+            },
+          },
+          { type: "separator" },
+          {
+            label: "Open Current Page in External Browser",
+            click: () => {
+              if (!readerWin.isDestroyed()) {
+                handleOpenExternal(shell, readerWin.webContents.getURL());
+              }
+            },
+          },
+          { type: "separator" },
+          { role: "close" },
+        ],
+      },
+      {
+        label: "View",
+        submenu: [
+          { role: "resetZoom" },
+          { role: "zoomIn" },
+          { role: "zoomOut" },
+          { type: "separator" },
+          { role: "togglefullscreen" },
+        ],
+      },
+    ]);
+    readerWin.setMenu(readerMenu);
+  }
+
+  // Block dangerous protocols and spammy popups inside the reader window.
+  readerWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  readerWin.webContents.on("will-navigate", (event, navUrl) => {
+    try {
+      const next = new URL(String(navUrl || "").trim());
+      if (next.protocol !== "http:" && next.protocol !== "https:") {
+        if (event && typeof event.preventDefault === "function") event.preventDefault();
+      }
+    } catch {
+      if (event && typeof event.preventDefault === "function") event.preventDefault();
+    }
+  });
+
+  readerWin.loadURL(parsed.href);
+  return true;
+}
+
+/**
  * Registers all IPC handlers with ipcMain.
  */
-function registerIpcHandlers(ipcMain, shell, app) {
+function registerIpcHandlers(ipcMain, shell, app, options = {}) {
   ipcMain.handle("open-external", async (_, url) => handleOpenExternal(shell, url));
+  ipcMain.handle("open-in-app-browser", async (_, url, title) =>
+    handleOpenInAppBrowser(options.BrowserWindow, options.Menu, shell, url, title)
+  );
   ipcMain.handle("get-app-version", () => handleGetAppVersion(app));
 }
 
@@ -114,6 +232,7 @@ function setupNavigationGuards(browserWindow, appOrigin, shell) {
 
 module.exports = {
   handleOpenExternal,
+  handleOpenInAppBrowser,
   handleGetAppVersion,
   handleWindowOpen,
   handleWillNavigate,

@@ -411,7 +411,7 @@ function setupMenu() {
 }
 
 // IPC Handlers
-registerIpcHandlers(ipcMain, shell, app);
+registerIpcHandlers(ipcMain, shell, app, { BrowserWindow, Menu });
 ipcMain.handle("updates:get-status", () => updates.getStatus());
 ipcMain.handle("updates:check", () => updates.check({ manual: false }));
 ipcMain.handle("updates:install", () => updates.restartAndInstall());
