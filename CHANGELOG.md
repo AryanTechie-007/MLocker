@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.2.0] — 2026-12-26
+- **Trending Movie Posters in Search:** Added key-free \GET /api/trending\ powered by Apple's live Top Movies chart so the **Search & Add** screen displays trending movie posters right away instead of an empty blank state.
+
 ## [3.1.0] — 2026-12-26
 - **Background Image & Glass Tint (RustyFiles-Style):** Added local wallpaper picker (stored privately in IndexedDB), 16 preset background tint swatches plus custom hex tint, **Frost** / **Tint** / **Colour saturation** / **Surface wash** sliders, translucent frosted cards/sidebar, and **Reset to defaults** in Settings → Customization.
 

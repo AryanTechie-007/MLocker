@@ -53,6 +53,16 @@ export default function SearchPage() {
   );
   const libraryItems = libraryItemsData || [];
 
+  const { data: trendingData, loading: trendingLoading } = useApi<MediaSearchResult[]>(
+    async (signal) => {
+      const data = await apiFetch<{ movies: MediaSearchResult[] }>("/api/trending", { signal });
+      return data.movies || [];
+    },
+    [],
+    { initialData: [] }
+  );
+  const trendingMovies = trendingData || [];
+
   const categories: Array<{ type: MediaType | "all"; label: string; icon: typeof Film }> = [
     { type: "all", label: "All Titles", icon: Film },
     { type: "movie", label: "Movies", icon: Film },
@@ -344,6 +354,88 @@ export default function SearchPage() {
             </button>
           }
         />
+      ) : trendingLoading && trendingMovies.length === 0 ? (
+        <MediaGrid>
+          {Array.from({ length: 12 }).map((_, i) => (
+            <MediaCardSkeleton key={i} />
+          ))}
+        </MediaGrid>
+      ) : trendingMovies.length > 0 ? (
+        <div>
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "14px" }}>
+            <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700, color: "var(--text-primary)" }}>
+              Trending Movies
+            </h2>
+            <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+              Top movies right now — or search above across all 6 categories
+            </span>
+          </div>
+
+          <MediaGrid>
+            {trendingMovies.map((item, idx) => {
+              const existingMatch = findExistingMatch(item);
+              const metaParts = [
+                getMediaTypeLabel(item.mediaType),
+                item.year ? String(item.year) : null,
+                item.genres?.[0] || null,
+              ].filter(Boolean);
+              const posterSrc = item.posterUrl
+                ? `/api/posters?url=${encodeURIComponent(item.posterUrl)}`
+                : null;
+
+              return (
+                <article
+                  key={`trending-${item.externalId}-${idx}`}
+                  className="media-card"
+                >
+                  <div className="media-card-poster-link" style={{ cursor: "pointer" }} onClick={() => !existingMatch && setSelectedItem(item)}>
+                    {posterSrc ? (
+                      <Image
+                        src={posterSrc}
+                        alt={item.title}
+                        fill
+                        sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
+                        className="media-card-poster-img"
+                      />
+                    ) : (
+                      <div className="media-card-fallback">
+                        <Film size={22} />
+                        <span style={{ fontSize: "0.78rem", fontWeight: 600 }}>{item.title}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="media-card-body">
+                    <h3 className="media-card-title" title={item.title}>{item.title}</h3>
+                    <div className="media-card-meta" title={metaParts.join(" · ")}>{metaParts.join(" · ")}</div>
+                    <div className="media-card-actions" style={{ marginTop: "auto", paddingTop: "6px" }}>
+                      {existingMatch ? (
+                        <Link
+                          href={`/media/${existingMatch.id}`}
+                          className="card-action-btn"
+                          data-active="true"
+                          style={{ width: "100%", height: "30px", textDecoration: "none", justifyContent: "center" }}
+                        >
+                          <Check size={13} />
+                          In Library
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedItem(item)}
+                          className="btn-secondary btn-sm"
+                          style={{ width: "100%", justifyContent: "center" }}
+                        >
+                          <Plus size={13} />
+                          Add to Library
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </MediaGrid>
+        </div>
       ) : (
         <EmptyState
           icon={<SearchIcon size={20} />}

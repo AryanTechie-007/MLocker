@@ -147,6 +147,20 @@ interface ItunesEntry {
 export async function discoverMovies(genreId: number): Promise<Candidate[]> {
   if (!Number.isInteger(genreId) || genreId < 4400 || genreId > 4500) return [];
   const json = await getJson<ItunesFeed>(`https://itunes.apple.com/us/rss/topmovies/limit=30/genre=${genreId}/json`);
+  return parseItunesMovieFeed(json);
+}
+
+/** Current overall top trending movies chart (key-free iTunes RSS feed, cached 6h). */
+export async function fetchTrendingMovies(limit = 18): Promise<Candidate[]> {
+  const safeLimit = Math.max(1, Math.min(30, Math.round(limit)));
+  const json = await getJson<ItunesFeed>(
+    `https://itunes.apple.com/us/rss/topmovies/limit=${safeLimit}/json`,
+    21600
+  );
+  return parseItunesMovieFeed(json);
+}
+
+function parseItunesMovieFeed(json: ItunesFeed | null): Candidate[] {
   const raw = json?.feed?.entry;
   const entries = Array.isArray(raw) ? raw : raw ? [raw] : [];
   return entries
