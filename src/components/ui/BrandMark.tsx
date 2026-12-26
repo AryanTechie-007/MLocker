@@ -10,15 +10,17 @@ interface BrandMarkProps {
 }
 
 /**
- * Bookmark M archival mark for MLocker v2.0.
- * Dynamically adapts its ribbon and cutout color to the active theme palette.
+ * Original architectural octagonal archival mark for MLocker.
+ * Uses the active theme's obsidian slate, parchment ivory, and accent palette.
  */
 export function BrandMark({
   size = 26,
   className,
-  accentColor = "var(--accent, #C9A66B)",
-  bgColor = "var(--bg-sidebar, #1D1B18)",
+  accentColor,
+  bgColor,
 }: BrandMarkProps) {
+  const accent = accentColor ?? "var(--accent, #C9A66B)";
+  const bg = bgColor ?? "var(--bg-sidebar, #141617)";
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -30,11 +32,24 @@ export function BrandMark({
       className={className}
       style={{ display: "block", flexShrink: 0 }}
     >
-      <rect x="8" y="8" width="240" height="240" rx="56" fill={bgColor} />
-      <path d="M68 42H188V214L128 172L68 214V42Z" fill={accentColor} />
       <path
-        d="M85 150V66H106L128 106L150 66H171V150H150V102L128 139L106 102V150H85Z"
-        fill={bgColor}
+        d="M70 16H186L240 70V186L186 240H70L16 186V70L70 16Z"
+        fill={bg}
+        stroke={accent}
+        strokeWidth="14"
+        strokeLinejoin="miter"
+      />
+      <path
+        d="M68 182V74H97L125 115L108 140L95 121V182H68Z"
+        fill="var(--text-main, #EAE7DF)"
+      />
+      <path
+        d="M188 110V182H161V149L188 110Z"
+        fill="var(--text-main, #EAE7DF)"
+      />
+      <path
+        d="M159 74H188V98L128 182L108 152L159 74Z"
+        fill={accent}
       />
     </svg>
   );

@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.4.0] — 2026-12-26
+- **Original Logo Restored:** Restored the original octagonal architectural MLocker logo across Web/Desktop (\BrandMark\, \icon.svg\, \avicon.ico\), Electron (\.ico\/\.png\), Browser Extension, Android Compose & launcher drawables, and docs assets.
+
 ## [3.3.0] — 2026-12-26
 - **Expanded Achievements & Shareable Badges:** Expanded achievements from 7 to 18 across all 6 categories, ratings, favorites, and total hours with Bronze/Silver/Gold/Legend tiers, progress bars, and **Share Badge** PNG card downloads (parity on Android).
 

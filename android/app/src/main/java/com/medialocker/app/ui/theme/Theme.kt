@@ -56,8 +56,8 @@ data class MLockerPalette(
 )
 
 /**
- * Dynamic Bookmark M logo for MLocker v2.0.
- * Automatically adapts its ribbon and cutout color to the active palette.
+ * Original architectural octagonal archival mark for MLocker.
+ * Adapts its accent and frame colors dynamically to the active palette.
  */
 @Composable
 fun MLockerBookmarkLogo(
@@ -65,40 +65,55 @@ fun MLockerBookmarkLogo(
     accentColor: Color = MLockerColors.Accent,
     bgColor: Color = MLockerColors.BgNav,
 ) {
+    val textColor = MLockerColors.TextMain
     Canvas(modifier = modifier) {
         val sx = size.width / 256f
         val sy = size.height / 256f
-        drawRoundRect(
-            color = bgColor,
-            topLeft = Offset(8f * sx, 8f * sy),
-            size = Size(240f * sx, 240f * sy),
-            cornerRadius = CornerRadius(56f * sx, 56f * sy),
+        val octagon = Path().apply {
+            moveTo(70f * sx, 16f * sy)
+            lineTo(186f * sx, 16f * sy)
+            lineTo(240f * sx, 70f * sy)
+            lineTo(240f * sx, 186f * sy)
+            lineTo(186f * sx, 240f * sy)
+            lineTo(70f * sx, 240f * sy)
+            lineTo(16f * sx, 186f * sy)
+            lineTo(16f * sx, 70f * sy)
+            close()
+        }
+        drawPath(octagon, color = bgColor)
+        drawPath(
+            octagon,
+            color = accentColor,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 14f * minOf(sx, sy)),
         )
-        val bookmark = Path().apply {
-            moveTo(68f * sx, 42f * sy)
-            lineTo(188f * sx, 42f * sy)
-            lineTo(188f * sx, 214f * sy)
-            lineTo(128f * sx, 172f * sy)
-            lineTo(68f * sx, 214f * sy)
+        val leftStroke = Path().apply {
+            moveTo(68f * sx, 182f * sy)
+            lineTo(68f * sx, 74f * sy)
+            lineTo(97f * sx, 74f * sy)
+            lineTo(125f * sx, 115f * sy)
+            lineTo(108f * sx, 140f * sy)
+            lineTo(95f * sx, 121f * sy)
+            lineTo(95f * sx, 182f * sy)
             close()
         }
-        drawPath(bookmark, color = accentColor)
-        val letterM = Path().apply {
-            moveTo(85f * sx, 150f * sy)
-            lineTo(85f * sx, 66f * sy)
-            lineTo(106f * sx, 66f * sy)
-            lineTo(128f * sx, 106f * sy)
-            lineTo(150f * sx, 66f * sy)
-            lineTo(171f * sx, 66f * sy)
-            lineTo(171f * sx, 150f * sy)
-            lineTo(150f * sx, 150f * sy)
-            lineTo(150f * sx, 102f * sy)
-            lineTo(128f * sx, 139f * sy)
-            lineTo(106f * sx, 102f * sy)
-            lineTo(106f * sx, 150f * sy)
+        drawPath(leftStroke, color = textColor)
+        val rightLeg = Path().apply {
+            moveTo(188f * sx, 110f * sy)
+            lineTo(188f * sx, 182f * sy)
+            lineTo(161f * sx, 182f * sy)
+            lineTo(161f * sx, 149f * sy)
             close()
         }
-        drawPath(letterM, color = bgColor)
+        drawPath(rightLeg, color = textColor)
+        val diagStroke = Path().apply {
+            moveTo(159f * sx, 74f * sy)
+            lineTo(188f * sx, 74f * sy)
+            lineTo(188f * sx, 98f * sy)
+            lineTo(128f * sx, 182f * sy)
+            lineTo(108f * sx, 152f * sy)
+            close()
+        }
+        drawPath(diagStroke, color = accentColor)
     }
 }
 
