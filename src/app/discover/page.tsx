@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Compass, Sparkles, Send } from "lucide-react";
+import Image from "next/image";
+import { Compass, Sparkles, Send, Film } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
+import { usePosterFallback } from "@/lib/use-poster-fallback";
 import { useToast } from "@/components/Toast";
+import { getCategoryColor } from "@/lib/domain/themes";
 
 interface DiscoveryModeMeta {
   id: string;
@@ -18,11 +21,55 @@ interface DiscoveryItemResult {
   id?: string;
   title: string;
   mediaType: string;
+  posterUrl?: string | null;
   year?: number | null;
   rating?: number | null;
   estimatedHours: number;
   reason: string;
   inLibrary: boolean;
+}
+
+function DiscoverPoster({ item }: { item: DiscoveryItemResult }) {
+  const poster = usePosterFallback(item.id ?? "none", item.posterUrl ?? null);
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: "68px",
+        height: "102px",
+        borderRadius: "6px",
+        overflow: "hidden",
+        flexShrink: 0,
+        background: "var(--bg-elevated)",
+        border: "1px solid var(--border-subtle)",
+      }}
+    >
+      {poster.src ? (
+        <Image
+          key={poster.src}
+          src={poster.src}
+          alt={item.title}
+          fill
+          sizes="68px"
+          style={{ objectFit: "cover" }}
+          onError={poster.onError}
+        />
+      ) : (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "var(--text-muted)",
+          }}
+        >
+          <Film size={20} />
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface AssistantAnswer {
@@ -124,26 +171,37 @@ export default function DiscoverPage() {
           No matches for this mode and filter yet. Add or rate a few titles to unlock stronger picks.
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "14px", marginBottom: "28px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "14px", marginBottom: "28px" }}>
           {data?.results.map((item, idx) => (
-            <div key={`${item.id ?? item.title}-${idx}`} className="surface-card" style={{ padding: "14px", display: "flex", flexDirection: "column", gap: "6px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
-                <strong style={{ color: "var(--text-main)", fontSize: "0.95rem" }}>{item.title}</strong>
-                <span style={{ fontSize: "0.72rem", color: "var(--accent)", textTransform: "capitalize" }}>{item.mediaType}</span>
+            <div
+              key={`${item.id ?? item.title}-${idx}`}
+              className="surface-card"
+              style={{ padding: "12px", display: "flex", flexDirection: "row", gap: "12px", alignItems: "stretch" }}
+            >
+              <DiscoverPoster item={item} />
+              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "5px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "flex-start" }}>
+                  <strong style={{ color: "var(--text-main)", fontSize: "0.94rem", lineHeight: 1.25 }}>{item.title}</strong>
+                  <span style={{ fontSize: "0.7rem", color: getCategoryColor(item.mediaType), textTransform: "capitalize", flexShrink: 0, fontFamily: "var(--font-mono)" }}>
+                    {item.mediaType}
+                  </span>
+                </div>
+                <span style={{ fontSize: "0.79rem", color: "var(--text-secondary)", lineHeight: 1.35 }}>{item.reason}</span>
+                <span style={{ fontSize: "0.73rem", color: "var(--text-muted)" }}>
+                  ~{item.estimatedHours}h {item.rating ? `· ${item.rating}/10` : ""} {item.inLibrary ? "· In library" : "· Cross-medium pick"}
+                </span>
+                <div style={{ marginTop: "auto", paddingTop: "4px" }}>
+                  {item.id ? (
+                    <Link href={`/media/${item.id}`} className="btn-secondary btn-sm" style={{ display: "inline-flex" }}>
+                      Open Title
+                    </Link>
+                  ) : (
+                    <Link href={`/search?q=${encodeURIComponent(item.title)}`} className="btn-secondary btn-sm" style={{ display: "inline-flex" }}>
+                      Search &amp; Add
+                    </Link>
+                  )}
+                </div>
               </div>
-              <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>{item.reason}</span>
-              <span style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
-                ~{item.estimatedHours}h {item.rating ? `· ${item.rating}/10` : ""} {item.inLibrary ? "· In library" : "· Cross-medium pick"}
-              </span>
-              {item.id ? (
-                <Link href={`/media/${item.id}`} className="btn-secondary btn-sm" style={{ alignSelf: "flex-start", marginTop: "4px" }}>
-                  Open Title
-                </Link>
-              ) : (
-                <Link href={`/search?q=${encodeURIComponent(item.title)}`} className="btn-secondary btn-sm" style={{ alignSelf: "flex-start", marginTop: "4px" }}>
-                  Search & Add
-                </Link>
-              )}
             </div>
           ))}
         </div>

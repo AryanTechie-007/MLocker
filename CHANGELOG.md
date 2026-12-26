@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.5.0] — 2026-12-26
+- **Discover Card Posters:** Added cached, self-healing poster thumbnails to **Discover** cards on Desktop/Web (\usePosterFallback\ + category colors) and Android (\MediaPoster\ thumbnails in \ExploreScreen\).
+
 ## [3.4.0] — 2026-12-26
 - **Original Logo Restored:** Restored the original octagonal architectural MLocker logo across Web/Desktop (\BrandMark\, \icon.svg\, \avicon.ico\), Electron (\.ico\/\.png\), Browser Extension, Android Compose & launcher drawables, and docs assets.
 

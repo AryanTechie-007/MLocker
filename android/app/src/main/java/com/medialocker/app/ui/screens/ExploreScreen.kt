@@ -251,6 +251,7 @@ private fun DiscoverTabContent(
     var seed by remember { mutableIntStateOf(1) }
     var assistantQuery by remember { mutableStateOf("") }
     var assistantResult by remember { mutableStateOf<Pair<String, List<DiscoveryResult>>?>(null) }
+    val posterById = remember(allMedia) { allMedia.associate { it.id to it.posterUrl } }
 
     val results = remember(allMedia, mode, query, seed) {
         EcosystemEngine.runDiscovery(allMedia, mode, query, seed)
@@ -309,7 +310,7 @@ private fun DiscoverTabContent(
             }
         } else {
             items(results, key = { "${it.mediaId ?: "ext"}-${it.mediaType}-${it.title}" }) { rec ->
-                DiscoveryCard(rec = rec, onOpenMedia = onOpenMedia)
+                DiscoveryCard(rec = rec, posterUrl = rec.mediaId?.let { posterById[it] }, onOpenMedia = onOpenMedia)
             }
         }
 
@@ -349,7 +350,7 @@ private fun DiscoverTabContent(
                     assistantResult?.let { (answer, hits) ->
                         Text(answer, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         for (hit in hits) {
-                            DiscoveryCard(rec = hit, onOpenMedia = onOpenMedia)
+                            DiscoveryCard(rec = hit, posterUrl = hit.mediaId?.let { posterById[it] }, onOpenMedia = onOpenMedia)
                         }
                     }
                 }
@@ -359,24 +360,32 @@ private fun DiscoverTabContent(
 }
 
 @Composable
-private fun DiscoveryCard(rec: DiscoveryResult, onOpenMedia: (String) -> Unit) {
+private fun DiscoveryCard(
+    rec: DiscoveryResult,
+    posterUrl: String? = null,
+    onOpenMedia: (String) -> Unit,
+) {
     SurfaceCard(
         elevated = rec.mediaId != null,
         onClick = rec.mediaId?.let { id -> { onOpenMedia(id) } },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            MediaPoster(
+                posterUrl = posterUrl,
+                title = rec.title,
+                modifier = Modifier.width(48.dp).aspectRatio(2f / 3f),
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(rec.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Text(rec.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
             }
-            Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(MediaType.fromWire(rec.mediaType).label, color = MLockerColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(MediaType.fromWire(rec.mediaType).label, color = categoryColor(rec.mediaType), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 val meta = rec.rating?.let { "★ $it" } ?: "~${rec.estimatedHours}h"
                 Text(meta, color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp)
             }
