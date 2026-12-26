@@ -18,7 +18,7 @@ All AI agents and developers contributing to this codebase must adhere strictly 
 
 ## 1. Core Principles & Project Decisions
 
-1. **Dual Target (Web & Desktop):** MLocker delivers a unified user experience across web browsers and native desktop environments.
+1. **Unified Multi-Platform Parity (Desktop/Web & Android):** Unless the user explicitly specifies a single platform, every user-facing feature, UI setting, fix, and milestone moves Desktop/Web (`src/`, `electron/`) and the Android companion (`android/`) together in sync within the same version. If a capability is genuinely platform-specific (e.g., Electron system tray, Discord RPC, or Android camera QR), explicitly note the platform limitation and keep the opposite platform's UI honest/consistent.
 2. **Local-First & Offline Resilience:** Desktop must remain fully usable offline with primary local SQLite storage.
 3. **No Raw DB Syncing:** Never synchronise binary SQLite database files directly across devices or cloud storage. All synchronisation occurs via validated JSON change sets over authenticated APIs.
 4. **Automatic Tracking with Explicit Permission:** Activity tracking on supported user-configured domains is automatic, but activates **only** after explicit user opt-in and permission.
@@ -117,6 +117,7 @@ MLocker/
    - `npm run lint` (Zero lint violations)
    - `npm test` (All unit and integration tests passing)
    - `npm run build` (Next.js production build succeeds)
+   - When changing `android/`, also keep Kotlin/Compose parity checks in mind and verify the `Android Build & Unit Tests` CI job passes before tagging/releasing.
 2. **Domain Logic Testing:** All calculation logic (session rollups, sync merges, Zod validators) must be covered with comprehensive unit tests.
 3. **Security Audit Verification:** Verify tenant isolation and IDOR protections with negative test cases (requesting other users' resources).
 4. **Always Bump, Push & Ship (Release Mandate):** After completing and verifying any codebase change (unless the user explicitly asks to keep changes local, draft-only, or unshipped), automatically bump the release version, commit and push to `main`, wait for CI to pass, download the CI-built Android APK, tag `v<version>`, and publish the GitHub Release with all 6 assets. Load `.agents/skills/mlocker-release-ship/SKILL.md` for the exact checklist and commands.
