@@ -124,6 +124,9 @@ fun HomeScreen(
     val inProgress = remember(allMedia) {
         allMedia.filter { it.status == MediaStatus.IN_PROGRESS.wire }
     }
+    val nonGameInProgress = remember(inProgress) {
+        inProgress.filter { MediaType.fromWire(it.mediaType) != MediaType.GAME }
+    }
     val sourcesByMedia = remember(allSources) {
         allSources.groupBy { it.userMediaId }
     }
@@ -131,6 +134,9 @@ fun HomeScreen(
         allMedia.count { it.status == MediaStatus.COMPLETED.wire }
     }
     val recent = remember(allMedia) { allMedia.take(10) }
+    val nonGameRecent = remember(recent) {
+        recent.filter { MediaType.fromWire(it.mediaType) != MediaType.GAME }
+    }
     val totalActiveSeconds = remember(sealedSessions) {
         sealedSessions.sumOf { it.activeSeconds }
     }
@@ -201,12 +207,6 @@ fun HomeScreen(
         }
 
         // Featured Spotlight Hero (editorial split with blurred poster wash; excludes games)
-        val nonGameInProgress = remember(inProgress) {
-            inProgress.filter { MediaType.fromWire(it.mediaType) != MediaType.GAME }
-        }
-        val nonGameRecent = remember(recent) {
-            recent.filter { MediaType.fromWire(it.mediaType) != MediaType.GAME }
-        }
         val spotlightSlides = (if (nonGameInProgress.isNotEmpty()) nonGameInProgress else nonGameRecent).take(6)
         if (spotlightSlides.isNotEmpty()) {
             item {

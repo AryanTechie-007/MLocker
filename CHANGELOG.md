@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.6.1] — 2026-12-26
+- **Android Compose Fix:** Moved \emember(...)\ filters for non-game Spotlight slides out of \LazyListScope\ into \HomeScreen\ composable scope so Android builds cleanly.
+
 ## [3.6.0] — 2026-12-26
 - **Spotlight Hero Excludes Games:** Filtered games out of the top Spotlight Hero carousel on both Desktop/Web and Android so only movies, TV shows, anime, manga, and books appear there (since games cannot be launched via MLocker yet). Games remain visible everywhere else. Also fixed React 19 ESLint checks in appearance panels and allowlisted \open-in-app-browser\ in preload channel tests.
 
