@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.7.1] — 2026-12-26
+- **Full Glassmorphism Mode & Readable Text Colors:** Added a **Full Glassmorphism Mode** toggle in Settings → Customization (automatically enabled when uploading a custom background image) that moves the sidebar, mobile bars, Spotlight Hero, detail hero, cards, inputs, selects, buttons, stats strip, Command Palette, bulk bar, and dialogs onto cohesive frosted smoked/pearl glass with specular rims and contrast vignette. Added **Readable Text Color** presets (**Theme Default**, **Crisp Light**, **Crisp Dark**, **Custom** hex picker with automatic dark/light glass polarity matching), live readability preview card, and flash-free boot hydration.
+
 ## [3.7.0] — 2026-12-26
 - **Search & Add Poster Visibility Fix:** Fixed invisible poster images on Search & Add results and Trending Movies (previously stuck at `opacity: 0` because `data-loaded="true"` was missing) and switched `.media-card-poster-img` to default visible with fade-in only while `data-loaded="false"`. Added `SearchPosterImage` with local `/api/posters` caching and direct-URL fallback.
 - **Immediate Boot Caching:** Removed the 1.5s startup delay and permanent cleared flag in `AppShell` so `POST /api/posters` immediately caches every library and trending movie poster on app boot; removed the 250-item cap on Android startup Coil prefetch.

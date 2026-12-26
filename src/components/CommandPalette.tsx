@@ -104,12 +104,10 @@ export default function CommandPalette() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="surface-card"
+        className="surface-elevated"
         style={{
           width: "100%",
           maxWidth: "560px",
-          background: "var(--bg-elevated)",
-          border: "1px solid var(--divider)",
           borderRadius: "10px",
           overflow: "hidden",
           boxShadow: "0 20px 60px rgba(0,0,0,0.45)",

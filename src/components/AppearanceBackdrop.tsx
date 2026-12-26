@@ -7,6 +7,7 @@ import {
   applyAppearanceToDocument,
   loadAppearanceSettings,
   loadBackdropImageDataUrl,
+  resolveAppearanceTextColors,
   resolveTintColor,
   type AppearanceSettings,
 } from "@/lib/appearance";
@@ -47,6 +48,7 @@ export default function AppearanceBackdrop() {
   const blurPx = (settings.frost * 0.16).toFixed(1);
   const satPct = Math.round(settings.saturation * 1.8);
   const tintOpacity = (settings.tint / 100).toFixed(2);
+  const isLightGlass = resolveAppearanceTextColors(settings).polarity === "light";
 
   return (
     <div className="mlocker-backdrop-root" aria-hidden="true">
@@ -63,10 +65,22 @@ export default function AppearanceBackdrop() {
       <div
         className="mlocker-backdrop-tint"
         style={{
-          background: tintColor ?? "var(--bg-primary)",
-          opacity: hasImage ? Number(tintOpacity) * 0.72 : Number(tintOpacity) * 0.42,
+          background: tintColor ?? (isLightGlass ? "#F8FAFC" : "#0B0D14"),
+          opacity: hasImage
+            ? Number(tintOpacity) * (settings.glassmorphism ? 0.48 : 0.68)
+            : Number(tintOpacity) * 0.42,
         }}
       />
+      {hasImage && settings.glassmorphism && (
+        <div
+          className="mlocker-backdrop-vignette"
+          style={{
+            background: isLightGlass
+              ? "radial-gradient(ellipse at 50% 20%, rgba(255,255,255,0.18) 0%, rgba(241,245,249,0.42) 100%)"
+              : "radial-gradient(ellipse at 50% 20%, rgba(8,10,16,0.16) 0%, rgba(8,10,16,0.52) 100%)",
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -11,9 +11,11 @@ import {
   clearBackdropImageDataUrl,
   loadAppearanceSettings,
   readImageFileAsDataUrl,
+  resolveAppearanceTextColors,
   saveAppearanceSettings,
   saveBackdropImageDataUrl,
   type AppearanceSettings,
+  type AppearanceTextColorMode,
 } from "@/lib/appearance";
 import { useToast } from "@/components/Toast";
 
@@ -59,8 +61,16 @@ export default function BackgroundGlassPanel() {
     try {
       const dataUrl = await readImageFileAsDataUrl(file);
       await saveBackdropImageDataUrl(dataUrl);
-      update({ hasImage: true, imageName: file.name });
-      showToast("Background image updated", "success");
+      const enableGlass = true;
+      const nextTextMode: AppearanceTextColorMode =
+        settings.textColorMode === "theme" ? "light" : settings.textColorMode;
+      update({
+        hasImage: true,
+        imageName: file.name,
+        glassmorphism: enableGlass,
+        textColorMode: nextTextMode,
+      });
+      showToast("Background updated — Glassmorphism & readable text enabled", "success");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Could not load image", "error");
     }
@@ -80,6 +90,19 @@ export default function BackgroundGlassPanel() {
     showToast("Background & glass reset to defaults", "info");
   };
 
+  const previewText = resolveAppearanceTextColors(settings);
+  const previewSurfaceBg =
+    previewText.polarity === "light" ? "rgba(248, 250, 252, 0.72)" : "rgba(14, 16, 22, 0.56)";
+  const previewSurfaceBorder =
+    previewText.polarity === "light" ? "rgba(15, 23, 42, 0.16)" : "rgba(255, 255, 255, 0.16)";
+
+  const textPresets: Array<{ id: AppearanceTextColorMode; label: string; desc: string }> = [
+    { id: "theme", label: "Theme Default", desc: "Use palette text" },
+    { id: "light", label: "Crisp Light", desc: "White text · smoked glass" },
+    { id: "dark", label: "Crisp Dark", desc: "Ink text · pearl glass" },
+    { id: "custom", label: "Custom", desc: "Pick any color" },
+  ];
+
   const sliders: Array<{
     key: "frost" | "tint" | "saturation" | "surfaceWash";
     label: string;
@@ -88,7 +111,7 @@ export default function BackgroundGlassPanel() {
     { key: "frost", label: "Frost", desc: "How blurred the picture behind the glass is. At the far left the glass is clear." },
     { key: "tint", label: "Tint", desc: "How much of the background color lies over the picture." },
     { key: "saturation", label: "Colour saturation", desc: "How vivid the colours seen through the glass are." },
-    { key: "surfaceWash", label: "Surface wash", desc: "How strongly the app's own surfaces cover the glass." },
+    { key: "surfaceWash", label: "Surface wash", desc: "How strongly the frosted glass tints behind cards and the sidebar." },
   ];
 
   return (
@@ -149,6 +172,105 @@ export default function BackgroundGlassPanel() {
               <Trash2 size={13} /> Clear
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Glassmorphism Mode & Readable Text Color */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px",
+          padding: "12px",
+          borderRadius: "var(--radius-control)",
+          background: "var(--bg-card)",
+          border: "1px solid var(--border-subtle)",
+        }}
+      >
+        <label style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "12px", cursor: "pointer" }}>
+          <div>
+            <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-primary)" }}>
+              Full Glassmorphism Mode
+            </div>
+            <div style={{ fontSize: "0.74rem", color: "var(--text-secondary)", marginTop: "2px" }}>
+              Move the sidebar, spotlight hero, cards, inputs, buttons, stats strip, and dialogs onto unified frosted glass.
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.glassmorphism}
+            onChange={(e) => update({ glassmorphism: e.target.checked })}
+            aria-label="Enable full glassmorphism mode"
+            style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px", flexShrink: 0 }}
+          />
+        </label>
+
+        <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "10px", display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>
+              Readable text color
+            </span>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.74rem", color: "var(--text-secondary)", cursor: "pointer" }}>
+              Custom:
+              <input
+                type="color"
+                value={settings.customTextHex}
+                onChange={(e) => update({ textColorMode: "custom", customTextHex: e.target.value.toUpperCase() })}
+                aria-label="Custom readable text color"
+                style={{ width: "26px", height: "22px", padding: "1px", borderRadius: "4px", border: "1px solid var(--border-subtle)", background: "transparent", cursor: "pointer" }}
+              />
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem" }}>{settings.customTextHex}</span>
+            </label>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: "8px" }}>
+            {textPresets.map((preset) => {
+              const active = settings.textColorMode === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => update({ textColorMode: preset.id })}
+                  style={{
+                    textAlign: "left",
+                    padding: "8px 10px",
+                    borderRadius: "var(--radius-control)",
+                    border: active ? "1px solid var(--accent)" : "1px solid var(--border-subtle)",
+                    background: active ? "var(--accent-soft)" : "transparent",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-primary)" }}>{preset.label}</div>
+                  <div style={{ fontSize: "0.69rem", color: "var(--text-muted)" }}>{preset.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Live readability preview */}
+          <div
+            aria-label="Text readability preview"
+            style={{
+              padding: "10px 12px",
+              borderRadius: "8px",
+              background: previewSurfaceBg,
+              border: `1px solid ${previewSurfaceBorder}`,
+              backdropFilter: "blur(12px)",
+              display: "flex",
+              flexDirection: "column",
+              gap: "2px",
+            }}
+          >
+            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: previewText.override?.primary ?? "var(--text-primary)" }}>
+              Preview Heading — Crisp &amp; Readable
+            </div>
+            <div style={{ fontSize: "0.76rem", color: previewText.override?.secondary ?? "var(--text-secondary)" }}>
+              Secondary subtitle and metadata stay easy to read over your wallpaper.
+            </div>
+            <div style={{ fontSize: "0.7rem", color: previewText.override?.muted ?? "var(--text-muted)" }}>
+              Muted hint · Polarity: {previewText.polarity === "light" ? "Light glass (dark ink)" : "Smoked dark glass (light ink)"}
+            </div>
+          </div>
         </div>
       </div>
 
