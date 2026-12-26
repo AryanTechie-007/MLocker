@@ -99,6 +99,17 @@ export async function POST(req: Request) {
       return notFoundResponse("Media item not found");
     }
 
+    // Completed titles must never be automatically tracked or timed.
+    if (media.status === "completed") {
+      return NextResponse.json(
+        {
+          error: "Completed titles are not tracked. Change the title's status first if you want to track it again.",
+          code: "TITLE_COMPLETED",
+        },
+        { status: 403 }
+      );
+    }
+
     // If sourceId provided, verify it belongs to this media
     if (data.sourceId) {
       const source = await prisma.mediaSource.findFirst({

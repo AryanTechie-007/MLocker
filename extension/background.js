@@ -178,6 +178,11 @@ async function flushPendingSessions(cfg, force = false) {
         await setConfig({ trackingEnabled: false, pendingSessions: [], appOffline: false });
         return { cfg: await getConfig(), reachable: true };
       }
+      if (r.status === 403 && r.body?.code === "TITLE_COMPLETED") {
+        // Drop queued offline session for a completed title so it is never logged.
+        remaining.shift();
+        continue;
+      }
       // 5xx or transient server error: keep remaining items queued.
       throw new HttpError(r.status, r.body);
     } catch (err) {
@@ -240,6 +245,10 @@ async function promoteOfflineCurrent(cfg, current, force = false) {
     if (r.status === 403 && r.body?.code === "TRACKING_DISABLED") {
       await setConfig({ trackingEnabled: false, appOffline: false });
       return { cfg: await getConfig(), current: null, attempted: true };
+    }
+    if (r.status === 403 && r.body?.code === "TITLE_COMPLETED") {
+      const refreshed = await refreshSources(cfg).catch(() => cfg);
+      return { cfg: refreshed, current: null, attempted: true };
     }
     if (r.status === 404) {
       const refreshed = await refreshSources(cfg).catch(() => cfg);
@@ -306,6 +315,9 @@ async function runOnlineActions(cfg, current, actions) {
           await setConfig({ appOffline: false, lastError: null });
         } else if (r.status === 403 && r.body?.code === "TRACKING_DISABLED") {
           await setConfig({ trackingEnabled: false, appOffline: false });
+          current = null;
+        } else if (r.status === 403 && r.body?.code === "TITLE_COMPLETED") {
+          await refreshSources(cfg).catch(() => {});
           current = null;
         } else if (r.status === 404) {
           await refreshSources(cfg).catch(() => {});
@@ -481,6 +493,19 @@ async function evaluate({ forceSync = false, sourcesMaxAgeMs = SOURCES_TTL_MS } 
   }
 
   const { obs, picked, url, tabTitle } = await observe(cfg);
+
+  // If the title being tracked disappeared from freshly synced sources (e.g. marked
+  // completed or dropped), stop the session immediately instead of keeping it lingering.
+  if (
+    current &&
+    !current.offline &&
+    cfg.sourcesFetchedAt > 0 &&
+    !cfg.appOffline &&
+    !cfg.sources.some((s) => s.userMediaId === current.userMediaId)
+  ) {
+    await runOnlineActions(cfg, current, [{ type: "event", event: "STOP", durationSeconds: 0 }]).catch(() => {});
+    current = null;
+  }
 
   try {
     if (current && current.offline) {

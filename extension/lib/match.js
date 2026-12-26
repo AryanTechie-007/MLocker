@@ -75,6 +75,12 @@ function titleMatchesTab(candidateTitle, normalizedTabTitle) {
   return norm.length;
 }
 
+/** True unless a title is explicitly completed or dropped. */
+export function isTrackableItem(item) {
+  if (!item || typeof item !== "object") return false;
+  return item.status !== "completed" && item.status !== "dropped";
+}
+
 /**
  * Picks the best matching library title for an active tab's title (used both
  * to disambiguate multiple sources on one site and to pre-select a title when
@@ -87,6 +93,7 @@ export function matchTitleInList(tabTitle, items) {
   let bestLength = 0;
   const winners = new Map();
   for (const item of items) {
+    if (!isTrackableItem(item)) continue;
     const score = titleMatchesTab(item.title, normalizedTab);
     if (score <= 0) continue;
     if (score > bestLength) {
@@ -112,7 +119,7 @@ export function matchTitleInList(tabTitle, items) {
 export function pickSource(url, sources, choices = {}, tabTitle = "") {
   const host = hostOf(url);
   if (!host) return null;
-  const candidates = sources.filter((s) => domainMatches(host, s.domain));
+  const candidates = sources.filter((s) => isTrackableItem(s) && domainMatches(host, s.domain));
   if (candidates.length === 0) return null;
 
   const titles = new Map();
@@ -157,6 +164,7 @@ export function pickSource(url, sources, choices = {}, tabTitle = "") {
 export function originPatterns(sources) {
   const out = new Set();
   for (const s of sources) {
+    if (!isTrackableItem(s)) continue;
     const d = (s.domain || "").toLowerCase();
     if (!d || !/^[a-z0-9.-]+$/.test(d) || !d.includes(".")) continue;
     out.add(`*://${d}/*`);

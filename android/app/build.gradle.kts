@@ -14,8 +14,8 @@ android {
         applicationId = "com.medialocker.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "3.8.0"
+        versionCode = 35
+        versionName = "3.8.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

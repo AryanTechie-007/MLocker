@@ -2,6 +2,12 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.8.1] — 2026-12-27
+- **Completed Titles Never Tracked (Desktop/Web, Extension & Android):** Fixed a bug where exiting a title on a shared streaming/reading site (e.g. `netflix.com`) could fall back to tracking a previously completed title saved on that domain.
+  - **Backend / Desktop:** `GET /api/extension/sources` now excludes both `completed` and `dropped` titles/sources; `POST /api/sessions` (timed sessions only — manual logging remains allowed) and `POST /api/sessions/offline` return `403 TITLE_COMPLETED`; `POST /api/sessions/heartbeat` and `PATCH /api/media/[id]` immediately seal open sessions without crediting extra time when a title becomes `completed`; `ActiveSessionTracker` disables starting a timer on completed titles.
+  - **Browser Extension:** `match.js` filters out `completed` and `dropped` entries in `pickSource`, `matchTitleInList`, and `originPatterns`; `background.js` handles `TITLE_COMPLETED` cleanly and immediately closes any active/paused session whose title disappears from freshly synced sources.
+  - **Android:** `ReaderTrackingRules.isTrackableMediaStatus` excludes `completed` and `dropped` titles across Share-to-MLocker, App Usage picker, `ReaderScreen`, and `DetailScreen`, and `MediaRepository` rejects `startSession` / auto-seals open sessions on `completed` titles.
+
 ## [3.8.0] — 2026-12-26
 - **Android Full Customization & Poster Cache Parity:** Brought the Android companion up to full feature parity with Desktop/Web — multiple saved named custom themes (Name, Background, Sidebar/Nav, Card, Accent, Text, live preview, edit & delete), local wallpaper picker (stored privately in app storage, 15 MB cap), **16 tint swatches** + custom tint hex, **Frost / Tint / Colour saturation / Surface wash** sliders, **Full Glassmorphism Mode** across bars/hero/cards/screens, **Readable text color** presets (**Theme**, **Light**, **Dark**, **Custom** with auto polarity & preview card), and **Poster Cache & Diagnostics** (stats, **Cache All**, **Clear Non-Library**, **Clear All**, **Refresh**).
 

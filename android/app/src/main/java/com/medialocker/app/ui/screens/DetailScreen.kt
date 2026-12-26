@@ -404,6 +404,12 @@ fun DetailScreen(
                                 Text("Save", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
+                    } else if (item.status == MediaStatus.COMPLETED.wire) {
+                        Text(
+                            "Marked Completed — automatic tracking is off. Change status to track again, or log a manual session.",
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
                     } else {
                         Button(
                             onClick = { onStartSession(item.id, sources.firstOrNull()?.id) },

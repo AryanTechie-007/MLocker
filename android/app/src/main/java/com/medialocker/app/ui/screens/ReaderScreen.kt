@@ -61,7 +61,7 @@ fun ReaderScreen(
     initialUrl: String,
     trackingSettings: TrackingSettingsState,
     onHeartbeat: (sessionId: String, isFocused: Boolean) -> Unit,
-    onStartReaderSession: suspend (mediaId: String, sourceId: String?) -> String,
+    onStartReaderSession: suspend (mediaId: String, sourceId: String?) -> String?,
     onStopReaderSession: (sessionId: String, discard: Boolean) -> Unit,
     onIncrementProgress: (mediaId: String) -> Unit,
     onUpdateSourceUrl: (sourceId: String, newUrl: String) -> Unit,
@@ -118,9 +118,11 @@ fun ReaderScreen(
         ReaderTrackingRules.isSameRegisteredDomain(currentUrl, expectedDomain)
     }
 
-    // Start dedicated session when entering ReaderScreen
-    LaunchedEffect(item.id, source?.id) {
-        if (sessionId == null) {
+    val isCompletedTitle = !ReaderTrackingRules.isTrackableMediaStatus(item.status) && item.status == "completed"
+
+    // Start dedicated session when entering ReaderScreen (never for completed titles)
+    LaunchedEffect(item.id, source?.id, isCompletedTitle) {
+        if (!isCompletedTitle && sessionId == null) {
             sessionId = onStartReaderSession(item.id, source?.id)
         }
     }
@@ -211,12 +213,14 @@ fun ReaderScreen(
     }
 
     val statusText = when {
+        isCompletedTitle -> "Completed · not tracking"
         userPaused -> "Paused"
         !onRegisteredDomain -> "Paused · off site"
         isIdle -> "Idle · paused"
         else -> "Reading"
     }
     val statusColor = when {
+        isCompletedTitle -> MLockerColors.TextMuted
         userPaused || !onRegisteredDomain || isIdle -> MLockerColors.StatusOnHold
         else -> MLockerColors.Accent
     }

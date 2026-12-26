@@ -1,14 +1,14 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v3.8.0 (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
+**Status:** Active — v3.8.1 (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
 **Product decisions:** Web + desktop; automatic activity tracking; local-first storage with optional cloud synchronisation.
 
 ---
 
 ## Current Project Position
 
-**Current position (v3.8.0, 2026-12-26):** Brought Android companion up to full customization and poster cache parity with Desktop/Web (saved custom themes, local wallpaper, 16 tint swatches, frost/tint/saturation/wash sliders, Full Glassmorphism Mode, readable text color presets, and dual clear cache controls). See [CHANGELOG.md](file:///CHANGELOG.md).
+**Current position (v3.8.1, 2026-12-27):** Blocked automatic/timed tracking for completed titles across Desktop/Web, Chromium & Firefox browser extensions, and Android (including auto-sealing open sessions when a title is marked completed). See [CHANGELOG.md](file:///CHANGELOG.md).
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -722,6 +722,6 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 
 ## 12. Next developer deliverable
 
-**Current position (v3.8.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
+**Current position (v3.8.1):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
 1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, or telemetry.
 2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.

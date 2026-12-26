@@ -13,6 +13,14 @@ object ReaderTrackingRules {
     private val URL_EXTRACT_REGEX = Regex("""https?://[^\s<>"'()\[\]{}]+""", RegexOption.IGNORE_CASE)
 
     /**
+     * Completed and dropped titles must never be automatically tracked.
+     */
+    fun isTrackableMediaStatus(status: String?): Boolean {
+        val norm = status?.trim()?.lowercase().orEmpty()
+        return norm != "completed" && norm != "dropped"
+    }
+
+    /**
      * Strict protocol check for the hardened in-app WebView and Share-to-MLocker.
      * Blocks javascript:, file:, content:, data:, intent:, market:, etc.
      */

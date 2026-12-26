@@ -30,13 +30,13 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Android Full Customization & Poster Cache Parity`,
+  `## Media Locker ${tagName} — Stop Tracking Completed Titles (All Platforms)`,
   "",
-  "### Highlights in v3.8.0:",
-  "- **Saved Custom Theme Builder (Android):** Multiple named custom themes with Background, Sidebar/Nav, Card, Accent, and Text colors, live preview strips, edit, and delete (parity with Desktop/Web).",
-  "- **Background Image & 16 Tint Swatches (Android):** Local wallpaper picker stored privately on-device (15 MB cap), 16 preset tint swatches + custom tint hex, and **Frost**, **Tint**, **Colour saturation**, and **Surface wash** sliders.",
-  "- **Full Glassmorphism Mode & Readable Text Colors (Android):** Toggle unified frosted smoked/pearl glass across bars, hero banner, cards, and screens (auto-enabled on wallpaper upload), with **Theme**, **Light**, **Dark**, and **Custom** readable text presets, automatic dark/light glass polarity, and a live preview card.",
-  "- **Poster Cache & Diagnostics (Android):** Total/Library/Non-Library cache breakdown with **Cache All**, **Clear Non-Library**, **Clear All**, and **Refresh** buttons powered by Coil's public `DiskCache` API.",
+  "### Highlights in v3.8.1:",
+  "- **No More Tracking Completed Titles:** Exiting a title on a shared site (such as `netflix.com`) can no longer fall back to tracking a previously completed title saved on that domain.",
+  "- **Desktop / Web:** `GET /api/extension/sources` now excludes both `completed` and `dropped` titles/sources. `POST /api/sessions` (timed sessions only — manual logging remains available) and `POST /api/sessions/offline` return `403 TITLE_COMPLETED`. `POST /api/sessions/heartbeat` and `PATCH /api/media/[id]` immediately seal open sessions without crediting extra time when a title is marked `completed`.",
+  "- **Chromium & Firefox Extensions:** `match.js` excludes `completed` and `dropped` titles in matching and origin permissions; `background.js` handles `TITLE_COMPLETED` cleanly and stops any active/paused session whose title disappears from freshly synced sources.",
+  "- **Android Companion:** Blocks automatic/timed tracking on `completed` titles across Share-to-MLocker, the App Usage picker, the in-app Reader, Detail timer, and `MediaRepository`, and auto-seals open sessions when a title becomes `completed`.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -92,7 +92,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Android Full Customization & Poster Cache Parity`,
+        name: `Media Locker ${tagName} — Stop Tracking Completed Titles (All Platforms)`,
         body: releaseNotes,
       }),
     });
@@ -106,7 +106,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Android Full Customization & Poster Cache Parity`,
+        name: `Media Locker ${tagName} — Stop Tracking Completed Titles (All Platforms)`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

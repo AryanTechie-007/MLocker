@@ -916,6 +916,7 @@ export default function MediaDetailPage({
           userMediaId={item.id}
           mediaTitle={item.title}
           mediaType={item.mediaType}
+          mediaStatus={item.status}
           sources={item.sources || []}
           onSessionComplete={handleActiveSessionComplete}
         />

@@ -65,8 +65,27 @@ export async function POST(req: Request) {
         progressEnd: current.progressEnd,
       };
 
-      // 2. Evaluate heartbeat using pure domain engine
-      const evalResult = evaluateHeartbeat(sessionState, payload, serverNow);
+      // 2. If the title was marked completed while a session was open, seal the
+      //    session immediately without crediting any further time.
+      const linkedMedia = await tx.userMedia.findFirst({
+        where: { id: current.userMediaId, userId },
+        select: { status: true },
+      });
+      const eventType = payload.eventType ?? "HEARTBEAT";
+      const isCompletedTitle = linkedMedia?.status === "completed";
+
+      // 3. Evaluate heartbeat using pure domain engine (or auto-seal if completed)
+      const evalResult =
+        isCompletedTitle && eventType !== "STOP" && eventType !== "DISCARD"
+          ? {
+              kind: "UPDATE" as const,
+              newActiveSeconds: current.activeSeconds,
+              newSequenceNumber: payload.sequenceNumber,
+              newStatus: "completed" as SessionStatus,
+              isSealed: true,
+              closeReason: "user_stop" as SessionCloseReason,
+            }
+          : evaluateHeartbeat(sessionState, payload, serverNow);
 
       if (evalResult.kind === "IDEMPOTENT_DUPLICATE") {
         return {

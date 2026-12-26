@@ -1227,8 +1227,11 @@ fun SettingsScreen(
             containerColor = MLockerColors.BgElevated,
             title = { Text("Track ${targetApp.label} for…", color = MLockerColors.TextMain) },
             text = {
+                val trackable = remember(allMedia) {
+                    allMedia.filter { ReaderTrackingRules.isTrackableMediaStatus(it.status) }
+                }
                 LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
-                    items(allMedia.take(40), key = { it.id }) { m ->
+                    items(trackable.take(40), key = { it.id }) { m ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

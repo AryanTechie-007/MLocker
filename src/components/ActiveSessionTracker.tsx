@@ -25,6 +25,7 @@ interface Props {
   userMediaId: string;
   mediaTitle?: string;
   mediaType?: string;
+  mediaStatus?: string;
   sources?: MediaSourceItem[];
   onSessionComplete?: (session: {
     id: string;
@@ -64,9 +65,11 @@ function formatTime(totalSeconds: number): string {
 
 export default function ActiveSessionTracker({
   userMediaId,
+  mediaStatus,
   sources = [],
   onSessionComplete,
 }: Props) {
+  const isCompletedTitle = mediaStatus === "completed";
   const { showToast } = useToast();
 
   const [session, setSession] = useState<ActivitySessionItem | null>(null);
@@ -324,6 +327,10 @@ export default function ActiveSessionTracker({
         showToast("Session tracking is turned off in Settings.", "info");
         return;
       }
+      if (err instanceof ApiError && err.code === "TITLE_COMPLETED") {
+        showToast("Completed titles are not tracked. Change the status first.", "info");
+        return;
+      }
       console.error("Start session error:", err);
       showToast(getErrorMessage(err, "Failed to start tracking session"), "error");
     } finally {
@@ -507,13 +514,19 @@ export default function ActiveSessionTracker({
           borderTop: "1px solid var(--border-subtle)",
         }}
       >
-        {trackingState === "idle" && trackingEnabled === false && (
+        {trackingState === "idle" && isCompletedTitle && (
+          <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", margin: 0 }}>
+            This title is marked Completed and is not automatically tracked. Change its status to resume tracking, or use Log Manual Session.
+          </p>
+        )}
+
+        {trackingState === "idle" && !isCompletedTitle && trackingEnabled === false && (
           <p style={{ fontSize: "0.82rem", color: "var(--text-secondary)", margin: 0 }}>
             Session tracking is turned off. Turn it on in Settings, or use Log Manual Session.
           </p>
         )}
 
-        {trackingState === "idle" && trackingEnabled !== false && (
+        {trackingState === "idle" && !isCompletedTitle && trackingEnabled !== false && (
           <>
             {sources.length > 0 && (
               <select

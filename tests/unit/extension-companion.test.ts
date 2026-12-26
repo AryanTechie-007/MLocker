@@ -53,6 +53,48 @@ describe("extension: URL matching", () => {
     expect(pickSource("https://evil-netflix.com/", sources)).toBeNull();
   });
 
+  it("never matches or requests origins for completed or dropped titles", () => {
+    const sources = [
+      src({
+        sourceId: "s-venom",
+        userMediaId: "m-venom",
+        title: "Venom: Let There Be Carnage",
+        url: "https://www.netflix.com/watch/81259829",
+        domain: "netflix.com",
+        status: "completed",
+      }),
+      src({
+        sourceId: "s-dropped",
+        userMediaId: "m-dropped",
+        title: "Dropped Show",
+        url: "https://www.crunchyroll.com/watch/123",
+        domain: "crunchyroll.com",
+        status: "dropped",
+      }),
+    ];
+
+    expect(pickSource("https://www.netflix.com/watch/999999", sources, { "netflix.com": "m-venom" }, "The Body - Netflix")).toBeNull();
+    expect(pickSource("https://www.netflix.com/watch/81259829", sources)).toBeNull();
+    expect(matchTitleInList("Venom: Let There Be Carnage - Netflix", sources)).toBeNull();
+    expect(originPatterns(sources)).toEqual([]);
+
+    const withActive = [
+      ...sources,
+      src({
+        sourceId: "s-body",
+        userMediaId: "m-body",
+        title: "The Body",
+        url: "https://www.netflix.com/watch/111111",
+        domain: "netflix.com",
+        status: "in_progress",
+      }),
+    ];
+    expect(pickSource("https://www.netflix.com/watch/111111", withActive, { "netflix.com": "m-venom" })).toMatchObject({
+      kind: "match",
+      source: { userMediaId: "m-body" },
+    });
+  });
+
   it("resolves several titles on one site by saved path, then by the user's choice", () => {
     const sources = [
       src({ sourceId: "a", userMediaId: "m1", title: "Dark", url: "https://www.netflix.com/title/80100172" }),

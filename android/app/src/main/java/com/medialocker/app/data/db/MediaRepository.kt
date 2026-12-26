@@ -165,6 +165,20 @@ class MediaRepository(
         db.withTransaction {
             dao.upsertMedia(stamped)
             recordOutbox(SyncEntity.USER_MEDIA, stamped.id, "upsert", stamped.updatedAtMs)
+            if (stamped.status == MediaStatus.COMPLETED.wire) {
+                val openForItem = dao.getActiveOrPausedSessions().filter { it.userMediaId == stamped.id }
+                for (old in openForItem) {
+                    val sealed = old.copy(
+                        status = "completed",
+                        closeReason = "user_stop",
+                        endedAtMs = old.lastHeartbeatAtMs ?: now,
+                        updatedAtMs = now,
+                        lastOriginDeviceId = null,
+                    )
+                    dao.upsertSession(sealed)
+                    recordOutbox(SyncEntity.ACTIVITY_SESSION, sealed.id, "upsert", now)
+                }
+            }
         }
         onLocalChange()
     }
@@ -212,6 +226,20 @@ class MediaRepository(
             }
             dao.upsertMedia(next)
             recordOutbox(SyncEntity.USER_MEDIA, next.id, "upsert", now)
+            if (next.status == MediaStatus.COMPLETED.wire) {
+                val openForItem = dao.getActiveOrPausedSessions().filter { it.userMediaId == next.id }
+                for (old in openForItem) {
+                    val sealed = old.copy(
+                        status = "completed",
+                        closeReason = "user_stop",
+                        endedAtMs = old.lastHeartbeatAtMs ?: now,
+                        updatedAtMs = now,
+                        lastOriginDeviceId = null,
+                    )
+                    dao.upsertSession(sealed)
+                    recordOutbox(SyncEntity.ACTIVITY_SESSION, sealed.id, "upsert", now)
+                }
+            }
         }
         onLocalChange()
     }
@@ -410,6 +438,10 @@ class MediaRepository(
     suspend fun startSession(mediaId: String, sourceId: String? = null): ActivitySessionEntity {
         val now = System.currentTimeMillis()
         return db.withTransaction {
+            val media = dao.getMediaById(mediaId)
+            if (media?.status == MediaStatus.COMPLETED.wire) {
+                throw IllegalStateException("Completed titles are not tracked.")
+            }
             // Seal any lingering active/paused session cleanly before starting a new one
             val open = dao.getActiveOrPausedSessions()
             for (old in open) {
@@ -447,6 +479,19 @@ class MediaRepository(
             val current = dao.getSessionById(sessionId) ?: return@withTransaction null
             if (current.status != "active") return@withTransaction current
             val now = System.currentTimeMillis()
+            val media = dao.getMediaById(current.userMediaId)
+            if (media?.status == MediaStatus.COMPLETED.wire) {
+                val sealed = current.copy(
+                    status = "completed",
+                    closeReason = "user_stop",
+                    endedAtMs = current.lastHeartbeatAtMs ?: now,
+                    updatedAtMs = now,
+                    lastOriginDeviceId = null,
+                )
+                dao.upsertSession(sealed)
+                recordOutbox(SyncEntity.ACTIVITY_SESSION, sealed.id, "upsert", now)
+                return@withTransaction sealed
+            }
             val newSeconds = SessionAccounting.creditPulse(
                 currentActiveSeconds = current.activeSeconds,
                 lastHeartbeatMs = current.lastHeartbeatAtMs,

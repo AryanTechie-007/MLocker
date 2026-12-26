@@ -33,9 +33,9 @@ function inferSourceTypeForMedia(url: string, mediaType: string): SourceType {
 /**
  * GET /api/extension/sources
  * The sites the extension may track: the "Where to watch / read / play"
- * links on the user's titles (dropped titles, shops and catalogue pages such
- * as IMDb or Letterboxd left out), plus whether
- * tracking is turned on and the user's non-dropped library titles for
+ * links on the user's active/uncompleted titles (dropped and completed titles,
+ * shops and catalogue pages such as IMDb or Letterboxd left out), plus whether
+ * tracking is turned on and the user's trackable library titles for
  * quick 1-click linking from the extension popup.
  */
 export async function GET(req: Request) {
@@ -47,7 +47,10 @@ export async function GET(req: Request) {
     const [prefs, sources, titles] = await Promise.all([
       getTrackingPreferences(prisma, userId),
       prisma.mediaSource.findMany({
-        where: { userMedia: { userId, status: { not: "dropped" } }, sourceType: { not: "store" } },
+        where: {
+          userMedia: { userId, status: { notIn: ["dropped", "completed"] } },
+          sourceType: { not: "store" },
+        },
         orderBy: { userMedia: { updatedAt: "desc" } },
         take: MAX_SOURCES,
         select: {
@@ -55,14 +58,14 @@ export async function GET(req: Request) {
           url: true,
           normalizedDomain: true,
           name: true,
-          userMedia: { select: { id: true, title: true, mediaType: true, posterUrl: true } },
+          userMedia: { select: { id: true, title: true, mediaType: true, status: true, posterUrl: true } },
         },
       }),
       prisma.userMedia.findMany({
-        where: { userId, status: { not: "dropped" } },
+        where: { userId, status: { notIn: ["dropped", "completed"] } },
         orderBy: { updatedAt: "desc" },
         take: MAX_TITLES,
-        select: { id: true, title: true, mediaType: true },
+        select: { id: true, title: true, mediaType: true, status: true },
       }),
     ]);
 
@@ -78,12 +81,14 @@ export async function GET(req: Request) {
           userMediaId: s.userMedia.id,
           title: s.userMedia.title,
           mediaType: s.userMedia.mediaType,
+          status: s.userMedia.status,
           posterUrl: s.userMedia.posterUrl,
         })),
       titles: titles.map((t) => ({
         userMediaId: t.id,
         title: t.title,
         mediaType: t.mediaType,
+        status: t.status,
       })),
     });
   } catch (error) {

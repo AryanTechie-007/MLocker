@@ -120,6 +120,22 @@ export async function PATCH(
       data: updateData,
     });
 
+    // When a title is marked completed, immediately close any open tracked session for it.
+    if (body.status === "completed" && existing.status !== "completed") {
+      await prisma.activitySession.updateMany({
+        where: {
+          userId,
+          userMediaId: id,
+          status: { in: ["active", "paused"] },
+        },
+        data: {
+          status: "completed",
+          closeReason: "user_stop",
+          endedAt: new Date(),
+        },
+      });
+    }
+
     // Preserve rating/review history & rewatch comparisons automatically
     const ratingChanged = body.rating !== undefined && body.rating !== existing.rating;
     const reviewChanged = body.review !== undefined && body.review !== existing.review;

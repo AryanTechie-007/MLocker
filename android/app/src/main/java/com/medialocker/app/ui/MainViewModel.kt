@@ -292,17 +292,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startSession(mediaId: String, sourceId: String? = null) {
-        viewModelScope.launch { repository.startSession(mediaId, sourceId) }
+        viewModelScope.launch {
+            runCatching { repository.startSession(mediaId, sourceId) }
+                .onFailure { showToast(it.message ?: "Completed titles are not tracked.") }
+        }
     }
 
-    suspend fun startReaderSession(mediaId: String, sourceId: String? = null): String {
+    suspend fun startReaderSession(mediaId: String, sourceId: String? = null): String? {
         readerOwnsSession = true
         heartbeatJob?.cancel()
         heartbeatJob = null
         if (serviceSessionStatus.value.running) {
             TrackedSessionService.stop(getApplication())
         }
-        return repository.startSession(mediaId, sourceId).id
+        return runCatching { repository.startSession(mediaId, sourceId).id }
+            .onFailure { showToast(it.message ?: "Completed titles are not tracked.") }
+            .getOrNull()
     }
 
     fun heartbeatSession(sessionId: String, isFocused: Boolean) {
@@ -329,7 +334,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            val session = repository.startSession(mediaId, sourceId)
+            val session = runCatching { repository.startSession(mediaId, sourceId) }
+                .onFailure { showToast(it.message ?: "Completed titles are not tracked.") }
+                .getOrNull() ?: return@launch
             TrackedSessionService.start(
                 context = context,
                 sessionId = session.id,
@@ -353,7 +360,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         packageLabel: String,
     ) {
         viewModelScope.launch {
-            val session = repository.startSession(mediaId, null)
+            val session = runCatching { repository.startSession(mediaId, null) }
+                .onFailure { showToast(it.message ?: "Completed titles are not tracked.") }
+                .getOrNull() ?: return@launch
             TrackedSessionService.start(
                 context = context,
                 sessionId = session.id,

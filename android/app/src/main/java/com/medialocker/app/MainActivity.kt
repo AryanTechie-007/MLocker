@@ -504,10 +504,18 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     // Option 4: Share-to-MLocker URL handler dialog
     pendingSharedUrl?.let { sharedUrl ->
         val domain = DomainValidators.extractNormalizedDomain(sharedUrl)
-        val matchedSources = remember(allSources, domain) {
-            allSources.filter { ReaderTrackingRules.isSameRegisteredDomain(sharedUrl, it.normalizedDomain) }
-        }
         val mediaById = remember(allMedia) { allMedia.associateBy { it.id } }
+        val matchedSources = remember(allSources, domain, mediaById) {
+            allSources.filter {
+                val media = mediaById[it.userMediaId]
+                media != null &&
+                    ReaderTrackingRules.isTrackableMediaStatus(media.status) &&
+                    ReaderTrackingRules.isSameRegisteredDomain(sharedUrl, it.normalizedDomain)
+            }
+        }
+        val trackableMedia = remember(allMedia) {
+            allMedia.filter { ReaderTrackingRules.isTrackableMediaStatus(it.status) }
+        }
 
         AlertDialog(
             onDismissRequest = { viewModel.clearPendingSharedUrl() },
@@ -540,7 +548,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     } else {
                         Text("Choose a title to attach & track this link:", color = MLockerColors.TextSecondary, fontSize = 12.sp)
                         LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(allMedia.take(25), key = { it.id }) { m ->
+                            items(trackableMedia.take(25), key = { it.id }) { m ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()

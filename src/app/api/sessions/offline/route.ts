@@ -34,10 +34,20 @@ export async function POST(req: Request) {
 
     const media = await prisma.userMedia.findFirst({
       where: { id: data.userMediaId, userId },
-      select: { id: true, mediaType: true },
+      select: { id: true, mediaType: true, status: true },
     });
     if (!media) {
       return notFoundResponse("Media item not found");
+    }
+
+    if (media.status === "completed") {
+      return NextResponse.json(
+        {
+          error: "Completed titles are not tracked.",
+          code: "TITLE_COMPLETED",
+        },
+        { status: 403 }
+      );
     }
 
     if (data.sourceId) {

@@ -98,6 +98,16 @@ class ReaderTrackingRulesTest {
     }
 
     @Test
+    fun excludesCompletedAndDroppedTitlesFromTracking() {
+        assertTrue(ReaderTrackingRules.isTrackableMediaStatus("in_progress"))
+        assertTrue(ReaderTrackingRules.isTrackableMediaStatus("plan_to_consume"))
+        assertTrue(ReaderTrackingRules.isTrackableMediaStatus("on_hold"))
+        assertFalse(ReaderTrackingRules.isTrackableMediaStatus("completed"))
+        assertFalse(ReaderTrackingRules.isTrackableMediaStatus("COMPLETED"))
+        assertFalse(ReaderTrackingRules.isTrackableMediaStatus("dropped"))
+    }
+
+    @Test
     fun appUsageMatchesApprovedPackageOnlyWhenScreenOnAndNotPaused() {
         val approved = setOf("jp.co.shueisha.mangaplus", "app.mihon")
         assertTrue(ReaderTrackingRules.isApprovedPackageActive("app.mihon", approved, isScreenInteractive = true, userPaused = false))
