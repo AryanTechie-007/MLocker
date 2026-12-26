@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Play, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play } from "lucide-react";
 import { MediaSourceItem, UserMediaItem } from "@/lib/types";
 import { usePosterFallback } from "@/lib/use-poster-fallback";
 import {
@@ -247,7 +247,6 @@ export default function SpotlightHero({
               onClick={handleQuick}
               className="btn-secondary"
             >
-              <Plus size={14} />
               {incrementSpec.label}
             </button>
           )}

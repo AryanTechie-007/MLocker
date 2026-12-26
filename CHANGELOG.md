@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.5.3] — 2026-12-26
+- **Spotlight Hero Button Fix:** Removed the duplicate \+\ icon rendered beside \+1 Ep\ / \+1 Ch\ / \+1h\ on the Spotlight Hero quick-increment button.
+
 ## [3.5.2] — 2026-12-26
 - **Offline Library Posters by Default:** Set \MLOCKER_USER_DATA\ in Electron so cached posters persist in \userData/posters/\, added \POST /api/posters\ background pre-warming in \AppShell\ (respects explicit **Clear Cache**) plus a **Cache All Posters** button in Diagnostics, and added background Coil disk prefetch on Android startup.
 
