@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.5.1] — 2026-12-26
+- **Clear Poster Cache & Cleaner Diagnostics:** Added \DELETE /api/posters\ and a **Clear Cache** button in Settings → Diagnostics, and removed the unnecessary **SQLite Schema** box from the Diagnostics UI and copied report.
+
 ## [3.5.0] — 2026-12-26
 - **Discover Card Posters:** Added cached, self-healing poster thumbnails to **Discover** cards on Desktop/Web (\usePosterFallback\ + category colors) and Android (\MediaPoster\ thumbnails in \ExploreScreen\).
 

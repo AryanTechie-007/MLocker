@@ -140,3 +140,24 @@ export function getPosterCacheStats(): { files: number; totalBytes: number } {
     return { files: 0, totalBytes: 0 };
   }
 }
+
+export function clearPosterCache(): { removed: number; freedBytes: number } {
+  const dir = getPosterCacheDir();
+  let removed = 0;
+  let freedBytes = 0;
+  try {
+    if (!fs.existsSync(dir)) return { removed: 0, freedBytes: 0 };
+    for (const entry of fs.readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      const st = fs.statSync(full);
+      if (st.isFile()) {
+        freedBytes += st.size;
+        fs.unlinkSync(full);
+        removed++;
+      }
+    }
+  } catch {
+    // Best-effort cache cleanup.
+  }
+  return { removed, freedBytes };
+}
