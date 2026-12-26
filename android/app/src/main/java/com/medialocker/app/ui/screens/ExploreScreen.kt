@@ -249,8 +249,6 @@ private fun DiscoverTabContent(
     var mode by remember { mutableStateOf(DiscoveryMode.SIMILAR_TO_FAVOURITES) }
     var query by remember { mutableStateOf("") }
     var seed by remember { mutableIntStateOf(1) }
-    var assistantQuery by remember { mutableStateOf("") }
-    var assistantResult by remember { mutableStateOf<Pair<String, List<DiscoveryResult>>?>(null) }
     val posterById = remember(allMedia) { allMedia.associate { it.id to it.posterUrl } }
 
     val results = remember(allMedia, mode, query, seed) {
@@ -318,39 +316,33 @@ private fun DiscoverTabContent(
             HorizontalDivider(color = MLockerColors.BorderSubtle)
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("LOCAL ASSISTANT (OFFLINE)", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Ask about your library privately — runs entirely on your phone.", color = MLockerColors.TextMuted, fontSize = 12.sp)
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (prompt in listOf("Check duplicates", "Survival Horror", "Cozy anime")) {
-                            AssistChip(
-                                onClick = {
-                                    assistantQuery = prompt
-                                    assistantResult = EcosystemEngine.answerAssistant(prompt, allMedia)
-                                },
-                                label = { Text(prompt, fontSize = 11.sp) },
-                            )
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("MLOCKER ASSISTANT (OLLAMA)", color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("DISABLED", color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 10.sp)
                     }
+                    Text(
+                        "MLocker Assistant is disabled until a local Ollama interface is connected (configure it on Desktop in Settings → Optional Ecosystem Features).",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
-                            value = assistantQuery,
-                            onValueChange = { assistantQuery = it },
-                            label = { Text("Ask MLocker…") },
+                            value = "",
+                            onValueChange = {},
+                            enabled = false,
+                            label = { Text("Connect local Ollama to enable…") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
                         Button(
-                            enabled = assistantQuery.isNotBlank(),
-                            onClick = { assistantResult = EcosystemEngine.answerAssistant(assistantQuery, allMedia) },
-                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            enabled = false,
+                            onClick = {},
                         ) {
-                            Text("Ask", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    assistantResult?.let { (answer, hits) ->
-                        Text(answer, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        for (hit in hits) {
-                            DiscoveryCard(rec = hit, posterUrl = hit.mediaId?.let { posterById[it] }, onOpenMedia = onOpenMedia)
+                            Text("Ask", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

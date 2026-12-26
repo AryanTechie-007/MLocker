@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.6.2] — 2026-12-26
+- **MLocker Assistant Gated Behind Ollama Connection:** Disabled the MLocker Assistant across Desktop/Web (`Discover` page and `POST /api/assistant`) and Android (`ExploreScreen`) unless a loopback-only local Ollama server is explicitly enabled and reachable. Added `GET /api/assistant` connection probing, a **Test Connection** button with detected models in Settings → Optional Ecosystem Features, and removed the offline rules fallback (`403 OLLAMA_NOT_CONNECTED` / `503 OLLAMA_UNREACHABLE`).
+
 ## [3.6.1] — 2026-12-26
 - **Android Compose Fix:** Moved \emember(...)\ filters for non-game Spotlight slides out of \LazyListScope\ into \HomeScreen\ composable scope so Android builds cleanly.
 

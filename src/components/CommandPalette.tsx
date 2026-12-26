@@ -18,7 +18,7 @@ const QUICK_ROUTES = [
   { label: "Dashboard", href: "/", hint: "Home", icon: LayoutDashboard },
   { label: "My Library", href: "/library", hint: "Browse & filter", icon: Library },
   { label: "Search & Add", href: "/search", hint: "Catalogue search", icon: Search },
-  { label: "Intelligent Discovery", href: "/discover", hint: "Modes & assistant", icon: Compass },
+  { label: "Intelligent Discovery", href: "/discover", hint: "Modes & Ollama assistant", icon: Compass },
   { label: "Taste Profile", href: "/taste", hint: "Archetype & DNA", icon: Sparkles },
   { label: "Backlog Intelligence", href: "/backlog", hint: "What next?", icon: ListChecks },
   { label: "Universal Timeline", href: "/timeline", hint: "Diary", icon: Clock },

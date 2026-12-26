@@ -72,6 +72,15 @@ function DiscoverPoster({ item }: { item: DiscoveryItemResult }) {
   );
 }
 
+interface AssistantStatus {
+  enabled: boolean;
+  connected: boolean;
+  url: string | null;
+  model: string;
+  availableModels: string[];
+  reason?: "disabled" | "unreachable";
+}
+
 interface AssistantAnswer {
   mode: "local_rules" | "local_ollama";
   reply: string;
@@ -98,9 +107,15 @@ export default function DiscoverPage() {
     [mode, query, maxHours, seed]
   );
 
+  const { data: assistantStatus } = useApi<AssistantStatus>(
+    (signal) => apiFetch("/api/assistant", { signal }),
+    []
+  );
+  const ollamaConnected = Boolean(assistantStatus?.connected);
+
   const askAssistant = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assistantQ.trim()) return;
+    if (!ollamaConnected || !assistantQ.trim()) return;
     setAssistantBusy(true);
     try {
       const res = await apiFetch<{ answer: AssistantAnswer }>("/api/assistant", {
@@ -119,7 +134,7 @@ export default function DiscoverPage() {
     <div className="page-shell">
       <PageHeader
         title="Intelligent Discovery"
-        subtitle="Cross-medium recommendations, mood & time filters, and your optional local-only library assistant."
+        subtitle="Cross-medium recommendations, mood & time filters, and the MLocker Assistant when local Ollama is connected."
       />
 
       <div className="surface-card" style={{ padding: "18px", marginBottom: "20px" }}>
@@ -207,33 +222,75 @@ export default function DiscoverPage() {
         </div>
       )}
 
-      {/* Optional Local MLocker Assistant */}
-      <div className="surface-card" style={{ padding: "18px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-          <Sparkles size={17} style={{ color: "var(--accent)" }} />
-          <h2 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "var(--text-main)" }}>
-            MLocker Assistant (100% Local)
-          </h2>
+      {/* Local MLocker Assistant (disabled unless Ollama is connected) */}
+      <div
+        className="surface-card"
+        style={{
+          padding: "18px",
+          opacity: ollamaConnected ? 1 : 0.78,
+        }}
+        aria-disabled={!ollamaConnected}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Sparkles size={17} style={{ color: ollamaConnected ? "var(--accent)" : "var(--text-muted)" }} />
+            <h2 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "var(--text-main)" }}>
+              MLocker Assistant (Ollama)
+            </h2>
+          </div>
+          <span
+            className={ollamaConnected ? "badge badge-completed" : "badge badge-plan"}
+            style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem" }}
+          >
+            {ollamaConnected
+              ? `Connected · ${assistantStatus?.model || "Ollama"}`
+              : assistantStatus?.reason === "unreachable"
+                ? "Ollama Unreachable"
+                : "Disabled"}
+          </span>
         </div>
-        <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "12px" }}>
-          Uses built-in offline library queries by default. Zero data leaves your device (you can optionally connect local Ollama in Settings).
+        <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "12px" }}>
+          {ollamaConnected ? (
+            "Connected to your local Ollama server (127.0.0.1 loopback only). Zero data leaves your device."
+          ) : assistantStatus?.reason === "unreachable" ? (
+            <>
+              MLocker Assistant is disabled because the configured local Ollama server could not be reached. Start Ollama or check your URL in{" "}
+              <Link href="/settings" style={{ color: "var(--accent)", textDecoration: "underline" }}>
+                Settings
+              </Link>
+              .
+            </>
+          ) : (
+            <>
+              MLocker Assistant is disabled until a local Ollama interface is connected. Enable and test it in{" "}
+              <Link href="/settings" style={{ color: "var(--accent)", textDecoration: "underline" }}>
+                Settings → Optional Ecosystem Features
+              </Link>
+              .
+            </>
+          )}
         </p>
         <form onSubmit={askAssistant} style={{ display: "flex", gap: "8px" }}>
           <input
             value={assistantQ}
             onChange={(e) => setAssistantQ(e.target.value)}
-            placeholder='Ask: "Which anime in my backlog are under 12 episodes?"'
+            disabled={!ollamaConnected || assistantBusy}
+            placeholder={
+              ollamaConnected
+                ? 'Ask: "Which anime in my backlog are under 12 episodes?"'
+                : "Connect local Ollama in Settings to enable..."
+            }
             className="input-control"
             style={{ flex: 1 }}
           />
-          <button type="submit" disabled={assistantBusy} className="btn-primary">
+          <button type="submit" disabled={!ollamaConnected || assistantBusy || !assistantQ.trim()} className="btn-primary">
             <Send size={14} /> Ask
           </button>
         </form>
-        {assistantAnswer && (
+        {ollamaConnected && assistantAnswer && (
           <div style={{ marginTop: "14px", padding: "12px", borderRadius: "8px", background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)" }}>
             <div style={{ fontSize: "0.7rem", color: "var(--accent)", textTransform: "uppercase", marginBottom: "4px" }}>
-              {assistantAnswer.mode === "local_ollama" ? "Local Ollama" : "Offline Rules Engine"}
+              Local Ollama
             </div>
             <p style={{ fontSize: "0.88rem", color: "var(--text-main)", margin: 0 }}>{assistantAnswer.reply}</p>
             {assistantAnswer.matches.length > 0 && (

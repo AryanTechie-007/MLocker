@@ -5,10 +5,19 @@ import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useToast } from "@/components/Toast";
 import type { EcosystemPreferences } from "@/lib/domain/ecosystem-prefs";
 
+interface OllamaStatus {
+  enabled: boolean;
+  connected: boolean;
+  availableModels: string[];
+  reason?: string;
+}
+
 export default function EcosystemSettingsPanel() {
   const { showToast } = useToast();
   const [prefs, setPrefs] = useState<EcosystemPreferences | null>(null);
   const [saving, setSaving] = useState(false);
+  const [testingOllama, setTestingOllama] = useState(false);
+  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus | null>(null);
 
   useEffect(() => {
     apiFetch<{ preferences: EcosystemPreferences }>("/api/ecosystem-prefs")
@@ -17,6 +26,28 @@ export default function EcosystemSettingsPanel() {
   }, []);
 
   if (!prefs) return null;
+
+  const testOllama = async () => {
+    setTestingOllama(true);
+    try {
+      const status = await apiFetch<OllamaStatus>("/api/assistant");
+      setOllamaStatus(status);
+      if (status.connected) {
+        showToast(
+          status.availableModels.length > 0
+            ? `Connected to Ollama (${status.availableModels.length} model(s) found)`
+            : "Connected to Ollama",
+          "success"
+        );
+      } else {
+        showToast("Could not reach local Ollama server", "error");
+      }
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to test Ollama connection"), "error");
+    } finally {
+      setTestingOllama(false);
+    }
+  };
 
   const save = async (patch: Partial<EcosystemPreferences>) => {
     const next = { ...prefs, ...patch };
@@ -28,6 +59,9 @@ export default function EcosystemSettingsPanel() {
         body: patch,
       });
       setPrefs(res.preferences);
+      if ("localAiEnabled" in patch || "localAiUrl" in patch) {
+        setOllamaStatus(null);
+      }
       showToast("Saved local preferences", "success");
     } catch (err) {
       showToast(getErrorMessage(err, "Could not save preferences"), "error");
@@ -49,29 +83,46 @@ export default function EcosystemSettingsPanel() {
       <label style={{ display: "flex", justifyContent: "space-between", gap: "12px", padding: "10px 12px", background: "var(--bg-subtle)", borderRadius: "var(--radius-control)", border: "1px solid var(--border-subtle)", cursor: "pointer" }}>
         <div>
           <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--text-main)" }}>Local AI (Ollama Loopback Only)</div>
-          <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>Connect MLocker Assistant to your own local Ollama server (127.0.0.1 only).</div>
+          <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>MLocker Assistant stays disabled until this local Ollama server (127.0.0.1 only) is enabled and connected.</div>
         </div>
         <input type="checkbox" checked={prefs.localAiEnabled} disabled={saving} onChange={(e) => save({ localAiEnabled: e.target.checked })} style={{ accentColor: "var(--accent)" }} />
       </label>
 
       {prefs.localAiEnabled && (
-        <div style={{ display: "flex", gap: "8px" }}>
-          <input
-            value={prefs.localAiUrl}
-            onChange={(e) => setPrefs({ ...prefs, localAiUrl: e.target.value })}
-            onBlur={() => save({ localAiUrl: prefs.localAiUrl })}
-            placeholder="http://127.0.0.1:11434"
-            className="input-control"
-            style={{ flex: 1, fontSize: "0.8rem" }}
-          />
-          <input
-            value={prefs.localAiModel}
-            onChange={(e) => setPrefs({ ...prefs, localAiModel: e.target.value })}
-            onBlur={() => save({ localAiModel: prefs.localAiModel })}
-            placeholder="llama3.2"
-            className="input-control"
-            style={{ width: "110px", fontSize: "0.8rem" }}
-          />
+        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <input
+              value={prefs.localAiUrl}
+              onChange={(e) => setPrefs({ ...prefs, localAiUrl: e.target.value })}
+              onBlur={() => save({ localAiUrl: prefs.localAiUrl })}
+              placeholder="http://127.0.0.1:11434"
+              className="input-control"
+              style={{ flex: "1 1 180px", fontSize: "0.8rem" }}
+            />
+            <input
+              value={prefs.localAiModel}
+              onChange={(e) => setPrefs({ ...prefs, localAiModel: e.target.value })}
+              onBlur={() => save({ localAiModel: prefs.localAiModel })}
+              placeholder="llama3.2"
+              className="input-control"
+              style={{ width: "110px", fontSize: "0.8rem" }}
+            />
+            <button
+              type="button"
+              disabled={saving || testingOllama}
+              onClick={() => void testOllama()}
+              className="btn-secondary btn-sm"
+            >
+              {testingOllama ? "Testing…" : "Test Connection"}
+            </button>
+          </div>
+          {ollamaStatus && (
+            <div style={{ fontSize: "0.74rem", color: ollamaStatus.connected ? "var(--status-completed)" : "var(--status-dropped)" }}>
+              {ollamaStatus.connected
+                ? `Connected${ollamaStatus.availableModels.length > 0 ? ` · Models: ${ollamaStatus.availableModels.slice(0, 5).join(", ")}` : ""}`
+                : "Not reachable — make sure Ollama is running on this loopback URL."}
+            </div>
+          )}
         </div>
       )}
 
