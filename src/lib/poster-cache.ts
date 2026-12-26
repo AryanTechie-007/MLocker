@@ -28,6 +28,42 @@ export function getPosterCacheDir(): string {
   return path.join(base, "posters");
 }
 
+export function isPosterCached(rawUrl: string): boolean {
+  const parsed = validateSafePosterUrl(rawUrl);
+  if (!parsed) return false;
+  const hash = crypto.createHash("sha256").update(parsed.toString()).digest("hex");
+  return Boolean(findCachedFile(getPosterCacheDir(), hash));
+}
+
+export async function warmPosterUrls(
+  urls: readonly string[],
+  concurrency = 6
+): Promise<{ checked: number; cachedNow: number; alreadyCached: number; failed: number }> {
+  const unique = Array.from(new Set(urls.map((u) => (u || "").trim()).filter(Boolean)));
+  let cachedNow = 0;
+  let alreadyCached = 0;
+  let failed = 0;
+  let idx = 0;
+
+  async function worker() {
+    while (idx < unique.length) {
+      const current = unique[idx++];
+      if (isPosterCached(current)) {
+        alreadyCached++;
+        continue;
+      }
+      const res = await getOrFetchCachedPoster(current);
+      if (res) cachedNow++;
+      else failed++;
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(Math.max(1, concurrency), unique.length) }, () => worker());
+  await Promise.all(workers);
+
+  return { checked: unique.length, cachedNow, alreadyCached, failed };
+}
+
 function isBlockedHostname(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (h === "localhost" || h.endsWith(".local") || h === "::1" || h === "0.0.0.0") {

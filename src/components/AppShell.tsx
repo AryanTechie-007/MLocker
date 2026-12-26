@@ -43,6 +43,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [isAuthRoute]);
 
+  // Automatically pre-cache all library posters locally for offline use unless explicitly cleared
+  useEffect(() => {
+    if (isAuthRoute || typeof window === "undefined") return;
+    try {
+      if (window.localStorage.getItem("mlocker-poster-cache-cleared") === "1") return;
+      if (window.sessionStorage.getItem("mlocker-poster-warmed") === "1") return;
+      window.sessionStorage.setItem("mlocker-poster-warmed", "1");
+    } catch {
+      // Ignore storage access errors.
+    }
+    const timer = window.setTimeout(() => {
+      fetch("/api/posters", { method: "POST" }).catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [isAuthRoute]);
+
   return (
     <>
       <AppearanceBackdrop />

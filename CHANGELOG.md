@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.5.2] — 2026-12-26
+- **Offline Library Posters by Default:** Set \MLOCKER_USER_DATA\ in Electron so cached posters persist in \userData/posters/\, added \POST /api/posters\ background pre-warming in \AppShell\ (respects explicit **Clear Cache**) plus a **Cache All Posters** button in Diagnostics, and added background Coil disk prefetch on Android startup.
+
 ## [3.5.1] — 2026-12-26
 - **Clear Poster Cache & Cleaner Diagnostics:** Added \DELETE /api/posters\ and a **Clear Cache** button in Settings → Diagnostics, and removed the unnecessary **SQLite Schema** box from the Diagnostics UI and copied report.
 

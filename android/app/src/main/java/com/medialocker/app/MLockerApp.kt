@@ -79,9 +79,25 @@ class MLockerApp : Application(), ImageLoaderFactory {
         )
         backupManager = ZipBackupManager(this, database, repository)
 
-        // Seal any orphaned active/paused sessions left behind by a crash or OS kill
+        // Seal any orphaned active/paused sessions left behind by a crash or OS kill,
+        // and prefetch library posters into the local 150 MB Coil cache for offline viewing.
         appScope.launch {
             runCatching { repository.recoverOrphanedSessions() }
+            runCatching {
+                val loader = coil.Coil.imageLoader(this@MLockerApp)
+                val urls = database.dao().getAllMediaOnce()
+                    .mapNotNull { it.posterUrl?.takeIf { u -> u.startsWith("http") } }
+                    .distinct()
+                    .take(250)
+                for (url in urls) {
+                    val req = coil.request.ImageRequest.Builder(this@MLockerApp)
+                        .data(url)
+                        .memoryCachePolicy(coil.request.CachePolicy.DISABLED)
+                        .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                        .build()
+                    loader.enqueue(req)
+                }
+            }
         }
     }
 }

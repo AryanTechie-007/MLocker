@@ -31,6 +31,7 @@ export default function DiagnosticsPanel() {
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [warming, setWarming] = useState(false);
 
   const { data, loading, refetch } = useApi<{ diagnostics: DiagnosticsPayload }>(
     (signal) => apiFetch("/api/diagnostics", { signal }),
@@ -59,6 +60,26 @@ export default function DiagnosticsPanel() {
       window.setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       showToast(getErrorMessage(err, "Clipboard copy failed"), "error");
+    }
+  };
+
+  const handleWarmCache = async () => {
+    setWarming(true);
+    try {
+      try {
+        window.localStorage.removeItem(POSTER_CACHE_CLEARED_KEY);
+      } catch {
+        // Ignore storage error.
+      }
+      const res = await apiFetch<{ checked: number; cachedNow: number; alreadyCached: number }>("/api/posters", {
+        method: "POST",
+      });
+      showToast(`Cached ${res.cachedNow + res.alreadyCached}/${res.checked} library posters for offline use`, "success");
+      refetch();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to cache posters"), "error");
+    } finally {
+      setWarming(false);
     }
   };
 
@@ -111,6 +132,14 @@ export default function DiagnosticsPanel() {
         <button type="button" disabled={!d} onClick={handleCopy} className="btn-secondary btn-sm">
           {copied ? <Check size={13} /> : <Copy size={13} />}
           {copied ? "Copied" : "Copy Diagnostic Info"}
+        </button>
+        <button
+          type="button"
+          disabled={warming}
+          onClick={() => void handleWarmCache()}
+          className="btn-secondary btn-sm"
+        >
+          {warming ? "Caching…" : "Cache All Posters"}
         </button>
         <button
           type="button"

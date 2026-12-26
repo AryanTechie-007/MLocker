@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 import { getUserId } from "@/lib/get-user";
-import { clearPosterCache, getOrFetchCachedPoster } from "@/lib/poster-cache";
+import {
+  clearPosterCache,
+  getOrFetchCachedPoster,
+  warmPosterUrls,
+} from "@/lib/poster-cache";
 import {
   badRequestResponse,
   internalErrorResponse,
@@ -31,6 +36,24 @@ export async function GET(req: Request) {
       "X-MLocker-Poster-Cache": cached.cacheHit ? "HIT" : "MISS",
     },
   });
+}
+
+export async function POST() {
+  try {
+    const userId = await getUserId();
+    if (!userId) return unauthorizedResponse();
+
+    const rows = await prisma.userMedia.findMany({
+      where: { userId, posterUrl: { not: null } },
+      select: { posterUrl: true },
+    });
+    const urls = rows.map((r) => r.posterUrl).filter((u): u is string => Boolean(u));
+    const stats = await warmPosterUrls(urls, 6);
+    return NextResponse.json(stats);
+  } catch (err) {
+    console.error("POST /api/posters error:", err);
+    return internalErrorResponse("Failed to cache library posters");
+  }
 }
 
 export async function DELETE() {

@@ -135,6 +135,7 @@ function applyDesktopPrefsUpdate(rawPatch, { fromRenderer = false } = {}) {
  * Initializes SQLite database lifecycle, WAL configuration, and migrations
  */
 function setupDatabase() {
+  process.env.MLOCKER_USER_DATA = app.getPath("userData");
   databaseConfig = initializeDatabase(app, {
     logger: (msg) => console.log(msg),
   });
