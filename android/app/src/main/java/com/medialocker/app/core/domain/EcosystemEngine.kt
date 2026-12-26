@@ -781,22 +781,49 @@ object EcosystemEngine {
 
     fun evaluateAchievements(items: List<UserMediaEntity>, sessions: List<ActivitySessionEntity>): GamificationSummary {
         val completed = items.filter { it.status == "completed" }
-        val books = completed.count { it.mediaType == "novel" }
+        val books = completed.count { it.mediaType == "novel" || it.mediaType == "book" }
         val movies = completed.count { it.mediaType == "movie" }
+        val tv = completed.count { it.mediaType == "tv" }
+        val anime = completed.count { it.mediaType == "anime" }
+        val manga = completed.count { it.mediaType == "manga" }
+        val games = completed.count { it.mediaType == "game" }
+        val rated = items.count { (it.rating ?: 0.0) > 0.0 }
+        val highRated = items.count { (it.rating ?: 0.0) >= 9.0 }
+        val favorites = items.count { it.isFavorite }
+        val allSixDone = listOf("movie", "tv", "anime", "manga", "novel", "game").count { cat ->
+            completed.any { (if (it.mediaType == "book") "novel" else it.mediaType) == cat }
+        }
         val genres = items.flatMap { parseList(it.genres) }.mapNotNull(::canonicalGenre).toSet()
-        val bestWeekHours = sessions.filter { it.status !in listOf("active", "paused") }
+        val sealed = sessions.filter { it.status !in listOf("active", "paused") && it.activeSeconds > 0 }
+        val bestWeekHours = sealed
             .groupBy { it.startedAtMs / (7L * 86_400_000L) }
             .values.maxOfOrNull { list -> list.sumOf { it.activeSeconds } / 3600 } ?: 0
+        val totalHours = sealed.sumOf { it.activeSeconds } / 3600
+        val activeMonths = sealed.map {
+            java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date(it.startedAtMs))
+        }.toSet().size
 
         fun mk(id: String, name: String, desc: String, cur: Int, target: Int) =
             AchievementItem(id, name, desc, min(cur, target), target, cur >= target)
 
         val list = listOf(
             mk("first_chapter", "First Chapter", "Complete your first book or novel.", books, 1),
+            mk("bookworm", "Bookworm", "Complete 10 books or novels.", books, 10),
+            mk("curator", "Curator", "Mark 20 titles as favorites.", favorites, 20),
+            mk("cinephile", "Cinephile", "Watch 25 movies.", movies, 25),
             mk("film_buff", "Film Buff", "Watch 100 movies.", movies, 100),
-            mk("marathoner", "Marathoner", "Track 10 observed hours in one week.", bestWeekHours, 10),
-            mk("completionist", "Completionist", "Complete 100 titles.", completed.size, 100),
+            mk("binge_watcher", "Binge Watcher", "Complete 10 TV shows.", tv, 10),
+            mk("otaku_core", "Otaku Core", "Complete 25 anime series.", anime, 25),
+            mk("manga_scholar", "Manga Scholar", "Complete 10 manga series.", manga, 10),
+            mk("gamer_guild", "Gamer Guild", "Complete 10 video games.", games, 10),
+            mk("critic_eye", "Critic's Eye", "Rate 25 titles in your archive.", rated, 25),
+            mk("gold_standard", "Gold Standard", "Award 10 titles a 9+/10 score.", highRated, 10),
             mk("world_traveller", "World Traveller", "Explore 10 distinct genres.", genres.size, 10),
+            mk("renaissance", "Renaissance Fan", "Complete a title in all 6 categories.", allSixDone, 6),
+            mk("marathoner", "Marathoner", "Track 10 observed hours in one week.", bestWeekHours, 10),
+            mk("deep_focus", "Deep Focus", "Log 100 total observed hours.", totalHours, 100),
+            mk("time_traveller", "Time Traveller", "Record activity across 12 separate months.", activeMonths, 12),
+            mk("completionist", "Completionist", "Complete 100 titles.", completed.size, 100),
             mk("the_archivist", "The Archivist", "Build a 500-title library.", items.size, 500),
         )
         val unlocked = list.count { it.unlocked }

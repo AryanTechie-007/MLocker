@@ -657,8 +657,128 @@ export async function downloadRecapCardPng(
 
   ctx.fillStyle = palette.textMuted;
   ctx.font = "600 18px ui-monospace, SFMono-Regular, Menlo, monospace";
-  ctx.fillText("MLocker v2.0 · 100% Local-First Media Archive", pad, height - 58);
+  ctx.fillText("MLocker · 100% Local-First Media Archive", pad, height - 58);
 
   const safePeriod = recap.periodLabel.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   await triggerDownload(canvas, `mlocker-recap-${safePeriod}-${format}.png`);
+}
+
+export interface ShareableBadgeInput {
+  id: string;
+  name: string;
+  description: string;
+  tier: "bronze" | "silver" | "gold" | "legend";
+  level: number;
+  xp: number;
+  username?: string;
+}
+
+const BADGE_TIER_COLORS: Record<ShareableBadgeInput["tier"], string> = {
+  bronze: "#C58B61",
+  silver: "#B5C0CC",
+  gold: "#E2BE68",
+  legend: "#C792EA",
+};
+
+/**
+ * Exports a crisp 1080×1080 shareable achievement badge PNG card using the active theme.
+ */
+export async function exportAchievementBadgePng(
+  badge: ShareableBadgeInput,
+  paletteId?: string
+): Promise<void> {
+  const palette = getThemePalette(paletteId);
+  const tierColor = BADGE_TIER_COLORS[badge.tier];
+  const width = 1080;
+  const height = 1080;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  grad.addColorStop(0, palette.bgPrimary);
+  grad.addColorStop(1, palette.bgSidebar);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle decorative glow ring behind emblem
+  const glow = ctx.createRadialGradient(width / 2, 390, 40, width / 2, 390, 320);
+  glow.addColorStop(0, `${tierColor}44`);
+  glow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, width, height);
+
+  // Outer card frame
+  roundRect(ctx, 56, 56, width - 112, height - 112, 36);
+  ctx.strokeStyle = `${tierColor}88`;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Header label
+  ctx.fillStyle = palette.textMuted;
+  ctx.font = "700 22px ui-monospace, SFMono-Regular, Menlo, monospace";
+  const topLabel = badge.username
+    ? `ACHIEVEMENT UNLOCKED · ${badge.username}`
+    : "ACHIEVEMENT UNLOCKED";
+  ctx.textAlign = "center";
+  ctx.fillText(topLabel, width / 2, 140);
+
+  // Badge hexagon/circle medallion
+  ctx.beginPath();
+  ctx.arc(width / 2, 390, 150, 0, Math.PI * 2);
+  ctx.fillStyle = palette.bgCard;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = tierColor;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(width / 2, 390, 120, 0, Math.PI * 2);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = `${tierColor}66`;
+  ctx.stroke();
+
+  // Star glyph inside medallion
+  ctx.fillStyle = tierColor;
+  ctx.font = "800 112px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+  ctx.fillText("★", width / 2, 430);
+
+  // Tier pill
+  const tierText = badge.tier.toUpperCase();
+  roundRect(ctx, width / 2 - 96, 578, 192, 48, 24);
+  ctx.fillStyle = `${tierColor}28`;
+  ctx.fill();
+  ctx.strokeStyle = tierColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = tierColor;
+  ctx.font = "700 22px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(tierText, width / 2, 610);
+
+  // Achievement Name & Description
+  ctx.fillStyle = palette.textPrimary;
+  ctx.font = "800 62px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+  ctx.fillText(badge.name, width / 2, 712);
+
+  ctx.fillStyle = palette.textSecondary;
+  ctx.font = "500 30px -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif";
+  const descLines = wrapText(ctx, badge.description, width - 220, 2);
+  descLines.forEach((line, idx) => {
+    ctx.fillText(line, width / 2, 774 + idx * 42);
+  });
+
+  // Footer level & XP bar
+  ctx.fillStyle = palette.accent;
+  ctx.font = "700 24px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText(`LEVEL ${badge.level} · ${badge.xp} XP`, width / 2, 920);
+
+  ctx.fillStyle = palette.textMuted;
+  ctx.font = "600 18px ui-monospace, SFMono-Regular, Menlo, monospace";
+  ctx.fillText("MLocker · Personal Media Archive", width / 2, 976);
+  ctx.textAlign = "left";
+
+  const safeId = badge.id.replace(/[^a-z0-9_-]/gi, "-");
+  await triggerDownload(canvas, `mlocker-badge-${safeId}.png`);
 }

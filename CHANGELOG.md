@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.3.0] — 2026-12-26
+- **Expanded Achievements & Shareable Badges:** Expanded achievements from 7 to 18 across all 6 categories, ratings, favorites, and total hours with Bronze/Silver/Gold/Legend tiers, progress bars, and **Share Badge** PNG card downloads (parity on Android).
+
 ## [3.2.0] — 2026-12-26
 - **Trending Movie Posters in Search:** Added key-free \GET /api/trending\ powered by Apple's live Top Movies chart so the **Search & Add** screen displays trending movie posters right away instead of an empty blank state.
 
