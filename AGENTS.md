@@ -119,6 +119,10 @@ MLocker/
    - `npm run build` (Next.js production build succeeds)
 2. **Domain Logic Testing:** All calculation logic (session rollups, sync merges, Zod validators) must be covered with comprehensive unit tests.
 3. **Security Audit Verification:** Verify tenant isolation and IDOR protections with negative test cases (requesting other users' resources).
+4. **Always Bump, Push & Ship (Release Mandate):** After completing and verifying any codebase change (unless the user explicitly asks to keep changes local, draft-only, or unshipped), automatically bump the release version, commit and push to `main`, wait for CI to pass, download the CI-built Android APK, tag `v<version>`, and publish the GitHub Release with all 6 assets. Load `.agents/skills/mlocker-release-ship/SKILL.md` for the exact checklist and commands.
+   - Docs-, rule-, or skill-only edits commit and push to `main` without bumping the app version or cutting a binary release.
+   - Do **not** push tags or publish a release if any required CI job fails (fix first or report the blocker).
+   - Default semver bump when unspecified: **patch** for small fixes, **minor** for new features or major fixes (or whatever version the user specifies).
 
 ---
 
@@ -135,3 +139,4 @@ MLocker/
    - `mlocker-session-tracking`: Activity tracking, idle heuristics, and rollups.
    - `mlocker-sync-engineering`: Local-first sync, change journal, and conflict resolution.
    - `mlocker-test-and-verify`: Quality gates, test suites, and audit checklists.
+   - `mlocker-release-ship`: Version bumping, packaging, CI APK retrieval, tagging, and GitHub Release publishing.
