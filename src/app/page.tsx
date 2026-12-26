@@ -139,15 +139,21 @@ export default function Dashboard() {
             <OnboardingWizard onImported={() => fetchData()} />
           )}
 
-          {(inProgressItems.length > 0 || recentItems.length > 0) && (
-            <SpotlightHero
-              items={inProgressItems.length > 0 ? inProgressItems : recentItems}
-              onQuickIncrement={handleIncrementProgress}
-              onResumeError={(source) =>
-                showToast(`Could not open ${source.name} in browser`, "error")
-              }
-            />
-          )}
+          {(() => {
+            const nonGameInProgress = inProgressItems.filter((it) => it.mediaType !== "game");
+            const nonGameRecent = recentItems.filter((it) => it.mediaType !== "game");
+            const spotlightItems = nonGameInProgress.length > 0 ? nonGameInProgress : nonGameRecent;
+            if (spotlightItems.length === 0) return null;
+            return (
+              <SpotlightHero
+                items={spotlightItems}
+                onQuickIncrement={handleIncrementProgress}
+                onResumeError={(source) =>
+                  showToast(`Could not open ${source.name} in browser`, "error")
+                }
+              />
+            );
+          })()}
 
           {/* B. Continue (Most Prominent Section) */}
           <section style={{ marginBottom: "40px" }}>

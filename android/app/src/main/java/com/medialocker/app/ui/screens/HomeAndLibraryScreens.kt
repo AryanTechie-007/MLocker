@@ -200,8 +200,14 @@ fun HomeScreen(
             }
         }
 
-        // Featured Spotlight Hero (editorial split with blurred poster wash)
-        val spotlightSlides = (if (inProgress.isNotEmpty()) inProgress else recent).take(6)
+        // Featured Spotlight Hero (editorial split with blurred poster wash; excludes games)
+        val nonGameInProgress = remember(inProgress) {
+            inProgress.filter { MediaType.fromWire(it.mediaType) != MediaType.GAME }
+        }
+        val nonGameRecent = remember(recent) {
+            recent.filter { MediaType.fromWire(it.mediaType) != MediaType.GAME }
+        }
+        val spotlightSlides = (if (nonGameInProgress.isNotEmpty()) nonGameInProgress else nonGameRecent).take(6)
         if (spotlightSlides.isNotEmpty()) {
             item {
                 MobileSpotlightHero(

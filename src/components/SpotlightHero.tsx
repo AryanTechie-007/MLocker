@@ -30,7 +30,9 @@ export default function SpotlightHero({
   onQuickIncrement,
   onResumeError,
 }: SpotlightHeroProps) {
-  const slides = items.slice(0, 6);
+  const slides = items
+    .filter((it) => normalizeMediaType(it.mediaType) !== "game")
+    .slice(0, 6);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [incrementing, setIncrementing] = useState(false);

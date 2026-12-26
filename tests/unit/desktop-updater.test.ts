@@ -165,6 +165,7 @@ describe("auto-update release configuration", () => {
     expect(new Set(channels)).toEqual(
       new Set([
         "open-external",
+        "open-in-app-browser",
         "get-app-version",
         "updates:get-status",
         "updates:check",

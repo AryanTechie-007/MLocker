@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Image as ImageIcon, RotateCcw, Trash2 } from "lucide-react";
 import {
+  APPEARANCE_CHANGED_EVENT,
+  APPEARANCE_STORAGE_KEY,
   BACKGROUND_TINT_SWATCHES,
   DEFAULT_APPEARANCE,
   applyAppearanceToDocument,
@@ -15,20 +17,39 @@ import {
 } from "@/lib/appearance";
 import { useToast } from "@/components/Toast";
 
+function subscribeAppearance(onChange: () => void) {
+  window.addEventListener(APPEARANCE_CHANGED_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(APPEARANCE_CHANGED_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function readAppearanceSnapshot(): string {
+  try {
+    return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
 export default function BackgroundGlassPanel() {
   const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [settings, setSettings] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
+  const rawSnapshot = useSyncExternalStore(
+    subscribeAppearance,
+    readAppearanceSnapshot,
+    () => ""
+  );
+  const settings: AppearanceSettings = rawSnapshot ? loadAppearanceSettings() : DEFAULT_APPEARANCE;
 
   useEffect(() => {
-    const loaded = loadAppearanceSettings();
-    setSettings(loaded);
-    applyAppearanceToDocument(loaded);
-  }, []);
+    applyAppearanceToDocument(loadAppearanceSettings());
+  }, [rawSnapshot]);
 
   const update = (patch: Partial<AppearanceSettings>) => {
     const next = { ...settings, ...patch };
-    setSettings(next);
     saveAppearanceSettings(next);
     applyAppearanceToDocument(next);
   };
@@ -54,7 +75,6 @@ export default function BackgroundGlassPanel() {
   const handleReset = async () => {
     await clearBackdropImageDataUrl();
     const fresh = { ...DEFAULT_APPEARANCE };
-    setSettings(fresh);
     saveAppearanceSettings(fresh);
     applyAppearanceToDocument(fresh);
     showToast("Background & glass reset to defaults", "info");

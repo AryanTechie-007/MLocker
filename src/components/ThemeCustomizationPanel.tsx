@@ -139,6 +139,10 @@ const DEFAULT_CUSTOM_DRAFT: Omit<CustomThemeConfig, "id"> = {
   textPrimary: "#EAEAF2",
 };
 
+function createCustomThemeId(): string {
+  return `${CUSTOM_THEME_PREFIX}${Date.now()}`;
+}
+
 export default function ThemeCustomizationPanel() {
   const selected = useSyncExternalStore(
     subscribeTheme,
@@ -221,7 +225,7 @@ export default function ThemeCustomizationPanel() {
       setBuilderError("All colors must be valid 6-digit hex values (e.g. #171614).");
       return;
     }
-    const id = editingId || `${CUSTOM_THEME_PREFIX}${Date.now()}`;
+    const id = editingId || createCustomThemeId();
     const entry: CustomThemeConfig = {
       id,
       name: cleanName.slice(0, 40),

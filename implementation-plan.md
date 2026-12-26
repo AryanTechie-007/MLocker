@@ -1,14 +1,14 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v3.5.3 Released (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
+**Status:** Active — v3.6.0 Released (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
 **Product decisions:** Web + desktop; automatic activity tracking; local-first storage with optional cloud synchronisation.
 
 ---
 
 ## Current Project Position
 
-**Current position (v3.5.3, 2026-12-26):** Removed the duplicate \+\ icon on the Spotlight Hero quick-increment button. See [CHANGELOG.md](file:///CHANGELOG.md).
+**Current position (v3.6.0, 2026-12-26):** Excluded games from the top Spotlight Hero carousel across Desktop/Web and Android (keeping them in Library/Continue/Stats), plus verified ESLint, all 75 test suites, and production build. See [CHANGELOG.md](file:///CHANGELOG.md).
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -722,6 +722,6 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 
 ## 12. Next developer deliverable
 
-**Current position (v3.5.3):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
+**Current position (v3.6.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
 1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, or telemetry.
 2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.
