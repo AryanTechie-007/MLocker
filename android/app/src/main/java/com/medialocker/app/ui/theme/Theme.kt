@@ -258,10 +258,52 @@ object MLockerColors {
     val StatusDropped: Color get() = activePalette.error
 }
 
+private fun parseHexColor(hex: String, fallback: Color): Color {
+    val clean = hex.trim().removePrefix("#")
+    if (clean.length != 6) return fallback
+    return runCatching { Color(("FF$clean").toLong(16).toInt()) }.getOrDefault(fallback)
+}
+
+fun buildCustomPalette(
+    bgMainHex: String,
+    bgSubtleHex: String,
+    accentHex: String,
+    textMainHex: String,
+): MLockerPalette {
+    val base = MLOCKER_PALETTES.first()
+    val bgMain = parseHexColor(bgMainHex, base.bgMain)
+    val bgSubtle = parseHexColor(bgSubtleHex, base.bgSubtle)
+    val accent = parseHexColor(accentHex, base.accent)
+    val textMain = parseHexColor(textMainHex, base.textMain)
+    return base.copy(
+        id = "custom",
+        name = "Custom Theme",
+        tagline = "Your custom color palette",
+        bgMain = bgMain,
+        bgNav = bgMain,
+        bgSubtle = bgSubtle,
+        bgElevated = bgSubtle,
+        bgHover = bgSubtle,
+        bgInput = bgMain,
+        accent = accent,
+        accentHover = accent,
+        accentMuted = accent.copy(alpha = 0.22f),
+        textMain = textMain,
+        textSecondary = textMain.copy(alpha = 0.72f),
+        textMuted = textMain.copy(alpha = 0.50f),
+        borderSubtle = textMain.copy(alpha = 0.14f),
+        borderStrong = textMain.copy(alpha = 0.28f),
+    )
+}
+
 @Composable
-fun MLockerTheme(themeId: String = "midnight-amber", content: @Composable () -> Unit) {
-    val palette = paletteById(themeId)
-    if (MLockerColors.activePalette.id != palette.id) {
+fun MLockerTheme(
+    themeId: String = "midnight-amber",
+    customPalette: MLockerPalette? = null,
+    content: @Composable () -> Unit,
+) {
+    val palette = if (themeId == "custom" && customPalette != null) customPalette else paletteById(themeId)
+    if (MLockerColors.activePalette != palette) {
         MLockerColors.activePalette = palette
     }
     val scheme = darkColorScheme(

@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import com.medialocker.app.data.db.*
 import com.medialocker.app.data.search.MediaSearchResult
 import com.medialocker.app.data.sync.SyncUiState
+import com.medialocker.app.data.tracking.CustomThemeSpec
 import com.medialocker.app.data.tracking.ApprovedAppLink
 import com.medialocker.app.data.tracking.CustomTabsTracker
 import com.medialocker.app.data.tracking.ServiceSessionStatus
@@ -375,6 +376,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setBlockOffDomainRedirects(enabled: Boolean) = app.trackingPrefs.setBlockOffDomainRedirects(enabled)
     fun setAchievementsEnabled(enabled: Boolean) = app.trackingPrefs.setAchievementsEnabled(enabled)
     fun setThemePaletteId(id: String) = app.trackingPrefs.setThemePaletteId(id)
+    fun setCustomTheme(spec: CustomThemeSpec) = app.trackingPrefs.setCustomTheme(spec)
     fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
     fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
 

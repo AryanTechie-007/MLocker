@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.0.0] — 2026-12-26
+- **Custom Theme Builder (Major Release):** Added a full custom theme creator across Desktop/Web and Android — name, pick, preview, edit, save, apply, and delete custom palettes (Background, Sidebar, Cards, Accent, Text) with automatic derived hover/border/contrast shades and flash-free boot hydration.
+
 ## [2.3.1] — 2026-12-26
 - **Uppercase Username Support:** Allowed uppercase (\A–Z\) characters in usernames, preserving chosen casing on registration and update while keeping uniqueness checks and sign-in case-insensitive.
 

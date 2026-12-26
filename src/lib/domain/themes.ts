@@ -169,3 +169,140 @@ export function getThemePalette(id: string | null | undefined): ThemePalette {
   const found = THEME_PALETTES.find((t) => t.id === id);
   return found ?? THEME_PALETTES[0];
 }
+
+export const CUSTOM_THEMES_STORAGE_KEY = "mlocker-custom-themes";
+export const CUSTOM_THEME_PREFIX = "custom:";
+
+export interface CustomThemeConfig {
+  id: string;
+  name: string;
+  bgPrimary: string;
+  bgSidebar: string;
+  bgCard: string;
+  accent: string;
+  textPrimary: string;
+}
+
+export function isCustomThemeId(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith(CUSTOM_THEME_PREFIX) && value.length > CUSTOM_THEME_PREFIX.length;
+}
+
+export function isValidHexColor(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value.trim());
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "");
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+  return `#${clamp(r).toString(16).padStart(2, "0")}${clamp(g).toString(16).padStart(2, "0")}${clamp(b).toString(16).padStart(2, "0")}`.toUpperCase();
+}
+
+function mixHex(a: string, b: string, weightB: number): string {
+  const [ar, ag, ab] = hexToRgb(a);
+  const [br, bg, bb] = hexToRgb(b);
+  const wa = 1 - weightB;
+  return rgbToHex(ar * wa + br * weightB, ag * wa + bg * weightB, ab * wa + bb * weightB);
+}
+
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function sanitizeCustomTheme(raw: unknown): CustomThemeConfig | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const name = typeof r.name === "string" ? r.name.trim().slice(0, 40) : "";
+  const id = typeof r.id === "string" && isCustomThemeId(r.id) ? r.id : "";
+  if (!id || !name) return null;
+  if (
+    !isValidHexColor(r.bgPrimary) ||
+    !isValidHexColor(r.bgSidebar) ||
+    !isValidHexColor(r.bgCard) ||
+    !isValidHexColor(r.accent) ||
+    !isValidHexColor(r.textPrimary)
+  ) {
+    return null;
+  }
+  return {
+    id,
+    name,
+    bgPrimary: r.bgPrimary.trim().toUpperCase(),
+    bgSidebar: r.bgSidebar.trim().toUpperCase(),
+    bgCard: r.bgCard.trim().toUpperCase(),
+    accent: r.accent.trim().toUpperCase(),
+    textPrimary: r.textPrimary.trim().toUpperCase(),
+  };
+}
+
+export function buildCustomPalette(cfg: CustomThemeConfig): ThemePalette {
+  const isLight = relativeLuminance(cfg.bgPrimary) > 0.45;
+  const shiftTarget = isLight ? "#000000" : "#FFFFFF";
+  const bgElevated = mixHex(cfg.bgCard, shiftTarget, 0.08);
+  const bgHover = mixHex(cfg.bgCard, shiftTarget, 0.14);
+  const borderSubtle = mixHex(cfg.bgCard, cfg.textPrimary, 0.14);
+  const borderStrong = mixHex(cfg.bgCard, cfg.textPrimary, 0.28);
+  const accentHover = mixHex(cfg.accent, "#FFFFFF", isLight ? 0.08 : 0.18);
+  const accentMuted = mixHex(cfg.bgPrimary, cfg.accent, 0.22);
+  const textSecondary = mixHex(cfg.textPrimary, cfg.bgPrimary, 0.34);
+  const textMuted = mixHex(cfg.textPrimary, cfg.bgPrimary, 0.56);
+
+  return {
+    id: "midnight-amber",
+    name: cfg.name,
+    tagline: "Custom user-created palette",
+    bgPrimary: cfg.bgPrimary,
+    bgSidebar: cfg.bgSidebar,
+    bgCard: cfg.bgCard,
+    bgElevated,
+    bgHover,
+    borderSubtle,
+    borderStrong,
+    accent: cfg.accent,
+    accentHover,
+    accentMuted,
+    textPrimary: cfg.textPrimary,
+    textSecondary,
+    textMuted,
+    success: "#91A888",
+    warning: "#D1AB67",
+    error: "#C47B75",
+  };
+}
+
+export function paletteToCssVars(palette: ThemePalette): Record<string, string> {
+  const [ar, ag, ab] = hexToRgb(palette.accent);
+  const accentContrast = relativeLuminance(palette.accent) > 0.45 ? "#141312" : "#F5F3EE";
+  const bgInput = mixHex(palette.bgPrimary, relativeLuminance(palette.bgPrimary) > 0.45 ? "#FFFFFF" : "#000000", 0.12);
+  return {
+    "--bg-primary": palette.bgPrimary,
+    "--bg-sidebar": palette.bgSidebar,
+    "--bg-card": palette.bgCard,
+    "--bg-elevated": palette.bgElevated,
+    "--bg-hover": palette.bgHover,
+    "--bg-input": bgInput,
+    "--border-subtle": palette.borderSubtle,
+    "--border-strong": palette.borderStrong,
+    "--accent": palette.accent,
+    "--accent-hover": palette.accentHover,
+    "--accent-muted": palette.accentMuted,
+    "--accent-soft": `rgba(${ar}, ${ag}, ${ab}, 0.14)`,
+    "--accent-subtle": `rgba(${ar}, ${ag}, ${ab}, 0.08)`,
+    "--accent-border": `rgba(${ar}, ${ag}, ${ab}, 0.36)`,
+    "--accent-contrast": accentContrast,
+    "--text-primary": palette.textPrimary,
+    "--text-secondary": palette.textSecondary,
+    "--text-muted": palette.textMuted,
+  };
+}

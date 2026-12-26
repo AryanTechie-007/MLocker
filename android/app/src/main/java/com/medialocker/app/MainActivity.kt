@@ -44,6 +44,7 @@ import com.medialocker.app.ui.theme.MLockerBookmarkLogo
 import com.medialocker.app.ui.theme.MLockerColors
 import com.medialocker.app.ui.theme.MLockerTheme
 import com.medialocker.app.ui.theme.MonoFamily
+import com.medialocker.app.ui.theme.buildCustomPalette
 import com.medialocker.app.data.update.AndroidReleaseInfo
 import com.medialocker.app.data.update.AndroidUpdateChecker
 import com.medialocker.app.data.update.UpdateCheckResult
@@ -65,7 +66,15 @@ class MainActivity : ComponentActivity() {
         handleShareIntent(intent)
         setContent {
             val tracking by viewModel.trackingSettings.collectAsState()
-            MLockerTheme(themeId = tracking.themePaletteId) {
+            val customPal = remember(tracking.customTheme) {
+                buildCustomPalette(
+                    tracking.customTheme.bgMainHex,
+                    tracking.customTheme.bgSubtleHex,
+                    tracking.customTheme.accentHex,
+                    tracking.customTheme.textMainHex,
+                )
+            }
+            MLockerTheme(themeId = tracking.themePaletteId, customPalette = customPal) {
                 MLockerMobileApp(viewModel)
             }
         }
@@ -449,6 +458,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },
                     onSetAchievementsEnabled = { enabled -> viewModel.setAchievementsEnabled(enabled) },
                     onSetThemePalette = { id -> viewModel.setThemePaletteId(id) },
+                    onSaveCustomTheme = { spec -> viewModel.setCustomTheme(spec) },
                     onUpsertApprovedApp = { link -> viewModel.upsertApprovedApp(link) },
                     onRemoveApprovedApp = { pkg -> viewModel.removeApprovedApp(pkg) },
                     onStartAppUsageTracking = { mid, title, pkg, label ->

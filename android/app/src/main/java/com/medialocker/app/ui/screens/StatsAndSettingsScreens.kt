@@ -54,6 +54,7 @@ import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.data.sync.SyncUiState
 import com.medialocker.app.data.tracking.AppUsageHelper
 import com.medialocker.app.data.tracking.ApprovedAppLink
+import com.medialocker.app.data.tracking.CustomThemeSpec
 import com.medialocker.app.data.tracking.ServiceSessionStatus
 import com.medialocker.app.data.tracking.TrackingSettingsState
 import com.medialocker.app.ui.theme.*
@@ -246,6 +247,7 @@ fun SettingsScreen(
     onSetBlockOffDomain: (Boolean) -> Unit,
     onSetAchievementsEnabled: (Boolean) -> Unit,
     onSetThemePalette: (String) -> Unit,
+    onSaveCustomTheme: (CustomThemeSpec) -> Unit,
     onUpsertApprovedApp: (ApprovedAppLink) -> Unit,
     onRemoveApprovedApp: (String) -> Unit,
     onStartAppUsageTracking: (String, String, String, String) -> Unit,
@@ -332,6 +334,55 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                    var showCustomThemeDialog by remember { mutableStateOf(false) }
+                    val customActive = trackingSettings.themePaletteId == "custom"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(onClick = { showCustomThemeDialog = true }) {
+                            Icon(Icons.Default.Palette, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (customActive) "Edit Custom Theme" else "Create Custom Theme", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        }
+                        if (customActive) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = "Custom active", tint = MLockerColors.Accent, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    if (showCustomThemeDialog) {
+                        var bgHex by remember { mutableStateOf(trackingSettings.customTheme.bgMainHex) }
+                        var cardHex by remember { mutableStateOf(trackingSettings.customTheme.bgSubtleHex) }
+                        var accentHex by remember { mutableStateOf(trackingSettings.customTheme.accentHex) }
+                        var textHex by remember { mutableStateOf(trackingSettings.customTheme.textMainHex) }
+                        AlertDialog(
+                            onDismissRequest = { showCustomThemeDialog = false },
+                            containerColor = MLockerColors.BgElevated,
+                            title = { Text("Custom Theme (Hex)", color = MLockerColors.TextMain) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(value = bgHex, onValueChange = { bgHex = it.take(7) }, label = { Text("Background (#RRGGBB)") }, singleLine = true)
+                                    OutlinedTextField(value = cardHex, onValueChange = { cardHex = it.take(7) }, label = { Text("Card (#RRGGBB)") }, singleLine = true)
+                                    OutlinedTextField(value = accentHex, onValueChange = { accentHex = it.take(7) }, label = { Text("Accent (#RRGGBB)") }, singleLine = true)
+                                    OutlinedTextField(value = textHex, onValueChange = { textHex = it.take(7) }, label = { Text("Text (#RRGGBB)") }, singleLine = true)
+                                }
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        onSaveCustomTheme(CustomThemeSpec(bgHex.trim(), cardHex.trim(), accentHex.trim(), textHex.trim()))
+                                        showCustomThemeDialog = false
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                ) {
+                                    Text("Apply", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showCustomThemeDialog = false }) { Text("Cancel") }
+                            },
+                        )
                     }
                 }
             }
