@@ -16,11 +16,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -28,9 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.data.db.UserMediaEntity
+import com.medialocker.app.data.tracking.AppearancePrefs
+import java.io.File
 
 data class MLockerPalette(
     val id: String,
@@ -273,6 +282,122 @@ object MLockerColors {
     val StatusDropped: Color get() = activePalette.error
 }
 
+object MLockerAppearance {
+    var active: AppearancePrefs by mutableStateOf(AppearancePrefs())
+
+    val tintColor: Color?
+        get() = AppearanceLogic.resolveTintHex(active.tintId, active.customTintHex)?.let { parseHexColor(it, Color.Transparent) }
+
+    val hasImage: Boolean
+        get() = !active.backgroundImagePath.isNullOrBlank() && File(active.backgroundImagePath!!).exists()
+
+    val isBgActive: Boolean
+        get() = hasImage || tintColor != null
+
+    val isGlassMode: Boolean
+        get() = isBgActive && active.glassmorphism
+
+    val polarity: String
+        get() = AppearanceLogic.resolveGlassPolarity(active.textColorMode, active.customTextHex)
+
+    private val glassRgb: Color
+        get() = if (polarity == "light") Color(0xFFF8FAFC) else Color(0xFF0E1016)
+
+    private val borderRgb: Color
+        get() = if (polarity == "light") Color(0xFF0F172A) else Color.White
+
+    fun screenBg(fallback: Color): Color =
+        if (isBgActive) Color.Transparent else fallback
+
+    fun navColor(fallback: Color): Color {
+        if (!isBgActive) return fallback
+        val wash = active.surfaceWash / 100f
+        return if (isGlassMode) {
+            val alpha = if (polarity == "light") 0.38f + wash * 0.52f else 0.24f + wash * 0.58f
+            glassRgb.copy(alpha = alpha.coerceIn(0f, 0.94f))
+        } else {
+            fallback.copy(alpha = wash.coerceIn(0.20f, 0.95f))
+        }
+    }
+
+    fun cardColor(fallback: Color, elevated: Boolean = false): Color {
+        if (!isBgActive) return fallback
+        val wash = active.surfaceWash / 100f
+        return if (isGlassMode) {
+            val alpha = when {
+                elevated && polarity == "light" -> 0.48f + wash * 0.46f
+                elevated -> 0.36f + wash * 0.52f
+                polarity == "light" -> 0.32f + wash * 0.54f
+                else -> 0.18f + wash * 0.62f
+            }
+            glassRgb.copy(alpha = alpha.coerceIn(0f, 0.94f))
+        } else {
+            val alpha = if (elevated) (wash + 0.12f) else wash
+            fallback.copy(alpha = alpha.coerceIn(0.20f, 0.95f))
+        }
+    }
+
+    fun cardBorder(fallback: Color, elevated: Boolean = false): Color {
+        if (!isGlassMode) return fallback
+        return borderRgb.copy(alpha = if (elevated) 0.22f else 0.16f)
+    }
+}
+
+@Composable
+fun MLockerAppearanceBackdrop(appearance: AppearancePrefs) {
+    val hasImg = !appearance.backgroundImagePath.isNullOrBlank() && File(appearance.backgroundImagePath).exists()
+    val tintHex = AppearanceLogic.resolveTintHex(appearance.tintId, appearance.customTintHex)
+    if (!hasImg && tintHex == null) return
+
+    val isLightGlass = AppearanceLogic.resolveGlassPolarity(appearance.textColorMode, appearance.customTextHex) == "light"
+    val blurDp = (appearance.frost * 0.16f).dp
+    val satFactor = (appearance.saturation * 1.8f / 100f).coerceIn(0f, 1.8f)
+    val colorMatrix = remember(satFactor) {
+        ColorMatrix().apply { setToSaturation(satFactor) }
+    }
+    val tintColor = tintHex?.let { parseHexColor(it, Color(0xFF0B0D14)) }
+        ?: if (isLightGlass) Color(0xFFF8FAFC) else Color(0xFF0B0D14)
+    val tintAlpha = if (hasImg) {
+        (appearance.tint / 100f) * if (appearance.glassmorphism) 0.48f else 0.68f
+    } else {
+        (appearance.tint / 100f) * 0.42f
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (hasImg) {
+            AsyncImage(
+                model = File(appearance.backgroundImagePath!!),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = ColorFilter.colorMatrix(colorMatrix),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurDp > 0.dp) Modifier.blur(blurDp) else Modifier),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(tintColor.copy(alpha = tintAlpha.coerceIn(0f, 0.92f))),
+        )
+        if (hasImg && appearance.glassmorphism) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (isLightGlass) {
+                                listOf(Color.White.copy(alpha = 0.16f), Color(0xFFF1F5F9).copy(alpha = 0.42f))
+                            } else {
+                                listOf(Color(0xFF080A10).copy(alpha = 0.18f), Color(0xFF080A10).copy(alpha = 0.54f))
+                            },
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
 private fun parseHexColor(hex: String, fallback: Color): Color {
     val clean = hex.trim().removePrefix("#")
     if (clean.length != 6) return fallback
@@ -284,30 +409,39 @@ fun buildCustomPalette(
     bgSubtleHex: String,
     accentHex: String,
     textMainHex: String,
+    bgNavHex: String = bgMainHex,
+    id: String = "custom",
+    name: String = "Custom Theme",
 ): MLockerPalette {
     val base = MLOCKER_PALETTES.first()
     val bgMain = parseHexColor(bgMainHex, base.bgMain)
+    val bgNav = parseHexColor(bgNavHex, bgMain)
     val bgSubtle = parseHexColor(bgSubtleHex, base.bgSubtle)
     val accent = parseHexColor(accentHex, base.accent)
     val textMain = parseHexColor(textMainHex, base.textMain)
+    val isLight = AppearanceLogic.relativeLuminanceHex(bgMainHex) > 0.45
+    val shiftTarget = if (isLight) Color.Black else Color.White
+    val bgElevated = lerp(bgSubtle, shiftTarget, 0.08f)
+    val bgHover = lerp(bgSubtle, shiftTarget, 0.14f)
+    val bgInput = lerp(bgMain, if (isLight) Color.White else Color.Black, 0.12f)
     return base.copy(
-        id = "custom",
-        name = "Custom Theme",
-        tagline = "Your custom color palette",
+        id = id,
+        name = name,
+        tagline = "Custom user-created palette",
         bgMain = bgMain,
-        bgNav = bgMain,
+        bgNav = bgNav,
         bgSubtle = bgSubtle,
-        bgElevated = bgSubtle,
-        bgHover = bgSubtle,
-        bgInput = bgMain,
+        bgElevated = bgElevated,
+        bgHover = bgHover,
+        bgInput = bgInput,
         accent = accent,
-        accentHover = accent,
-        accentMuted = accent.copy(alpha = 0.22f),
+        accentHover = lerp(accent, Color.White, if (isLight) 0.08f else 0.18f),
+        accentMuted = lerp(bgMain, accent, 0.22f),
         textMain = textMain,
-        textSecondary = textMain.copy(alpha = 0.72f),
-        textMuted = textMain.copy(alpha = 0.50f),
-        borderSubtle = textMain.copy(alpha = 0.14f),
-        borderStrong = textMain.copy(alpha = 0.28f),
+        textSecondary = lerp(textMain, bgMain, 0.34f),
+        textMuted = lerp(textMain, bgMain, 0.56f),
+        borderSubtle = lerp(bgSubtle, textMain, 0.14f),
+        borderStrong = lerp(bgSubtle, textMain, 0.28f),
     )
 }
 
@@ -315,9 +449,30 @@ fun buildCustomPalette(
 fun MLockerTheme(
     themeId: String = "midnight-amber",
     customPalette: MLockerPalette? = null,
+    appearance: AppearancePrefs = AppearancePrefs(),
     content: @Composable () -> Unit,
 ) {
-    val palette = if (themeId == "custom" && customPalette != null) customPalette else paletteById(themeId)
+    if (MLockerAppearance.active != appearance) {
+        MLockerAppearance.active = appearance
+    }
+    val basePalette = if (themeId.startsWith("custom") && customPalette != null) {
+        customPalette
+    } else {
+        paletteById(themeId)
+    }
+    val overrideHex = if (MLockerAppearance.isBgActive) {
+        AppearanceLogic.resolvePrimaryTextHex(appearance.textColorMode, appearance.customTextHex)
+    } else null
+    val palette = if (overrideHex != null) {
+        val primary = parseHexColor(overrideHex, basePalette.textMain)
+        basePalette.copy(
+            textMain = primary,
+            textSecondary = primary.copy(alpha = 0.86f),
+            textMuted = primary.copy(alpha = 0.72f),
+        )
+    } else {
+        basePalette
+    }
     if (MLockerColors.activePalette != palette) {
         MLockerColors.activePalette = palette
     }
@@ -422,8 +577,10 @@ fun SurfaceCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val container = if (elevated) MLockerColors.BgElevated else MLockerColors.BgSubtle
-    val border = if (elevated) MLockerColors.Divider else MLockerColors.BorderSubtle
+    val baseContainer = if (elevated) MLockerColors.BgElevated else MLockerColors.BgSubtle
+    val baseBorder = if (elevated) MLockerColors.Divider else MLockerColors.BorderSubtle
+    val container = MLockerAppearance.cardColor(baseContainer, elevated)
+    val border = MLockerAppearance.cardBorder(baseBorder, elevated)
     if (onClick != null) {
         Surface(
             onClick = onClick,

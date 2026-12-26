@@ -57,7 +57,7 @@ fun DetailScreen(
     onDeleteSession: (String) -> Unit,
 ) {
     if (item == null) {
-        Box(Modifier.fillMaxSize().background(MLockerColors.BgMain), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(MLockerAppearance.screenBg(MLockerColors.BgMain)), contentAlignment = Alignment.Center) {
             Text("Title not found", color = MLockerColors.TextSecondary)
         }
         return
@@ -89,7 +89,7 @@ fun DetailScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
         contentPadding = PaddingValues(14.dp, 10.dp, 14.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

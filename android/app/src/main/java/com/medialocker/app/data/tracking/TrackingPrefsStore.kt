@@ -1,13 +1,18 @@
 package com.medialocker.app.data.tracking
 
 import android.content.Context
+import android.net.Uri
+import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.ReaderTrackingRules
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 
 @Serializable
 data class ApprovedAppLink(
@@ -22,7 +27,36 @@ data class CustomThemeSpec(
     val bgSubtleHex: String = "#1E212E",
     val accentHex: String = "#E06C9F",
     val textMainHex: String = "#EAEAF2",
+    val id: String = "legacy",
+    val name: String = "Custom Theme",
+    val bgNavHex: String = "#171923",
 )
+
+@Serializable
+data class AppearancePrefs(
+    val backgroundImagePath: String? = null,
+    val backgroundImageName: String? = null,
+    val tintId: String = "default",
+    val customTintHex: String = "#6F217B",
+    val frost: Int = 52,
+    val tint: Int = 50,
+    val saturation: Int = 62,
+    val surfaceWash: Int = 55,
+    val glassmorphism: Boolean = false,
+    val textColorMode: String = "theme",
+    val customTextHex: String = "#F8FAFC",
+) {
+    fun sanitized(): AppearancePrefs = copy(
+        customTintHex = AppearanceLogic.normalizeHex(customTintHex, "#6F217B"),
+        frost = AppearanceLogic.clamp100(frost),
+        tint = AppearanceLogic.clamp100(tint),
+        saturation = AppearanceLogic.clamp100(saturation),
+        surfaceWash = AppearanceLogic.clamp100(surfaceWash),
+        textColorMode = AppearanceLogic.sanitizeTextColorMode(textColorMode),
+        customTextHex = AppearanceLogic.normalizeHex(customTextHex, "#F8FAFC"),
+        backgroundImageName = backgroundImageName?.take(120),
+    )
+}
 
 data class TrackingSettingsState(
     val readerIdleCutoffSeconds: Int = ReaderTrackingRules.DEFAULT_IDLE_CUTOFF_SECONDS,
@@ -31,13 +65,16 @@ data class TrackingSettingsState(
     val achievementsEnabled: Boolean = false,
     val themePaletteId: String = "midnight-amber",
     val customTheme: CustomThemeSpec = CustomThemeSpec(),
+    val savedCustomThemes: List<CustomThemeSpec> = emptyList(),
+    val appearance: AppearancePrefs = AppearancePrefs(),
     val approvedApps: List<ApprovedAppLink> = emptyList(),
 )
 
 /**
- * Local-only SharedPreferences store for mobile reading & usage-tracking settings.
+ * Local-only SharedPreferences + app-private file store for mobile reading,
+ * appearance/glassmorphism, custom themes, and usage-tracking settings.
  */
-class TrackingPrefsStore(context: Context) {
+class TrackingPrefsStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("mlocker_tracking_prefs", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -55,6 +92,23 @@ class TrackingPrefsStore(context: Context) {
         val customTheme = if (!customJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<CustomThemeSpec>(customJson) }.getOrDefault(CustomThemeSpec())
         } else CustomThemeSpec()
+        val savedThemesJson = prefs.getString(KEY_SAVED_CUSTOM_THEMES, null)
+        val savedThemes = if (!savedThemesJson.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<CustomThemeSpec>>(savedThemesJson) }.getOrDefault(emptyList())
+        } else if (themePaletteId == "custom") {
+            listOf(customTheme)
+        } else emptyList()
+
+        val appearanceJson = prefs.getString(KEY_APPEARANCE, null)
+        val rawAppearance = if (!appearanceJson.isNullOrBlank()) {
+            runCatching { json.decodeFromString<AppearancePrefs>(appearanceJson) }.getOrDefault(AppearancePrefs())
+        } else AppearancePrefs()
+        val validBgPath = rawAppearance.backgroundImagePath?.takeIf { File(it).exists() }
+        val appearance = rawAppearance.copy(
+            backgroundImagePath = validBgPath,
+            backgroundImageName = if (validBgPath != null) rawAppearance.backgroundImageName else null,
+        ).sanitized()
+
         val appsJson = prefs.getString(KEY_APPROVED_APPS, null)
         val apps = if (!appsJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<List<ApprovedAppLink>>(appsJson) }.getOrDefault(emptyList())
@@ -66,6 +120,8 @@ class TrackingPrefsStore(context: Context) {
             achievementsEnabled = achievementsEnabled,
             themePaletteId = themePaletteId,
             customTheme = customTheme,
+            savedCustomThemes = savedThemes,
+            appearance = appearance,
             approvedApps = apps,
         )
     }
@@ -92,17 +148,119 @@ class TrackingPrefsStore(context: Context) {
     }
 
     fun setThemePaletteId(id: String) {
-        val clean = if (id in VALID_THEME_IDS) id else "midnight-amber"
+        val clean = if (id in VALID_THEME_IDS || id.startsWith("custom:")) id else "midnight-amber"
         prefs.edit().putString(KEY_THEME_PALETTE, clean).apply()
         _state.value = _state.value.copy(themePaletteId = clean)
     }
 
     fun setCustomTheme(spec: CustomThemeSpec) {
+        val safe = spec.copy(
+            id = spec.id.ifBlank { System.currentTimeMillis().toString() },
+            name = spec.name.trim().ifBlank { "Custom Theme" }.take(40),
+            bgMainHex = AppearanceLogic.normalizeHex(spec.bgMainHex, "#12131A"),
+            bgNavHex = AppearanceLogic.normalizeHex(spec.bgNavHex, "#171923"),
+            bgSubtleHex = AppearanceLogic.normalizeHex(spec.bgSubtleHex, "#1E212E"),
+            accentHex = AppearanceLogic.normalizeHex(spec.accentHex, "#E06C9F"),
+            textMainHex = AppearanceLogic.normalizeHex(spec.textMainHex, "#EAEAF2"),
+        )
+        val existing = _state.value.savedCustomThemes
+        val updated = if (existing.any { it.id == safe.id }) {
+            existing.map { if (it.id == safe.id) safe else it }
+        } else {
+            existing + safe
+        }
+        val activeId = "custom:${safe.id}"
         prefs.edit()
-            .putString(KEY_CUSTOM_THEME, json.encodeToString(spec))
-            .putString(KEY_THEME_PALETTE, "custom")
+            .putString(KEY_CUSTOM_THEME, json.encodeToString(safe))
+            .putString(KEY_SAVED_CUSTOM_THEMES, json.encodeToString(updated))
+            .putString(KEY_THEME_PALETTE, activeId)
             .apply()
-        _state.value = _state.value.copy(customTheme = spec, themePaletteId = "custom")
+        _state.value = _state.value.copy(
+            customTheme = safe,
+            savedCustomThemes = updated,
+            themePaletteId = activeId,
+        )
+    }
+
+    fun deleteCustomTheme(id: String) {
+        val updated = _state.value.savedCustomThemes.filterNot { it.id == id }
+        val activeId = if (_state.value.themePaletteId == "custom:$id") "midnight-amber" else _state.value.themePaletteId
+        prefs.edit()
+            .putString(KEY_SAVED_CUSTOM_THEMES, json.encodeToString(updated))
+            .putString(KEY_THEME_PALETTE, activeId)
+            .apply()
+        _state.value = _state.value.copy(
+            savedCustomThemes = updated,
+            themePaletteId = activeId,
+        )
+    }
+
+    fun updateAppearance(transform: (AppearancePrefs) -> AppearancePrefs) {
+        val next = transform(_state.value.appearance).sanitized()
+        prefs.edit().putString(KEY_APPEARANCE, json.encodeToString(next)).apply()
+        _state.value = _state.value.copy(appearance = next)
+    }
+
+    suspend fun saveBackgroundImage(uri: Uri, displayName: String?): String = withContext(Dispatchers.IO) {
+        val mime = context.contentResolver.getType(uri).orEmpty()
+        require(mime.isEmpty() || mime.startsWith("image/")) { "Please pick an image file (PNG, JPG, WebP)." }
+        val dir = File(context.filesDir, "appearance")
+        dir.mkdirs()
+        val ext = when {
+            mime.contains("png") -> "png"
+            mime.contains("webp") -> "webp"
+            mime.contains("gif") -> "gif"
+            else -> "jpg"
+        }
+        val dest = File(dir, "backdrop.$ext")
+        val maxBytes = 15L * 1024L * 1024L
+        var total = 0L
+        val temp = File(dir, "backdrop.tmp")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { output ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) {
+                        temp.delete()
+                        error("Image must be 15 MB or smaller.")
+                    }
+                    output.write(buf, 0, n)
+                }
+            }
+        } ?: error("Could not read selected image.")
+        // Delete any old backdrop with a different extension
+        dir.listFiles()?.filter { it.name.startsWith("backdrop.") && it != temp }?.forEach { it.delete() }
+        if (!temp.renameTo(dest)) {
+            temp.copyTo(dest, overwrite = true)
+            temp.delete()
+        }
+        val safeName = (displayName?.trim().takeUnless { it.isNullOrBlank() } ?: "Saved wallpaper").take(120)
+        updateAppearance { cur ->
+            cur.copy(
+                backgroundImagePath = dest.absolutePath,
+                backgroundImageName = safeName,
+                glassmorphism = true,
+                textColorMode = if (cur.textColorMode == "theme") "light" else cur.textColorMode,
+            )
+        }
+        dest.absolutePath
+    }
+
+    fun clearBackgroundImage() {
+        val dir = File(context.filesDir, "appearance")
+        runCatching { dir.deleteRecursively() }
+        updateAppearance { it.copy(backgroundImagePath = null, backgroundImageName = null) }
+    }
+
+    fun resetAppearance() {
+        val dir = File(context.filesDir, "appearance")
+        runCatching { dir.deleteRecursively() }
+        val fresh = AppearancePrefs()
+        prefs.edit().putString(KEY_APPEARANCE, json.encodeToString(fresh)).apply()
+        _state.value = _state.value.copy(appearance = fresh)
     }
 
     fun upsertApprovedApp(link: ApprovedAppLink) {
@@ -130,6 +288,8 @@ class TrackingPrefsStore(context: Context) {
         private const val KEY_ACHIEVEMENTS_ENABLED = "achievements_enabled"
         private const val KEY_THEME_PALETTE = "theme_palette_id"
         private const val KEY_CUSTOM_THEME = "custom_theme_spec"
+        private const val KEY_SAVED_CUSTOM_THEMES = "saved_custom_themes"
+        private const val KEY_APPEARANCE = "appearance_prefs"
         private const val KEY_APPROVED_APPS = "approved_usage_apps"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",

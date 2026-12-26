@@ -144,7 +144,7 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -392,8 +392,8 @@ private fun MobileSpotlightHero(
             Surface(
                 onClick = { onOpenMedia(item.id) },
                 shape = RoundedCornerShape(12.dp),
-                color = MLockerColors.BgSubtle,
-                border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
+                color = MLockerAppearance.cardColor(MLockerColors.BgSubtle, elevated = false),
+                border = BorderStroke(1.dp, MLockerAppearance.cardBorder(MLockerColors.BorderSubtle, elevated = false)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 188.dp),
@@ -404,7 +404,7 @@ private fun MobileSpotlightHero(
                             model = item.posterUrl,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            alpha = 0.28f,
+                            alpha = if (MLockerAppearance.isGlassMode) 0.20f else 0.28f,
                             modifier = Modifier
                                 .matchParentSize()
                                 .blur(26.dp),
@@ -415,10 +415,17 @@ private fun MobileSpotlightHero(
                             .matchParentSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    colors = listOf(
-                                        MLockerColors.BgMain.copy(alpha = 0.94f),
-                                        MLockerColors.BgSubtle.copy(alpha = 0.80f),
-                                    ),
+                                    colors = if (MLockerAppearance.isGlassMode) {
+                                        listOf(
+                                            MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = true).copy(alpha = 0.56f),
+                                            MLockerAppearance.cardColor(MLockerColors.BgSubtle, elevated = false).copy(alpha = 0.20f),
+                                        )
+                                    } else {
+                                        listOf(
+                                            MLockerColors.BgMain.copy(alpha = 0.94f),
+                                            MLockerColors.BgSubtle.copy(alpha = 0.80f),
+                                        )
+                                    },
                                 ),
                             ),
                     )
@@ -696,7 +703,7 @@ fun LibraryScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 6-Category Tabs

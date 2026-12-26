@@ -2,6 +2,8 @@ package com.medialocker.app.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,6 +16,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -28,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,6 +44,8 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.medialocker.app.BuildConfig
+import com.medialocker.app.core.domain.AppearanceLogic
+import com.medialocker.app.core.domain.BACKGROUND_TINT_SWATCHES
 import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
@@ -53,8 +59,11 @@ import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.data.sync.SyncUiState
 import com.medialocker.app.data.tracking.AppUsageHelper
+import com.medialocker.app.data.tracking.AppearancePrefs
 import com.medialocker.app.data.tracking.ApprovedAppLink
 import com.medialocker.app.data.tracking.CustomThemeSpec
+import com.medialocker.app.data.tracking.PosterCacheManager
+import com.medialocker.app.data.tracking.PosterCacheStats
 import com.medialocker.app.data.tracking.ServiceSessionStatus
 import com.medialocker.app.data.tracking.TrackingSettingsState
 import com.medialocker.app.ui.theme.*
@@ -87,7 +96,7 @@ fun StatsScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -248,12 +257,18 @@ fun SettingsScreen(
     onSetAchievementsEnabled: (Boolean) -> Unit,
     onSetThemePalette: (String) -> Unit,
     onSaveCustomTheme: (CustomThemeSpec) -> Unit,
+    onDeleteCustomTheme: (String) -> Unit,
+    onUpdateAppearance: ((AppearancePrefs) -> AppearancePrefs) -> Unit,
+    onPickBackgroundImage: (Uri, String?) -> Unit,
+    onClearBackgroundImage: () -> Unit,
+    onResetAppearance: () -> Unit,
     onUpsertApprovedApp: (ApprovedAppLink) -> Unit,
     onRemoveApprovedApp: (String) -> Unit,
     onStartAppUsageTracking: (String, String, String, String) -> Unit,
     onStopForegroundTracking: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showScanner by remember { mutableStateOf(false) }
     var showManualPair by remember { mutableStateOf(false) }
     var showCustomHostDialog by remember { mutableStateOf(false) }
@@ -277,10 +292,23 @@ fun SettingsScreen(
         if (granted) showScanner = true
     }
 
+    val wallpaperPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val displayName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull()
+            onPickBackgroundImage(uri, displayName)
+        }
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
         contentPadding = PaddingValues(14.dp, 8.dp, 14.dp, 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -293,19 +321,19 @@ fun SettingsScreen(
             }
         }
 
-        // Customization (5 Color Palettes)
+        // Customization (Full Parity: 5 Palettes + Multi Custom Theme Builder + Wallpaper + Glassmorphism + Readable Text)
         item {
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("CUSTOMIZATION", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Choose a warm, poster-first color palette (70–25–5 rule).", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    Text("Choose a palette, build saved custom themes, or add a local wallpaper with frosted glassmorphism.", color = MLockerColors.TextSecondary, fontSize = 12.sp)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (palette in MLOCKER_PALETTES) {
                             val active = trackingSettings.themePaletteId == palette.id
                             Surface(
                                 onClick = { onSetThemePalette(palette.id) },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (active) MLockerColors.BgElevated else MLockerColors.BgMain,
+                                color = if (active) MLockerAppearance.cardColor(MLockerColors.BgElevated, elevated = true) else MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = false),
                                 border = BorderStroke(1.dp, if (active) palette.accent else MLockerColors.BorderSubtle),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -334,55 +362,294 @@ fun SettingsScreen(
                                 }
                             }
                         }
+
+                        // Saved Custom Themes (multiple named themes with Edit/Delete)
+                        for (spec in trackingSettings.savedCustomThemes) {
+                            val customPal = buildCustomPalette(
+                                bgMainHex = spec.bgMainHex,
+                                bgSubtleHex = spec.bgSubtleHex,
+                                accentHex = spec.accentHex,
+                                textMainHex = spec.textMainHex,
+                                bgNavHex = spec.bgNavHex,
+                                id = "custom:${spec.id}",
+                                name = spec.name,
+                            )
+                            val active = trackingSettings.themePaletteId == "custom:${spec.id}"
+                            var showEditThis by remember(spec.id) { mutableStateOf(false) }
+                            Surface(
+                                onClick = { onSetThemePalette("custom:${spec.id}") },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) MLockerAppearance.cardColor(MLockerColors.BgElevated, elevated = true) else MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = false),
+                                border = BorderStroke(1.dp, if (active) customPal.accent else MLockerColors.BorderSubtle),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    MLockerBookmarkLogo(
+                                        modifier = Modifier.size(26.dp),
+                                        accentColor = customPal.accent,
+                                        bgColor = customPal.bgNav,
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(spec.name, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("CUSTOM", color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 10.sp)
+                                    }
+                                    IconButton(onClick = { showEditThis = true }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit theme", tint = MLockerColors.TextSecondary, modifier = Modifier.size(16.dp))
+                                    }
+                                    IconButton(onClick = { onDeleteCustomTheme(spec.id) }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete theme", tint = MLockerColors.StatusDropped, modifier = Modifier.size(16.dp))
+                                    }
+                                    if (active) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = "Selected", tint = customPal.accent, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                            if (showEditThis) {
+                                CustomThemeEditorDialog(
+                                    initial = spec,
+                                    onDismiss = { showEditThis = false },
+                                    onSave = { updated ->
+                                        onSaveCustomTheme(updated)
+                                        showEditThis = false
+                                    },
+                                )
+                            }
+                        }
                     }
-                    var showCustomThemeDialog by remember { mutableStateOf(false) }
-                    val customActive = trackingSettings.themePaletteId == "custom"
+
+                    var showNewCustomThemeDialog by remember { mutableStateOf(false) }
+                    OutlinedButton(onClick = { showNewCustomThemeDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Create Your Own Theme", color = MLockerColors.TextMain, fontSize = 12.sp)
+                    }
+                    if (showNewCustomThemeDialog) {
+                        CustomThemeEditorDialog(
+                            initial = CustomThemeSpec(
+                                id = System.currentTimeMillis().toString(),
+                                name = "My Custom Theme",
+                            ),
+                            onDismiss = { showNewCustomThemeDialog = false },
+                            onSave = { spec ->
+                                onSaveCustomTheme(spec)
+                                showNewCustomThemeDialog = false
+                            },
+                        )
+                    }
+
+                    // Background Image, Glassmorphism, Readable Text & 16 Tint Swatches
+                    HorizontalDivider(color = MLockerColors.BorderSubtle)
+                    val ap = trackingSettings.appearance
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(onClick = { showCustomThemeDialog = true }) {
-                            Icon(Icons.Default.Palette, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (customActive) "Edit Custom Theme" else "Create Custom Theme", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Background Image & Glass Tint", color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Local wallpaper, frost blur, tint, glassmorphism & readable text.", color = MLockerColors.TextMuted, fontSize = 11.sp)
                         }
-                        if (customActive) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Custom active", tint = MLockerColors.Accent, modifier = Modifier.size(18.dp))
+                        TextButton(onClick = onResetAppearance) {
+                            Text("Reset", color = MLockerColors.TextSecondary, fontSize = 12.sp)
                         }
                     }
-                    if (showCustomThemeDialog) {
-                        var bgHex by remember { mutableStateOf(trackingSettings.customTheme.bgMainHex) }
-                        var cardHex by remember { mutableStateOf(trackingSettings.customTheme.bgSubtleHex) }
-                        var accentHex by remember { mutableStateOf(trackingSettings.customTheme.accentHex) }
-                        var textHex by remember { mutableStateOf(trackingSettings.customTheme.textMainHex) }
-                        AlertDialog(
-                            onDismissRequest = { showCustomThemeDialog = false },
-                            containerColor = MLockerColors.BgElevated,
-                            title = { Text("Custom Theme (Hex)", color = MLockerColors.TextMain) },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(value = bgHex, onValueChange = { bgHex = it.take(7) }, label = { Text("Background (#RRGGBB)") }, singleLine = true)
-                                    OutlinedTextField(value = cardHex, onValueChange = { cardHex = it.take(7) }, label = { Text("Card (#RRGGBB)") }, singleLine = true)
-                                    OutlinedTextField(value = accentHex, onValueChange = { accentHex = it.take(7) }, label = { Text("Accent (#RRGGBB)") }, singleLine = true)
-                                    OutlinedTextField(value = textHex, onValueChange = { textHex = it.take(7) }, label = { Text("Text (#RRGGBB)") }, singleLine = true)
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = false),
+                        border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Default.Image, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(18.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Background image", color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (!ap.backgroundImagePath.isNullOrBlank()) ap.backgroundImageName ?: "Saved wallpaper"
+                                    else "None selected (stored locally)",
+                                    color = MLockerColors.TextMuted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                            OutlinedButton(onClick = { wallpaperPicker.launch("image/*") }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("Browse", color = MLockerColors.TextMain, fontSize = 12.sp)
+                            }
+                            if (!ap.backgroundImagePath.isNullOrBlank()) {
+                                TextButton(onClick = onClearBackgroundImage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                                    Text("Clear", color = MLockerColors.StatusDropped, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    // Full Glassmorphism toggle + Readable text color
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = false),
+                        border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Full Glassmorphism Mode", color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Move bars, spotlight hero, and cards onto frosted glass.", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                                }
+                                Switch(
+                                    checked = ap.glassmorphism,
+                                    onCheckedChange = { checked -> onUpdateAppearance { it.copy(glassmorphism = checked) } },
+                                )
+                            }
+
+                            HorizontalDivider(color = MLockerColors.BorderSubtle)
+                            Text("Readable text color", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            val presets = listOf(
+                                "theme" to "Theme",
+                                "light" to "Light",
+                                "dark" to "Dark",
+                                "custom" to "Custom",
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for ((id, label) in presets) {
+                                    val selected = ap.textColorMode == id
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onUpdateAppearance { it.copy(textColorMode = id) } },
+                                        label = { Text(label, fontSize = 11.sp) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                            if (ap.textColorMode == "custom") {
+                                var customTextDraft by remember(ap.customTextHex) { mutableStateOf(ap.customTextHex) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = customTextDraft,
+                                        onValueChange = { raw ->
+                                            customTextDraft = raw.take(7)
+                                            if (AppearanceLogic.isValidHexColor(raw)) {
+                                                onUpdateAppearance { it.copy(customTextHex = raw.uppercase()) }
+                                            }
+                                        },
+                                        label = { Text("Text Hex (#RRGGBB)") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .background(hexToColorOr(customTextDraft, Color(0xFFF8FAFC)), RoundedCornerShape(6.dp))
+                                            .border(1.dp, MLockerColors.BorderStrong, RoundedCornerShape(6.dp)),
+                                    )
+                                }
+                            }
+                            // Live readability preview
+                            val polarity = AppearanceLogic.resolveGlassPolarity(ap.textColorMode, ap.customTextHex)
+                            val previewHex = AppearanceLogic.resolvePrimaryTextHex(ap.textColorMode, ap.customTextHex)
+                            val previewPrimary = previewHex?.let { hexToColorOr(it, MLockerColors.TextMain) } ?: MLockerColors.TextMain
+                            val previewBg = if (polarity == "light") Color(0xFFF8FAFC).copy(alpha = 0.72f) else Color(0xFF0E1016).copy(alpha = 0.58f)
+                            val previewBorder = if (polarity == "light") Color(0xFF0F172A).copy(alpha = 0.16f) else Color.White.copy(alpha = 0.16f)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(previewBg, RoundedCornerShape(8.dp))
+                                    .border(1.dp, previewBorder, RoundedCornerShape(8.dp))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text("Preview Heading — Crisp & Readable", color = previewPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text("Secondary metadata stays easy to read over your wallpaper.", color = previewPrimary.copy(alpha = 0.84f), fontSize = 11.sp)
+                                Text("Polarity: ${if (polarity == "light") "Light pearl glass (dark ink)" else "Smoked dark glass (light ink)"}", color = previewPrimary.copy(alpha = 0.70f), fontSize = 10.sp)
+                            }
+                        }
+                    }
+
+                    // 16 Tint Swatches (4x4 grid) + Custom tint hex
+                    Text("Background tint color", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (rowSwatches in BACKGROUND_TINT_SWATCHES.chunked(4)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (swatch in rowSwatches) {
+                                    val selected = ap.tintId == swatch.id
+                                    val chipColor = swatch.hex?.let { hexToColorOr(it, Color.Gray) } ?: Color.Gray.copy(alpha = 0.28f)
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .border(
+                                                width = 1.dp,
+                                                color = if (selected) MLockerColors.Accent else Color.Transparent,
+                                                shape = RoundedCornerShape(7.dp),
+                                            )
+                                            .background(
+                                                if (selected) MLockerColors.AccentSoft else Color.Transparent,
+                                                RoundedCornerShape(7.dp),
+                                            )
+                                            .clickable { onUpdateAppearance { it.copy(tintId = swatch.id) } }
+                                            .padding(4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(24.dp)
+                                                .background(chipColor, RoundedCornerShape(5.dp))
+                                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(5.dp)),
+                                        )
+                                        Text(swatch.label, color = if (selected) MLockerColors.TextMain else MLockerColors.TextSecondary, fontSize = 9.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    var customTintDraft by remember(ap.customTintHex) { mutableStateOf(ap.customTintHex) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = customTintDraft,
+                            onValueChange = { raw ->
+                                customTintDraft = raw.take(7)
+                                if (AppearanceLogic.isValidHexColor(raw)) {
+                                    onUpdateAppearance { it.copy(tintId = "custom", customTintHex = raw.uppercase()) }
                                 }
                             },
-                            confirmButton = {
-                                Button(
-                                    onClick = {
-                                        onSaveCustomTheme(CustomThemeSpec(bgHex.trim(), cardHex.trim(), accentHex.trim(), textHex.trim()))
-                                        showCustomThemeDialog = false
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
-                                ) {
-                                    Text("Apply", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
-                                }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { showCustomThemeDialog = false }) { Text("Cancel") }
-                            },
+                            label = { Text("Custom Tint (#RRGGBB)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(hexToColorOr(customTintDraft, Color(0xFF6F217B)), RoundedCornerShape(6.dp))
+                                .border(1.dp, MLockerColors.BorderStrong, RoundedCornerShape(6.dp))
+                                .clickable { onUpdateAppearance { it.copy(tintId = "custom") } },
+                        )
+                    }
+
+                    // 4 Frosted Glass Sliders
+                    AppearanceSliderRow("Frost", "Blur behind glass (0 = clear)", ap.frost) { v ->
+                        onUpdateAppearance { it.copy(frost = v) }
+                    }
+                    AppearanceSliderRow("Tint", "Color overlay strength", ap.tint) { v ->
+                        onUpdateAppearance { it.copy(tint = v) }
+                    }
+                    AppearanceSliderRow("Colour saturation", "Vividness through the glass", ap.saturation) { v ->
+                        onUpdateAppearance { it.copy(saturation = v) }
+                    }
+                    AppearanceSliderRow("Surface wash", "Glass tint opacity on cards & bars", ap.surfaceWash) { v ->
+                        onUpdateAppearance { it.copy(surfaceWash = v) }
                     }
                 }
             }
@@ -723,6 +990,101 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // Poster Cache & Diagnostics (parity with Desktop)
+        item {
+            val libraryUrls = remember(allMedia) {
+                allMedia.mapNotNull { it.posterUrl?.takeIf { u -> u.startsWith("http") } }.distinct()
+            }
+            var cacheStats by remember { mutableStateOf<PosterCacheStats?>(null) }
+            var cacheMessage by remember { mutableStateOf<String?>(null) }
+            var cacheBusy by remember { mutableStateOf(false) }
+
+            fun refreshCacheStats() {
+                scope.launch {
+                    cacheStats = PosterCacheManager.getStats(context, libraryUrls)
+                }
+            }
+
+            LaunchedEffect(libraryUrls.size) {
+                cacheStats = PosterCacheManager.getStats(context, libraryUrls)
+            }
+
+            fun mb(bytes: Long): String = String.format(Locale.US, "%.2f MB", bytes / 1024.0 / 1024.0)
+
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("POSTER CACHE & DIAGNOSTICS", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Version v${BuildConfig.VERSION_NAME} · Manage cached poster images offline.", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    cacheStats?.let { st ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatTile("Total Cache", "${st.totalFiles} (${mb(st.totalBytes)})", Modifier.weight(1f))
+                            StatTile("Library", "${st.libraryFiles} (${mb(st.libraryBytes)})", Modifier.weight(1f))
+                        }
+                        StatTile("Non-Library Cache", "${st.otherFiles} (${mb(st.otherBytes)})", Modifier.fillMaxWidth())
+                    }
+                    cacheMessage?.let { msg ->
+                        Text(msg, color = MLockerColors.TextSecondary, fontSize = 11.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !cacheBusy,
+                            onClick = {
+                                cacheBusy = true
+                                cacheMessage = "Caching library posters…"
+                                scope.launch {
+                                    val cached = PosterCacheManager.warmAll(context, libraryUrls)
+                                    cacheStats = PosterCacheManager.getStats(context, libraryUrls)
+                                    cacheMessage = "Cached $cached/${libraryUrls.size} library poster(s) offline."
+                                    cacheBusy = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Cache All", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        }
+                        OutlinedButton(
+                            enabled = !cacheBusy,
+                            onClick = { refreshCacheStats() },
+                        ) {
+                            Text("Refresh", color = MLockerColors.TextMain, fontSize = 12.sp)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !cacheBusy,
+                            onClick = {
+                                cacheBusy = true
+                                scope.launch {
+                                    val res = PosterCacheManager.clearNonLibrary(context, libraryUrls)
+                                    cacheStats = PosterCacheManager.getStats(context, libraryUrls)
+                                    cacheMessage = "Cleared ${res.removedFiles} non-library (${mb(res.freedBytes)}) · kept ${res.preservedFiles} library."
+                                    cacheBusy = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Clear Non-Library", color = MLockerColors.TextMain, fontSize = 11.sp)
+                        }
+                        OutlinedButton(
+                            enabled = !cacheBusy,
+                            onClick = {
+                                cacheBusy = true
+                                scope.launch {
+                                    val res = PosterCacheManager.clearAll(context)
+                                    cacheStats = PosterCacheManager.getStats(context, libraryUrls)
+                                    cacheMessage = "Cleared all ${res.removedFiles} cached poster(s) (${mb(res.freedBytes)})."
+                                    cacheBusy = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Clear All", color = MLockerColors.StatusDropped, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showScanner) {
@@ -977,5 +1339,178 @@ fun QrScannerDialog(
                 }
             }
         }
+    }
+}
+
+private fun hexToColorOr(hex: String, fallback: Color): Color {
+    val clean = hex.trim().removePrefix("#")
+    if (clean.length != 6) return fallback
+    return runCatching { Color(("FF$clean").toLong(16).toInt()) }.getOrDefault(fallback)
+}
+
+@Composable
+private fun AppearanceSliderRow(
+    label: String,
+    description: String,
+    value: Int,
+    onChange: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(description, color = MLockerColors.TextMuted, fontSize = 10.sp)
+            }
+            Text(
+                value.toString(),
+                color = MLockerColors.TextSecondary,
+                fontFamily = MonoFamily,
+                fontSize = 11.sp,
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt().coerceIn(0, 100)) },
+            valueRange = 0f..100f,
+            colors = SliderDefaults.colors(
+                thumbColor = MLockerColors.Accent,
+                activeTrackColor = MLockerColors.Accent,
+                inactiveTrackColor = MLockerColors.BorderSubtle,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun CustomThemeEditorDialog(
+    initial: CustomThemeSpec,
+    onDismiss: () -> Unit,
+    onSave: (CustomThemeSpec) -> Unit,
+) {
+    var name by remember(initial.id) { mutableStateOf(initial.name) }
+    var bgHex by remember(initial.id) { mutableStateOf(initial.bgMainHex) }
+    var navHex by remember(initial.id) { mutableStateOf(initial.bgNavHex) }
+    var cardHex by remember(initial.id) { mutableStateOf(initial.bgSubtleHex) }
+    var accentHex by remember(initial.id) { mutableStateOf(initial.accentHex) }
+    var textHex by remember(initial.id) { mutableStateOf(initial.textMainHex) }
+    var errorMsg by remember(initial.id) { mutableStateOf<String?>(null) }
+
+    val preview = buildCustomPalette(
+        bgMainHex = bgHex,
+        bgSubtleHex = cardHex,
+        accentHex = accentHex,
+        textMainHex = textHex,
+        bgNavHex = navHex,
+        id = "custom:preview",
+        name = name.ifBlank { "Preview" },
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MLockerColors.BgElevated,
+        title = { Text("Custom Theme Builder", color = MLockerColors.TextMain) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Live palette preview strip
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .border(1.dp, preview.borderSubtle, RoundedCornerShape(6.dp)),
+                ) {
+                    Box(modifier = Modifier.weight(0.22f).fillMaxHeight().background(preview.bgNav))
+                    Box(
+                        modifier = Modifier
+                            .weight(0.78f)
+                            .fillMaxHeight()
+                            .background(preview.bgMain)
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.width(34.dp).height(14.dp).background(preview.bgSubtle, RoundedCornerShape(3.dp)))
+                            Box(modifier = Modifier.width(20.dp).height(8.dp).background(preview.accent, RoundedCornerShape(99.dp)))
+                        }
+                    }
+                }
+                OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, label = { Text("Theme Name") }, singleLine = true)
+                CustomHexField("Background (#RRGGBB)", bgHex) { bgHex = it }
+                CustomHexField("Sidebar / Nav (#RRGGBB)", navHex) { navHex = it }
+                CustomHexField("Cards (#RRGGBB)", cardHex) { cardHex = it }
+                CustomHexField("Accent (#RRGGBB)", accentHex) { accentHex = it }
+                CustomHexField("Text (#RRGGBB)", textHex) { textHex = it }
+                errorMsg?.let { err ->
+                    Text(err, color = MLockerColors.StatusDropped, fontSize = 11.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (name.trim().isEmpty()) {
+                        errorMsg = "Give your theme a name."
+                        return@Button
+                    }
+                    if (
+                        !AppearanceLogic.isValidHexColor(bgHex) ||
+                        !AppearanceLogic.isValidHexColor(navHex) ||
+                        !AppearanceLogic.isValidHexColor(cardHex) ||
+                        !AppearanceLogic.isValidHexColor(accentHex) ||
+                        !AppearanceLogic.isValidHexColor(textHex)
+                    ) {
+                        errorMsg = "All colors must be valid 6-digit hex values (e.g. #171614)."
+                        return@Button
+                    }
+                    onSave(
+                        CustomThemeSpec(
+                            id = initial.id,
+                            name = name.trim(),
+                            bgMainHex = bgHex.trim().uppercase(),
+                            bgNavHex = navHex.trim().uppercase(),
+                            bgSubtleHex = cardHex.trim().uppercase(),
+                            accentHex = accentHex.trim().uppercase(),
+                            textMainHex = textHex.trim().uppercase(),
+                        ),
+                    )
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+            ) {
+                Text("Save & Apply", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun CustomHexField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .background(hexToColorOr(value, Color.Gray), RoundedCornerShape(6.dp))
+                .border(1.dp, MLockerColors.BorderStrong, RoundedCornerShape(6.dp)),
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it.take(7)) },
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

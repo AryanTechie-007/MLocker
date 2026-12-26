@@ -50,12 +50,12 @@ fun ExploreScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MLockerColors.BgNav)
+                .background(MLockerAppearance.navColor(MLockerColors.BgNav))
                 .statusBarsPadding()
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +71,7 @@ fun ExploreScreen(
 
         TabRow(
             selectedTabIndex = selectedTab.ordinal,
-            containerColor = MLockerColors.BgNav,
+            containerColor = MLockerAppearance.navColor(MLockerColors.BgNav),
             contentColor = MLockerColors.Accent,
         ) {
             for (tab in ExploreTab.entries) {

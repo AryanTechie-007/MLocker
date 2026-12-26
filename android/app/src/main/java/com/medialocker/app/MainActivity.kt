@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -40,6 +41,8 @@ import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.sync.SyncBadgeState
 import com.medialocker.app.ui.MainViewModel
 import com.medialocker.app.ui.screens.*
+import com.medialocker.app.ui.theme.MLockerAppearance
+import com.medialocker.app.ui.theme.MLockerAppearanceBackdrop
 import com.medialocker.app.ui.theme.MLockerBookmarkLogo
 import com.medialocker.app.ui.theme.MLockerColors
 import com.medialocker.app.ui.theme.MLockerTheme
@@ -66,15 +69,30 @@ class MainActivity : ComponentActivity() {
         handleShareIntent(intent)
         setContent {
             val tracking by viewModel.trackingSettings.collectAsState()
-            val customPal = remember(tracking.customTheme) {
+            val activeCustomSpec = remember(tracking.themePaletteId, tracking.customTheme, tracking.savedCustomThemes) {
+                if (tracking.themePaletteId.startsWith("custom:")) {
+                    val cid = tracking.themePaletteId.removePrefix("custom:")
+                    tracking.savedCustomThemes.firstOrNull { it.id == cid } ?: tracking.customTheme
+                } else {
+                    tracking.customTheme
+                }
+            }
+            val customPal = remember(activeCustomSpec) {
                 buildCustomPalette(
-                    tracking.customTheme.bgMainHex,
-                    tracking.customTheme.bgSubtleHex,
-                    tracking.customTheme.accentHex,
-                    tracking.customTheme.textMainHex,
+                    bgMainHex = activeCustomSpec.bgMainHex,
+                    bgSubtleHex = activeCustomSpec.bgSubtleHex,
+                    accentHex = activeCustomSpec.accentHex,
+                    textMainHex = activeCustomSpec.textMainHex,
+                    bgNavHex = activeCustomSpec.bgNavHex,
+                    id = "custom:${activeCustomSpec.id}",
+                    name = activeCustomSpec.name,
                 )
             }
-            MLockerTheme(themeId = tracking.themePaletteId, customPalette = customPal) {
+            MLockerTheme(
+                themeId = tracking.themePaletteId,
+                customPalette = customPal,
+                appearance = tracking.appearance,
+            ) {
                 MLockerMobileApp(viewModel)
             }
         }
@@ -203,12 +221,18 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val currentRoute = navBackStackEntry?.destination?.route
     val showChrome = currentRoute in BottomTab.entries.map { it.route }
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MLockerColors.BgMain),
+    ) {
+    MLockerAppearanceBackdrop(trackingSettings.appearance)
     Scaffold(
-        containerColor = MLockerColors.BgMain,
+        containerColor = if (MLockerAppearance.isBgActive) Color.Transparent else MLockerColors.BgMain,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (showChrome) {
-                Surface(color = MLockerColors.BgNav, tonalElevation = 0.dp) {
+                Surface(color = MLockerAppearance.navColor(MLockerColors.BgNav), tonalElevation = 0.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -247,7 +271,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
         },
         bottomBar = {
             if (showChrome) {
-                NavigationBar(containerColor = MLockerColors.BgNav) {
+                NavigationBar(containerColor = MLockerAppearance.navColor(MLockerColors.BgNav)) {
                     for (tab in BottomTab.entries) {
                         val selected = currentRoute == tab.route
                         NavigationBarItem(
@@ -459,6 +483,11 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onSetAchievementsEnabled = { enabled -> viewModel.setAchievementsEnabled(enabled) },
                     onSetThemePalette = { id -> viewModel.setThemePaletteId(id) },
                     onSaveCustomTheme = { spec -> viewModel.setCustomTheme(spec) },
+                    onDeleteCustomTheme = { id -> viewModel.deleteCustomTheme(id) },
+                    onUpdateAppearance = { fn -> viewModel.updateAppearance(fn) },
+                    onPickBackgroundImage = { uri, name -> viewModel.setBackgroundImage(uri, name) },
+                    onClearBackgroundImage = { viewModel.clearBackgroundImage() },
+                    onResetAppearance = { viewModel.resetAppearance() },
                     onUpsertApprovedApp = { link -> viewModel.upsertApprovedApp(link) },
                     onRemoveApprovedApp = { pkg -> viewModel.removeApprovedApp(pkg) },
                     onStartAppUsageTracking = { mid, title, pkg, label ->
@@ -469,6 +498,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                 )
             }
         }
+    }
     }
 
     // Option 4: Share-to-MLocker URL handler dialog

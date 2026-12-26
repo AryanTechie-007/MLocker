@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.8.0] — 2026-12-26
+- **Android Full Customization & Poster Cache Parity:** Brought the Android companion up to full feature parity with Desktop/Web — multiple saved named custom themes (Name, Background, Sidebar/Nav, Card, Accent, Text, live preview, edit & delete), local wallpaper picker (stored privately in app storage, 15 MB cap), **16 tint swatches** + custom tint hex, **Frost / Tint / Colour saturation / Surface wash** sliders, **Full Glassmorphism Mode** across bars/hero/cards/screens, **Readable text color** presets (**Theme**, **Light**, **Dark**, **Custom** with auto polarity & preview card), and **Poster Cache & Diagnostics** (stats, **Cache All**, **Clear Non-Library**, **Clear All**, **Refresh**).
+
 ## [3.7.2] — 2026-12-26
 - **Smart Priority Queue Posters:** Added cached, self-healing `2:3` poster thumbnails to the **Smart Priority Queue** rows and **What Should I Consume Now?** spotlight card on Backlog Intelligence (Desktop/Web) and `ExploreScreen` (Android), with cleaner rank/title/reason alignment, category-colored labels, and improved text contrast.
 

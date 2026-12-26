@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import com.medialocker.app.data.db.*
 import com.medialocker.app.data.search.MediaSearchResult
 import com.medialocker.app.data.sync.SyncUiState
+import com.medialocker.app.data.tracking.AppearancePrefs
 import com.medialocker.app.data.tracking.CustomThemeSpec
 import com.medialocker.app.data.tracking.ApprovedAppLink
 import com.medialocker.app.data.tracking.CustomTabsTracker
@@ -377,6 +378,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAchievementsEnabled(enabled: Boolean) = app.trackingPrefs.setAchievementsEnabled(enabled)
     fun setThemePaletteId(id: String) = app.trackingPrefs.setThemePaletteId(id)
     fun setCustomTheme(spec: CustomThemeSpec) = app.trackingPrefs.setCustomTheme(spec)
+    fun deleteCustomTheme(id: String) = app.trackingPrefs.deleteCustomTheme(id)
+    fun updateAppearance(transform: (AppearancePrefs) -> AppearancePrefs) = app.trackingPrefs.updateAppearance(transform)
+    fun setBackgroundImage(uri: Uri, displayName: String?) {
+        viewModelScope.launch {
+            runCatching { app.trackingPrefs.saveBackgroundImage(uri, displayName) }
+                .onSuccess { showToast("Background updated — Glassmorphism & readable text enabled") }
+                .onFailure { showToast(it.message ?: "Could not load background image") }
+        }
+    }
+    fun clearBackgroundImage() {
+        app.trackingPrefs.clearBackgroundImage()
+        showToast("Background image removed")
+    }
+    fun resetAppearance() {
+        app.trackingPrefs.resetAppearance()
+        showToast("Background & glass reset to defaults")
+    }
     fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
     fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
 

@@ -52,7 +52,7 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain)
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain))
             .padding(14.dp),
     ) {
         Row(
@@ -250,7 +250,7 @@ fun CollectionsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MLockerColors.BgMain),
+            .background(MLockerAppearance.screenBg(MLockerColors.BgMain)),
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
             Row(

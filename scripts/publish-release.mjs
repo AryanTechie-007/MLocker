@@ -30,13 +30,13 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Queue Posters, Glassmorphism, Caching & Ollama Gate`,
+  `## Media Locker ${tagName} — Android Full Customization & Poster Cache Parity`,
   "",
-  "### Highlights in v3.7.2 (includes v3.6.2, v3.7.0, v3.7.1 & v3.7.2):",
-  "- **v3.7.2 — Smart Priority Queue Posters:** Added cached, self-healing `2:3` poster thumbnails to **Smart Priority Queue** rows and the **What Should I Consume Now?** card on Backlog Intelligence (Desktop/Web) and Android `ExploreScreen`, with cleaner rank/title/reason layout and category-colored labels.",
-  "- **v3.7.1 — Full Glassmorphism Mode & Readable Text Colors:** Added a **Full Glassmorphism Mode** toggle (auto-enabled on custom wallpaper upload) moving the sidebar, mobile bars, Spotlight Hero, detail hero, cards, inputs, selects, buttons, stats strip, Command Palette, bulk bar, and dialogs onto cohesive frosted smoked/pearl glass. Added **Readable Text Color** presets (**Theme Default**, **Crisp Light**, **Crisp Dark**, **Custom** hex picker with automatic glass polarity), live readability preview, and flash-free boot hydration.",
-  "- **v3.7.0 — Search Posters, Immediate Boot Caching & Dual Clear Cache Options:** Fixed invisible posters on Search & Add results and Trending Movies (previously stuck at `opacity: 0`), added immediate boot caching for every library and trending poster (removed the 1.5s delay and Android 250-item cap), and added **Clear Non-Library Cache** alongside **Clear All Cache** in Settings → Diagnostics.",
-  "- **v3.6.2 — MLocker Assistant Gated Behind Ollama:** Disabled MLocker Assistant across Desktop/Web (`Discover` + `/api/assistant`) and Android (`ExploreScreen`) unless a loopback-only local Ollama server is enabled and reachable. Added `GET /api/assistant` status probing and a **Test Connection** button in Settings.",
+  "### Highlights in v3.8.0:",
+  "- **Saved Custom Theme Builder (Android):** Multiple named custom themes with Background, Sidebar/Nav, Card, Accent, and Text colors, live preview strips, edit, and delete (parity with Desktop/Web).",
+  "- **Background Image & 16 Tint Swatches (Android):** Local wallpaper picker stored privately on-device (15 MB cap), 16 preset tint swatches + custom tint hex, and **Frost**, **Tint**, **Colour saturation**, and **Surface wash** sliders.",
+  "- **Full Glassmorphism Mode & Readable Text Colors (Android):** Toggle unified frosted smoked/pearl glass across bars, hero banner, cards, and screens (auto-enabled on wallpaper upload), with **Theme**, **Light**, **Dark**, and **Custom** readable text presets, automatic dark/light glass polarity, and a live preview card.",
+  "- **Poster Cache & Diagnostics (Android):** Total/Library/Non-Library cache breakdown with **Cache All**, **Clear Non-Library**, **Clear All**, and **Refresh** buttons powered by Coil's public `DiskCache` API.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -92,7 +92,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Queue Posters, Glassmorphism, Caching & Ollama Gate`,
+        name: `Media Locker ${tagName} — Android Full Customization & Poster Cache Parity`,
         body: releaseNotes,
       }),
     });
@@ -106,7 +106,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Queue Posters, Glassmorphism, Caching & Ollama Gate`,
+        name: `Media Locker ${tagName} — Android Full Customization & Poster Cache Parity`,
         body: releaseNotes,
         draft: false,
         prerelease: false,
