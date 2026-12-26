@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,7 +113,7 @@ fun HomeScreen(
     syncState: SyncUiState,
     pendingCount: Int,
     onOpenMedia: (String) -> Unit,
-    onLaunchUrl: (android.content.Context, String) -> Unit,
+    onOpenInAppBrowser: (String, String, String) -> Unit,
     onQuickIncrement: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onSyncNow: () -> Unit,
@@ -209,7 +208,7 @@ fun HomeScreen(
                     slides = spotlightSlides,
                     sourcesByMedia = sourcesByMedia,
                     onOpenMedia = onOpenMedia,
-                    onLaunchUrl = onLaunchUrl,
+                    onOpenInAppBrowser = onOpenInAppBrowser,
                     onQuickIncrement = onQuickIncrement,
                 )
             }
@@ -346,10 +345,9 @@ private fun MobileSpotlightHero(
     slides: List<UserMediaEntity>,
     sourcesByMedia: Map<String, List<MediaSourceEntity>>,
     onOpenMedia: (String) -> Unit,
-    onLaunchUrl: (android.content.Context, String) -> Unit,
+    onOpenInAppBrowser: (String, String, String) -> Unit,
     onQuickIncrement: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     val pagerState = rememberPagerState(pageCount = { slides.size })
     val scope = rememberCoroutineScope()
 
@@ -478,7 +476,7 @@ private fun MobileSpotlightHero(
                                 Button(
                                     onClick = {
                                         if (primarySource != null) {
-                                            onLaunchUrl(context, primarySource.url)
+                                            onOpenInAppBrowser(item.id, primarySource.id, primarySource.url)
                                         } else {
                                             onOpenMedia(item.id)
                                         }

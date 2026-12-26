@@ -279,7 +279,10 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     syncState = syncState,
                     pendingCount = pendingCount,
                     onOpenMedia = { id -> navController.navigate("detail/$id") },
-                    onLaunchUrl = { ctx, url -> viewModel.launchExternalUrlSafe(ctx, url) },
+                    onOpenInAppBrowser = { mid, srcId, url ->
+                        val enc = Uri.encode(url)
+                        navController.navigate("reader/$mid/$srcId?url=$enc")
+                    },
                     onQuickIncrement = { id -> viewModel.quickIncrement(id) },
                     onToggleFavorite = { id -> viewModel.toggleFavorite(id) },
                     onSyncNow = { viewModel.syncNow() },

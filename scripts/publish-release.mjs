@@ -30,9 +30,9 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Clean Username Display (No @)`,
+  `## Media Locker ${tagName} — Android In-App Browser Resume`,
   "",
-  "### Highlights in v2.1.1:",
+  "### Highlights in v2.2.0:",
   "- **Direct Resume Launch (Major Fix):** Clicking **Resume** on the top Spotlight Hero title card now directly opens the title's registered external link in your browser on both **Windows Desktop / Web** and **Android** (movies, TV shows, anime, manga, books, games — any `in_progress` title with a saved HTTP/HTTPS source).",
   "- **Smart Primary Link Selection:** Pure-domain `pickPrimaryLaunchSource` matches consumable source types (`stream`/`reader`/`game`) to each media category, favors non-catalogue sites over reference databases (IMDb, MAL, etc.), rejects unsafe URL schemes, and falls back deterministically by creation order.",
   "- **Smooth Fallback & Details Access:** Desktop/Web shows a compact **Details** button beside **Resume** when launching externally and notifies via toast if a browser launch fails; Android opens details when tapping the card or poster and preserves `+1` progress increments.",
@@ -91,7 +91,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Clean Username Display (No @)`,
+        name: `Media Locker ${tagName} — Android In-App Browser Resume`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +105,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Clean Username Display (No @)`,
+        name: `Media Locker ${tagName} — Android In-App Browser Resume`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

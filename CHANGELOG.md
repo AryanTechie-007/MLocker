@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [2.2.0] — 2026-12-26
+- **Android Direct In-App Browser Resume:** Clicking **Resume** on the mobile Spotlight Hero opens the registered link directly inside MLocker's built-in WebView browser interface (\ReaderScreen\) instead of prompting the system browser chooser.
+
 ## [2.1.1] — 2026-12-26
 - **Clean Username Display:** Removed the leading \@\ prefix from displayed usernames in the sidebar footer, Settings account header/toasts, and shareable PNG cards.
 
