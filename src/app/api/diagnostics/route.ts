@@ -14,17 +14,22 @@ export async function GET() {
     const userId = await getUserId();
     if (!userId) return unauthorizedResponse();
 
-    const [mediaCount, collectionCount, sessionCount, deviceCount, versionRows] = await Promise.all([
+    const [mediaCount, collectionCount, sessionCount, deviceCount, posterRows, versionRows] = await Promise.all([
       prisma.userMedia.count({ where: { userId } }),
       prisma.collection.count({ where: { userId } }),
       prisma.activitySession.count({ where: { userId } }),
       prisma.device.count({ where: { userId, revokedAt: null } }),
+      prisma.userMedia.findMany({
+        where: { userId, posterUrl: { not: null } },
+        select: { posterUrl: true },
+      }),
       prisma.$queryRawUnsafe<Array<{ user_version: bigint | number }>>("PRAGMA user_version").catch(() => []),
     ]);
 
     const rawVer = versionRows[0]?.user_version;
     const schemaVersion = typeof rawVer === "bigint" ? Number(rawVer) : Number(rawVer ?? 0);
-    const cache = getPosterCacheStats();
+    const libraryUrls = posterRows.map((r) => r.posterUrl).filter((u): u is string => Boolean(u));
+    const cache = getPosterCacheStats(libraryUrls);
 
     return NextResponse.json({
       diagnostics: {
@@ -42,6 +47,10 @@ export async function GET() {
         posterCache: {
           files: cache.files,
           sizeMb: Number((cache.totalBytes / 1024 / 1024).toFixed(2)),
+          libraryFiles: cache.libraryFiles,
+          librarySizeMb: Number((cache.libraryBytes / 1024 / 1024).toFixed(2)),
+          otherFiles: cache.otherFiles,
+          otherSizeMb: Number((cache.otherBytes / 1024 / 1024).toFixed(2)),
         },
         generatedAt: new Date().toISOString(),
       },

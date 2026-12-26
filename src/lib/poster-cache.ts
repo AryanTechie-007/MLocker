@@ -28,16 +28,33 @@ export function getPosterCacheDir(): string {
   return path.join(base, "posters");
 }
 
-export function isPosterCached(rawUrl: string): boolean {
+export function getPosterCacheHash(rawUrl: string): string | null {
   const parsed = validateSafePosterUrl(rawUrl);
-  if (!parsed) return false;
-  const hash = crypto.createHash("sha256").update(parsed.toString()).digest("hex");
+  if (!parsed) return null;
+  return crypto.createHash("sha256").update(parsed.toString()).digest("hex");
+}
+
+function buildHashSet(urls?: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  if (!urls) return out;
+  for (const raw of urls) {
+    const trimmed = (raw || "").trim();
+    if (!trimmed) continue;
+    const h = getPosterCacheHash(trimmed);
+    if (h) out.add(h);
+  }
+  return out;
+}
+
+export function isPosterCached(rawUrl: string): boolean {
+  const hash = getPosterCacheHash(rawUrl);
+  if (!hash) return false;
   return Boolean(findCachedFile(getPosterCacheDir(), hash));
 }
 
 export async function warmPosterUrls(
   urls: readonly string[],
-  concurrency = 6
+  concurrency = 8
 ): Promise<{ checked: number; cachedNow: number; alreadyCached: number; failed: number }> {
   const unique = Array.from(new Set(urls.map((u) => (u || "").trim()).filter(Boolean)));
   let cachedNow = 0;
@@ -157,43 +174,74 @@ export async function getOrFetchCachedPoster(rawUrl: string): Promise<CachedPost
   }
 }
 
-export function getPosterCacheStats(): { files: number; totalBytes: number } {
+export interface PosterCacheStats {
+  files: number;
+  totalBytes: number;
+  libraryFiles: number;
+  libraryBytes: number;
+  otherFiles: number;
+  otherBytes: number;
+}
+
+export function getPosterCacheStats(libraryUrls?: readonly string[]): PosterCacheStats {
   const dir = getPosterCacheDir();
+  const libraryHashes = buildHashSet(libraryUrls);
   try {
-    if (!fs.existsSync(dir)) return { files: 0, totalBytes: 0 };
+    if (!fs.existsSync(dir)) {
+      return { files: 0, totalBytes: 0, libraryFiles: 0, libraryBytes: 0, otherFiles: 0, otherBytes: 0 };
+    }
     let files = 0;
     let totalBytes = 0;
+    let libraryFiles = 0;
+    let libraryBytes = 0;
+    let otherFiles = 0;
+    let otherBytes = 0;
     for (const entry of fs.readdirSync(dir)) {
       const full = path.join(dir, entry);
       const st = fs.statSync(full);
-      if (st.isFile()) {
-        files++;
-        totalBytes += st.size;
+      if (!st.isFile()) continue;
+      files++;
+      totalBytes += st.size;
+      const hash = path.parse(entry).name;
+      if (libraryHashes.has(hash)) {
+        libraryFiles++;
+        libraryBytes += st.size;
+      } else {
+        otherFiles++;
+        otherBytes += st.size;
       }
     }
-    return { files, totalBytes };
+    return { files, totalBytes, libraryFiles, libraryBytes, otherFiles, otherBytes };
   } catch {
-    return { files: 0, totalBytes: 0 };
+    return { files: 0, totalBytes: 0, libraryFiles: 0, libraryBytes: 0, otherFiles: 0, otherBytes: 0 };
   }
 }
 
-export function clearPosterCache(): { removed: number; freedBytes: number } {
+export function clearPosterCache(options?: {
+  preserveUrls?: readonly string[];
+}): { removed: number; freedBytes: number; preserved: number } {
   const dir = getPosterCacheDir();
+  const preservedHashes = buildHashSet(options?.preserveUrls);
   let removed = 0;
   let freedBytes = 0;
+  let preserved = 0;
   try {
-    if (!fs.existsSync(dir)) return { removed: 0, freedBytes: 0 };
+    if (!fs.existsSync(dir)) return { removed: 0, freedBytes: 0, preserved: 0 };
     for (const entry of fs.readdirSync(dir)) {
       const full = path.join(dir, entry);
       const st = fs.statSync(full);
-      if (st.isFile()) {
-        freedBytes += st.size;
-        fs.unlinkSync(full);
-        removed++;
+      if (!st.isFile()) continue;
+      const hash = path.parse(entry).name;
+      if (preservedHashes.has(hash)) {
+        preserved++;
+        continue;
       }
+      freedBytes += st.size;
+      fs.unlinkSync(full);
+      removed++;
     }
   } catch {
     // Best-effort cache cleanup.
   }
-  return { removed, freedBytes };
+  return { removed, freedBytes, preserved };
 }

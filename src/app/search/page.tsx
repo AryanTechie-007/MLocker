@@ -28,6 +28,54 @@ import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 import { getMediaTypeLabel, normalizeMediaType } from "@/lib/media-display";
 
+function SearchPosterImage({ posterUrl, title }: { posterUrl: string | null | undefined; title: string }) {
+  const proxied = posterUrl && /^https?:\/\//.test(posterUrl)
+    ? `/api/posters?url=${encodeURIComponent(posterUrl)}`
+    : posterUrl || null;
+  const [fallbackState, setFallbackState] = useState<{ base: string | null; usedDirect: boolean; failed: boolean }>({
+    base: posterUrl ?? null,
+    usedDirect: false,
+    failed: false,
+  });
+
+  if (fallbackState.base !== (posterUrl ?? null)) {
+    setFallbackState({ base: posterUrl ?? null, usedDirect: false, failed: false });
+  }
+
+  const src = fallbackState.failed
+    ? null
+    : fallbackState.usedDirect
+      ? posterUrl || null
+      : proxied;
+
+  if (!src) {
+    return (
+      <div className="media-card-fallback">
+        <Film size={22} />
+        <span style={{ fontSize: "0.78rem", fontWeight: 600 }}>{title}</span>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      key={src}
+      src={src}
+      alt={title}
+      fill
+      sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
+      className="media-card-poster-img"
+      onError={() => {
+        if (!fallbackState.usedDirect && posterUrl && /^https?:\/\//.test(posterUrl) && src.startsWith("/api/posters")) {
+          setFallbackState({ base: posterUrl, usedDirect: true, failed: false });
+        } else {
+          setFallbackState({ base: posterUrl ?? null, usedDirect: true, failed: true });
+        }
+      }}
+    />
+  );
+}
+
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [activeType, setActiveType] = useState<MediaType | "all">("all");
@@ -266,22 +314,7 @@ export default function SearchPage() {
                 >
                   {/* Artwork */}
                   <div className="media-card-poster-link" style={{ cursor: "default" }}>
-                    {item.posterUrl ? (
-                      <Image
-                        src={item.posterUrl}
-                        alt={item.title}
-                        fill
-                        sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
-                        className="media-card-poster-img"
-                      />
-                    ) : (
-                      <div className="media-card-fallback">
-                        <Film size={22} />
-                        <span style={{ fontSize: "0.78rem", fontWeight: 600 }}>
-                          {item.title}
-                        </span>
-                      </div>
-                    )}
+                    <SearchPosterImage posterUrl={item.posterUrl} title={item.title} />
                   </div>
 
                   {/* Metadata & Action */}
@@ -379,9 +412,6 @@ export default function SearchPage() {
                 item.year ? String(item.year) : null,
                 item.genres?.[0] || null,
               ].filter(Boolean);
-              const posterSrc = item.posterUrl
-                ? `/api/posters?url=${encodeURIComponent(item.posterUrl)}`
-                : null;
 
               return (
                 <article
@@ -389,20 +419,7 @@ export default function SearchPage() {
                   className="media-card"
                 >
                   <div className="media-card-poster-link" style={{ cursor: "pointer" }} onClick={() => !existingMatch && setSelectedItem(item)}>
-                    {posterSrc ? (
-                      <Image
-                        src={posterSrc}
-                        alt={item.title}
-                        fill
-                        sizes="(max-width: 640px) 46vw, (max-width: 1024px) 28vw, 190px"
-                        className="media-card-poster-img"
-                      />
-                    ) : (
-                      <div className="media-card-fallback">
-                        <Film size={22} />
-                        <span style={{ fontSize: "0.78rem", fontWeight: 600 }}>{item.title}</span>
-                      </div>
-                    )}
+                    <SearchPosterImage posterUrl={item.posterUrl} title={item.title} />
                   </div>
                   <div className="media-card-body">
                     <h3 className="media-card-title" title={item.title}>{item.title}</h3>

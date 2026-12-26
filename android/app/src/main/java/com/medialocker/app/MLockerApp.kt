@@ -88,7 +88,6 @@ class MLockerApp : Application(), ImageLoaderFactory {
                 val urls = database.dao().getAllMediaOnce()
                     .mapNotNull { it.posterUrl?.takeIf { u -> u.startsWith("http") } }
                     .distinct()
-                    .take(250)
                 for (url in urls) {
                     val req = coil.request.ImageRequest.Builder(this@MLockerApp)
                         .data(url)

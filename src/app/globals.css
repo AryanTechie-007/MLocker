@@ -1041,12 +1041,12 @@ textarea {
 
 .media-card-poster-img {
   object-fit: cover;
-  opacity: 0;
+  opacity: 1;
   transition: opacity 0.3s ease, transform 0.25s ease;
 }
 
-.media-card-poster-img[data-loaded="true"] {
-  opacity: 1;
+.media-card-poster-img[data-loaded="false"] {
+  opacity: 0;
 }
 
 .media-card:hover .media-card-poster-img {

@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.7.0] — 2026-12-26
+- **Search & Add Poster Visibility Fix:** Fixed invisible poster images on Search & Add results and Trending Movies (previously stuck at `opacity: 0` because `data-loaded="true"` was missing) and switched `.media-card-poster-img` to default visible with fade-in only while `data-loaded="false"`. Added `SearchPosterImage` with local `/api/posters` caching and direct-URL fallback.
+- **Immediate Boot Caching:** Removed the 1.5s startup delay and permanent cleared flag in `AppShell` so `POST /api/posters` immediately caches every library and trending movie poster on app boot; removed the 250-item cap on Android startup Coil prefetch.
+- **Two Clear Cache Options:** Added `scope=all` and `scope=non-library` to `DELETE /api/posters`, tenant-scoped library vs. non-library breakdown in `GET /api/diagnostics`, and separate **Clear Non-Library Cache** and **Clear All Cache** buttons in Settings → Diagnostics.
+
 ## [3.6.2] — 2026-12-26
 - **MLocker Assistant Gated Behind Ollama Connection:** Disabled the MLocker Assistant across Desktop/Web (`Discover` page and `POST /api/assistant`) and Android (`ExploreScreen`) unless a loopback-only local Ollama server is explicitly enabled and reachable. Added `GET /api/assistant` connection probing, a **Test Connection** button with detected models in Settings → Optional Ecosystem Features, and removed the offline rules fallback (`403 OLLAMA_NOT_CONNECTED` / `503 OLLAMA_UNREACHABLE`).
 

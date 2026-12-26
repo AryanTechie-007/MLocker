@@ -21,16 +21,18 @@ interface DiagnosticsPayload {
   posterCache: {
     files: number;
     sizeMb: number;
+    libraryFiles?: number;
+    librarySizeMb?: number;
+    otherFiles?: number;
+    otherSizeMb?: number;
   };
   generatedAt: string;
 }
 
-export const POSTER_CACHE_CLEARED_KEY = "mlocker-poster-cache-cleared";
-
 export default function DiagnosticsPanel() {
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
-  const [clearing, setClearing] = useState(false);
+  const [clearingScope, setClearingScope] = useState<"all" | "non-library" | null>(null);
   const [warming, setWarming] = useState(false);
 
   const { data, loading, refetch } = useApi<{ diagnostics: DiagnosticsPayload }>(
@@ -66,15 +68,10 @@ export default function DiagnosticsPanel() {
   const handleWarmCache = async () => {
     setWarming(true);
     try {
-      try {
-        window.localStorage.removeItem(POSTER_CACHE_CLEARED_KEY);
-      } catch {
-        // Ignore storage error.
-      }
       const res = await apiFetch<{ checked: number; cachedNow: number; alreadyCached: number }>("/api/posters", {
         method: "POST",
       });
-      showToast(`Cached ${res.cachedNow + res.alreadyCached}/${res.checked} library posters for offline use`, "success");
+      showToast(`Cached ${res.cachedNow + res.alreadyCached}/${res.checked} posters for offline use`, "success");
       refetch();
     } catch (err) {
       showToast(getErrorMessage(err, "Failed to cache posters"), "error");
@@ -83,23 +80,26 @@ export default function DiagnosticsPanel() {
     }
   };
 
-  const handleClearCache = async () => {
-    setClearing(true);
+  const handleClearCache = async (scope: "all" | "non-library") => {
+    setClearingScope(scope);
     try {
-      const res = await apiFetch<{ removed: number; freedMb: number }>("/api/posters", {
-        method: "DELETE",
-      });
-      try {
-        window.localStorage.setItem(POSTER_CACHE_CLEARED_KEY, "1");
-      } catch {
-        // Ignore storage write error.
+      const res = await apiFetch<{ removed: number; preserved: number; freedMb: number }>(
+        `/api/posters?scope=${encodeURIComponent(scope)}`,
+        { method: "DELETE" }
+      );
+      if (scope === "non-library") {
+        showToast(
+          `Cleared ${res.removed} non-library poster(s) (${res.freedMb} MB freed · kept ${res.preserved} library poster(s))`,
+          "success"
+        );
+      } else {
+        showToast(`Cleared all ${res.removed} cached poster(s) (${res.freedMb} MB freed)`, "success");
       }
-      showToast(`Cleared ${res.removed} cached poster(s) (${res.freedMb} MB freed)`, "success");
       refetch();
     } catch (err) {
       showToast(getErrorMessage(err, "Failed to clear poster cache"), "error");
     } finally {
-      setClearing(false);
+      setClearingScope(null);
     }
   };
 
@@ -112,7 +112,7 @@ export default function DiagnosticsPanel() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
             gap: "8px",
             fontFamily: "var(--font-mono)",
             fontSize: "0.75rem",
@@ -123,9 +123,21 @@ export default function DiagnosticsPanel() {
             <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>v{d.appVersion}</div>
           </div>
           <div style={{ padding: "8px 10px", borderRadius: "6px", background: "var(--bg-primary)", border: "1px solid var(--border-subtle)" }}>
-            <div style={{ color: "var(--text-muted)" }}>Poster Cache</div>
+            <div style={{ color: "var(--text-muted)" }}>Total Cache</div>
             <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>{d.posterCache.files} ({d.posterCache.sizeMb} MB)</div>
           </div>
+          {typeof d.posterCache.libraryFiles === "number" && (
+            <div style={{ padding: "8px 10px", borderRadius: "6px", background: "var(--bg-primary)", border: "1px solid var(--border-subtle)" }}>
+              <div style={{ color: "var(--text-muted)" }}>Library Posters</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>{d.posterCache.libraryFiles} ({d.posterCache.librarySizeMb ?? 0} MB)</div>
+            </div>
+          )}
+          {typeof d.posterCache.otherFiles === "number" && (
+            <div style={{ padding: "8px 10px", borderRadius: "6px", background: "var(--bg-primary)", border: "1px solid var(--border-subtle)" }}>
+              <div style={{ color: "var(--text-muted)" }}>Non-Library Cache</div>
+              <div style={{ color: "var(--text-primary)", fontWeight: 600 }}>{d.posterCache.otherFiles} ({d.posterCache.otherSizeMb ?? 0} MB)</div>
+            </div>
+          )}
         </div>
       )}
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -135,7 +147,7 @@ export default function DiagnosticsPanel() {
         </button>
         <button
           type="button"
-          disabled={warming}
+          disabled={warming || clearingScope !== null}
           onClick={() => void handleWarmCache()}
           className="btn-secondary btn-sm"
         >
@@ -143,12 +155,20 @@ export default function DiagnosticsPanel() {
         </button>
         <button
           type="button"
-          disabled={clearing}
-          onClick={() => void handleClearCache()}
+          disabled={clearingScope !== null || warming}
+          onClick={() => void handleClearCache("non-library")}
+          className="btn-secondary btn-sm"
+        >
+          <Trash2 size={13} /> {clearingScope === "non-library" ? "Clearing…" : "Clear Non-Library Cache"}
+        </button>
+        <button
+          type="button"
+          disabled={clearingScope !== null || warming}
+          onClick={() => void handleClearCache("all")}
           className="btn-secondary btn-sm"
           style={{ color: "var(--status-dropped)", borderColor: "var(--status-dropped-border)" }}
         >
-          <Trash2 size={13} /> {clearing ? "Clearing…" : "Clear Cache"}
+          <Trash2 size={13} /> {clearingScope === "all" ? "Clearing…" : "Clear All Cache"}
         </button>
         <button type="button" disabled={loading} onClick={() => refetch()} className="btn-ghost btn-sm">
           <RefreshCw size={13} /> Refresh
