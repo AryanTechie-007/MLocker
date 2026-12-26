@@ -33,6 +33,7 @@ export async function GET(req: Request) {
       limit,
       sortBy,
       sortOrder,
+      includeSources,
     } = parseResult.data;
 
     const whereClause: Prisma.UserMediaWhereInput = { userId };
@@ -59,6 +60,15 @@ export async function GET(req: Request) {
       where: whereClause,
       orderBy: { [sortBy]: sortOrder },
       take: limit,
+      ...(includeSources === "true"
+        ? {
+            include: {
+              sources: {
+                orderBy: { createdAt: "asc" },
+              },
+            },
+          }
+        : {}),
     });
 
     return NextResponse.json({ items });

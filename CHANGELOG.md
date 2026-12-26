@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [2.1.0] — 2026-12-26
+- **Direct Resume Launch (Desktop/Web & Android):** Clicking **Resume** on the top Spotlight Hero title card now directly opens the title's registered external link in your browser (movies, TV shows, anime, manga, books, games — any `in_progress` title with a valid HTTP/HTTPS source saved).
+- **Smart Primary Link Selection:** Added pure-domain `pickPrimaryLaunchSource` on both Desktop/Web (`src/lib/domain/source-domain.ts`) and Android (`DomainValidators.pickPrimaryLaunchSource`) to pick the best safe link matching the media category (preferring `stream`/`reader`/`game` over reference databases like IMDb/MAL, with deterministic `createdAt` tie-breaking).
+- **Quick Details Access & Error Feedback:** Desktop/Web shows a compact **Details** button beside **Resume** when launching externally and reports launch failures via toast; Android opens the title detail page when tapping the card or poster, keeps `+1` quick-increment intact, and orders `observeAllSources()` deterministically by creation time.
+
 ## [2.0.0] — 2026-12-25
 - **Bookmark M Identity (Theme-Reactive):** Replaced the app mark across Web/Desktop, Electron `.ico`/`.png`, Extension icon, Android Compose & launcher vectors, Share PNG cards, and GitHub Pages with the new **Bookmark M** emblem whose ribbon color adapts dynamically to all 5 selectable palettes.
 - **Android Self-Updater & Parity:** Added `AndroidUpdateChecker` (checks GitHub Releases automatically and on-demand in Settings, downloads the APK, and opens the system installer via `FileProvider`), theme-reactive `MLockerBookmarkLogo`, and Books (no chapters) + expanded Taste Archetype parity. In-app reader remains mobile-specific while Desktop launches external sites.

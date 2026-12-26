@@ -152,6 +152,7 @@ export const MediaQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).optional(),
   sortBy: z.enum(["updatedAt", "createdAt", "rating", "year", "title"]).optional().default("updatedAt"),
   sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
+  includeSources: z.enum(["true", "false"]).optional(),
 });
 
 // Collections

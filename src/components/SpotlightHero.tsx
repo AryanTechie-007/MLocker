@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Play, Plus } from "lucide-react";
-import { UserMediaItem } from "@/lib/types";
+import { ChevronLeft, ChevronRight, ExternalLink, Play, Plus } from "lucide-react";
+import { MediaSourceItem, UserMediaItem } from "@/lib/types";
 import { usePosterFallback } from "@/lib/use-poster-fallback";
 import {
   getMediaProgress,
@@ -13,16 +13,23 @@ import {
   normalizeMediaType,
 } from "@/lib/media-display";
 import { getCategoryColor } from "@/lib/domain/themes";
+import { pickPrimaryLaunchSource } from "@/lib/domain/source-domain";
+import { launchExternalUrl } from "@/lib/launch-url";
 
 interface SpotlightHeroProps {
   items: UserMediaItem[];
   onQuickIncrement: (item: UserMediaItem) => Promise<void> | void;
+  onResumeError?: (source: MediaSourceItem) => void;
 }
 
 const AUTO_SLIDE_MS = 5000;
 const SWIPE_THRESHOLD_PX = 45;
 
-export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHeroProps) {
+export default function SpotlightHero({
+  items,
+  onQuickIncrement,
+  onResumeError,
+}: SpotlightHeroProps) {
   const slides = items.slice(0, 6);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -52,6 +59,10 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
   const catColor = getCategoryColor(mediaType);
   const progress = getMediaProgress(current);
   const incrementSpec = getQuickIncrementSpec(current);
+  const primarySource =
+    current.status === "in_progress"
+      ? pickPrimaryLaunchSource(current.sources, current.mediaType)
+      : null;
 
   const goPrev = () => setIndex((prev) => (prev - 1 + slides.length) % slides.length);
   const goNext = () => setIndex((prev) => (prev + 1) % slides.length);
@@ -88,6 +99,14 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
       await onQuickIncrement(current);
     } finally {
       setIncrementing(false);
+    }
+  };
+
+  const handleResume = async () => {
+    if (!primarySource) return;
+    const launched = await launchExternalUrl(primarySource.url);
+    if (!launched) {
+      onResumeError?.(primarySource);
     }
   };
 
@@ -199,10 +218,28 @@ export default function SpotlightHero({ items, onQuickIncrement }: SpotlightHero
         )}
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginTop: "4px" }}>
-          <Link href={`/media/${current.id}`} className="btn-primary">
-            <Play size={14} fill="currentColor" />
-            {current.status === "in_progress" ? "Resume" : "Open Title"}
-          </Link>
+          {primarySource ? (
+            <>
+              <button
+                type="button"
+                onClick={handleResume}
+                className="btn-primary"
+                title={`Open ${primarySource.name} in browser`}
+              >
+                <Play size={14} fill="currentColor" />
+                Resume
+                <ExternalLink size={13} aria-hidden="true" style={{ opacity: 0.85 }} />
+              </button>
+              <Link href={`/media/${current.id}`} className="btn-secondary">
+                Details
+              </Link>
+            </>
+          ) : (
+            <Link href={`/media/${current.id}`} className="btn-primary">
+              <Play size={14} fill="currentColor" />
+              {current.status === "in_progress" ? "Resume" : "Open Title"}
+            </Link>
+          )}
           {incrementSpec && (
             <button
               type="button"

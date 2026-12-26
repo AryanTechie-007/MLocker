@@ -30,16 +30,12 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Bookmark M Redesign, Android Auto-Updater, Firefox, Quick-Log & Ranked Lists`,
+  `## Media Locker ${tagName} — Direct Resume Link Launch (Desktop & Android)`,
   "",
-  "### Highlights in v2.0.0:",
-  "- **Theme-Reactive Bookmark M Identity:** New Bookmark M logo across Web/Desktop, Electron icons, Extension, Android Compose & launcher icons, Share PNG cards, and GitHub Pages — dynamically adapts to all 5 palettes.",
-  "- **Android Self-Updater & Parity:** Checks GitHub Releases automatically & on-demand, downloads the APK, and opens the system installer via `FileProvider`. In-app reader remains mobile-only while Desktop launches external sites.",
-  "- **Movie/Show Extension Tracking Fix + Firefox MV3:** Keeps logging continuously while the registered tab stays active & focused (no mouse/keyboard input required!). Added Firefox 121+ MV3 extension build.",
-  "- **Collections & Lists Polish:** Drag-and-drop manual ordering (`POST /api/collections/[id]/reorder`), shareable Collection PNG cards (`1080×1080` / `1080×1920`), and Markdown/HTML exports.",
-  "- **Progress History Log (SQLite v10), Recap Cards & Timeline Redesign:** Automatic date-stamped `ProgressLog`, Monthly/Yearly recap PNGs on `/stats`, and poster-card Universal Timeline with KPI strip & filters.",
-  "- **Backup Safety Net & QoL:** Scheduled rolling local `.zip` backups in Settings (Desktop), Duplicate Merge dry-run previews, `Ctrl+Shift+M` Quick-Log mini-window, batch tagging in Library, `.zip`/`.json` Taste compare, Books without chapters, and 10 balanced Taste Archetypes (including **The Competitor** for sports).",
-  "- **Spotlight Hero:** Netflix-style animated 5-second progress bar that wraps smoothly from the last card back to the first.",
+  "### Highlights in v2.1.0:",
+  "- **Direct Resume Launch (Major Fix):** Clicking **Resume** on the top Spotlight Hero title card now directly opens the title's registered external link in your browser on both **Windows Desktop / Web** and **Android** (movies, TV shows, anime, manga, books, games — any `in_progress` title with a saved HTTP/HTTPS source).",
+  "- **Smart Primary Link Selection:** Pure-domain `pickPrimaryLaunchSource` matches consumable source types (`stream`/`reader`/`game`) to each media category, favors non-catalogue sites over reference databases (IMDb, MAL, etc.), rejects unsafe URL schemes, and falls back deterministically by creation order.",
+  "- **Smooth Fallback & Details Access:** Desktop/Web shows a compact **Details** button beside **Resume** when launching externally and notifies via toast if a browser launch fails; Android opens details when tapping the card or poster and preserves `+1` progress increments.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -95,7 +91,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Bookmark M, Android Auto-Updater, Firefox & Ranked Lists`,
+        name: `Media Locker ${tagName} — Direct Resume Link Launch`,
         body: releaseNotes,
       }),
     });
@@ -109,7 +105,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Bookmark M, Android Auto-Updater, Firefox & Ranked Lists`,
+        name: `Media Locker ${tagName} — Direct Resume Link Launch`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

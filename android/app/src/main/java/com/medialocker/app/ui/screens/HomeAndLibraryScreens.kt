@@ -28,14 +28,17 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.medialocker.app.core.domain.DomainValidators
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.data.db.ActivitySessionEntity
+import com.medialocker.app.data.db.MediaSourceEntity
 import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.data.sync.SyncBadgeState
 import com.medialocker.app.data.sync.SyncUiState
@@ -105,11 +108,13 @@ fun SyncStatusBanner(
 @Composable
 fun HomeScreen(
     allMedia: List<UserMediaEntity>,
+    allSources: List<MediaSourceEntity>,
     sealedSessions: List<ActivitySessionEntity>,
     activeSession: ActivitySessionEntity?,
     syncState: SyncUiState,
     pendingCount: Int,
     onOpenMedia: (String) -> Unit,
+    onLaunchUrl: (android.content.Context, String) -> Unit,
     onQuickIncrement: (String) -> Unit,
     onToggleFavorite: (String) -> Unit,
     onSyncNow: () -> Unit,
@@ -119,6 +124,9 @@ fun HomeScreen(
 ) {
     val inProgress = remember(allMedia) {
         allMedia.filter { it.status == MediaStatus.IN_PROGRESS.wire }
+    }
+    val sourcesByMedia = remember(allSources) {
+        allSources.groupBy { it.userMediaId }
     }
     val completedCount = remember(allMedia) {
         allMedia.count { it.status == MediaStatus.COMPLETED.wire }
@@ -199,7 +207,9 @@ fun HomeScreen(
             item {
                 MobileSpotlightHero(
                     slides = spotlightSlides,
+                    sourcesByMedia = sourcesByMedia,
                     onOpenMedia = onOpenMedia,
+                    onLaunchUrl = onLaunchUrl,
                     onQuickIncrement = onQuickIncrement,
                 )
             }
@@ -334,9 +344,12 @@ private fun mobileProgressFraction(item: UserMediaEntity): Float? {
 @Composable
 private fun MobileSpotlightHero(
     slides: List<UserMediaEntity>,
+    sourcesByMedia: Map<String, List<MediaSourceEntity>>,
     onOpenMedia: (String) -> Unit,
+    onLaunchUrl: (android.content.Context, String) -> Unit,
     onQuickIncrement: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val pagerState = rememberPagerState(pageCount = { slides.size })
     val scope = rememberCoroutineScope()
 
@@ -358,8 +371,22 @@ private fun MobileSpotlightHero(
             val mediaType = MediaType.fromWire(item.mediaType)
             val catColor = categoryColor(item.mediaType)
             val pct = mobileProgressFraction(item)
+            val primarySource = remember(item.id, item.status, item.mediaType, sourcesByMedia) {
+                if (item.status == MediaStatus.IN_PROGRESS.wire) {
+                    DomainValidators.pickPrimaryLaunchSource(
+                        sources = sourcesByMedia[item.id],
+                        mediaType = item.mediaType,
+                        urlOf = { it.url },
+                        sourceTypeOf = { it.sourceType },
+                        domainOf = { it.normalizedDomain },
+                    )
+                } else {
+                    null
+                }
+            }
 
             Surface(
+                onClick = { onOpenMedia(item.id) },
                 shape = RoundedCornerShape(12.dp),
                 color = MLockerColors.BgSubtle,
                 border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
@@ -449,7 +476,13 @@ private fun MobileSpotlightHero(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Button(
-                                    onClick = { onOpenMedia(item.id) },
+                                    onClick = {
+                                        if (primarySource != null) {
+                                            onLaunchUrl(context, primarySource.url)
+                                        } else {
+                                            onOpenMedia(item.id)
+                                        }
+                                    },
                                     colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     modifier = Modifier.height(34.dp),
@@ -457,6 +490,15 @@ private fun MobileSpotlightHero(
                                     Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MLockerColors.AccentContrast, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(if (item.status == MediaStatus.IN_PROGRESS.wire) "Resume" else "Open", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    if (primarySource != null) {
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(
+                                            Icons.Default.OpenInBrowser,
+                                            contentDescription = "Open ${primarySource.name} in browser",
+                                            tint = MLockerColors.AccentContrast,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
                                 }
                                 if (mediaType != MediaType.MOVIE) {
                                     OutlinedButton(

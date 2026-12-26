@@ -4,6 +4,7 @@ import {
   isValidSourceUrl,
   extractNormalizedDomain,
   detectSourceType,
+  pickPrimaryLaunchSource,
 } from "@/lib/domain/source-domain";
 import {
   SourceTypeEnum,
@@ -585,6 +586,84 @@ describe("Milestone 4 — Phase 1: Pure Domain Logic & Zod Validation", () => {
       expect(SourceTypeEnum.safeParse("tv").success).toBe(false);
       expect(SourceTypeEnum.safeParse("anime").success).toBe(false);
       expect(SourceTypeEnum.safeParse("unknown").success).toBe(false);
+    });
+  });
+
+  describe("Suite 8: pickPrimaryLaunchSource", () => {
+    it("returns null for empty, null, undefined, or all-unsafe sources", () => {
+      expect(pickPrimaryLaunchSource(null, "movie")).toBeNull();
+      expect(pickPrimaryLaunchSource(undefined, "tv")).toBeNull();
+      expect(pickPrimaryLaunchSource([], "anime")).toBeNull();
+      expect(
+        pickPrimaryLaunchSource(
+          [
+            { url: "javascript:alert(1)", sourceType: "stream" },
+            { url: "file:///etc/passwd", sourceType: "web" },
+          ],
+          "movie"
+        )
+      ).toBeNull();
+    });
+
+    it("skips unsafe URLs and selects the next valid link", () => {
+      const picked = pickPrimaryLaunchSource(
+        [
+          { id: "bad", url: "javascript:alert(1)", sourceType: "stream" },
+          { id: "good", url: "https://www.netflix.com/watch/123", sourceType: "stream" },
+        ],
+        "movie"
+      );
+      expect(picked?.id).toBe("good");
+    });
+
+    it("prefers stream over catalogue web links for movies, TV shows, and anime", () => {
+      const sources = [
+        { id: "imdb", url: "https://www.imdb.com/title/tt12345/", normalizedDomain: "imdb.com", sourceType: "web" },
+        { id: "stream", url: "https://www.crunchyroll.com/series/abc", normalizedDomain: "crunchyroll.com", sourceType: "stream" },
+      ];
+      expect(pickPrimaryLaunchSource(sources, "movie")?.id).toBe("stream");
+      expect(pickPrimaryLaunchSource(sources, "tv")?.id).toBe("stream");
+      expect(pickPrimaryLaunchSource(sources, "anime")?.id).toBe("stream");
+    });
+
+    it("prefers reader over stream and web for manga and books/novels", () => {
+      const sources = [
+        { id: "stream", url: "https://www.youtube.com/watch?v=1", normalizedDomain: "youtube.com", sourceType: "stream" },
+        { id: "reader", url: "https://mangadex.org/title/abc", normalizedDomain: "mangadex.org", sourceType: "reader" },
+      ];
+      expect(pickPrimaryLaunchSource(sources, "manga")?.id).toBe("reader");
+      expect(pickPrimaryLaunchSource(sources, "novel")?.id).toBe("reader");
+      expect(pickPrimaryLaunchSource(sources, "book")?.id).toBe("reader");
+    });
+
+    it("prefers game over store and web for games", () => {
+      const sources = [
+        { id: "wiki", url: "https://en.wikipedia.org/wiki/Elden_Ring", normalizedDomain: "wikipedia.org", sourceType: "web" },
+        { id: "store", url: "https://www.amazon.com/dp/B012345", normalizedDomain: "amazon.com", sourceType: "store" },
+        { id: "steam", url: "https://store.steampowered.com/app/1245620", normalizedDomain: "store.steampowered.com", sourceType: "game" },
+      ];
+      expect(pickPrimaryLaunchSource(sources, "game")?.id).toBe("steam");
+    });
+
+    it("prefers non-catalogue web links over catalogue domains within the same type, yet still opens a lone catalogue link", () => {
+      const mixed = [
+        { id: "mal", url: "https://myanimelist.net/anime/1", normalizedDomain: "myanimelist.net", sourceType: "web" },
+        { id: "custom", url: "https://my-player.example/ep/1", normalizedDomain: "my-player.example", sourceType: "web" },
+      ];
+      expect(pickPrimaryLaunchSource(mixed, "anime")?.id).toBe("custom");
+
+      const loneCatalogue = [
+        { id: "imdb", url: "https://www.imdb.com/title/tt999/", normalizedDomain: "imdb.com", sourceType: "web" },
+      ];
+      expect(pickPrimaryLaunchSource(loneCatalogue, "movie")?.id).toBe("imdb");
+    });
+
+    it("preserves original order when two valid sources tie on priority", () => {
+      const tied = [
+        { id: "first", url: "https://www.netflix.com/watch/1", normalizedDomain: "netflix.com", sourceType: "stream" },
+        { id: "second", url: "https://www.primevideo.com/detail/2", normalizedDomain: "primevideo.com", sourceType: "stream" },
+      ];
+      expect(pickPrimaryLaunchSource(tied, "movie")?.id).toBe("first");
     });
   });
 });

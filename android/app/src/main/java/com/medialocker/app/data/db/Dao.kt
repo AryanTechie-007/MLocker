@@ -19,7 +19,7 @@ interface MLockerDao {
     @Query("SELECT * FROM media_sources WHERE userMediaId = :mediaId ORDER BY createdAtMs ASC")
     fun observeSourcesForMedia(mediaId: String): Flow<List<MediaSourceEntity>>
 
-    @Query("SELECT * FROM media_sources")
+    @Query("SELECT * FROM media_sources ORDER BY createdAtMs ASC")
     fun observeAllSources(): Flow<List<MediaSourceEntity>>
 
     @Query("SELECT * FROM collections ORDER BY updatedAtMs DESC")

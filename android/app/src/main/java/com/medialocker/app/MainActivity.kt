@@ -273,11 +273,13 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
             composable(BottomTab.HOME.route) {
                 HomeScreen(
                     allMedia = allMedia,
+                    allSources = allSources,
                     sealedSessions = sealedSessions,
                     activeSession = activeSession,
                     syncState = syncState,
                     pendingCount = pendingCount,
                     onOpenMedia = { id -> navController.navigate("detail/$id") },
+                    onLaunchUrl = { ctx, url -> viewModel.launchExternalUrlSafe(ctx, url) },
                     onQuickIncrement = { id -> viewModel.quickIncrement(id) },
                     onToggleFavorite = { id -> viewModel.toggleFavorite(id) },
                     onSyncNow = { viewModel.syncNow() },

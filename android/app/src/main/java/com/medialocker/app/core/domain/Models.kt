@@ -70,6 +70,22 @@ enum class SyncEntity(val wire: String, val order: Int) {
 
 object DomainValidators {
     private val safeIdRegex = Regex("^[A-Za-z0-9_-]{1,128}$")
+    private val catalogueDomains = setOf(
+        "themoviedb.org",
+        "tmdb.org",
+        "imdb.com",
+        "tvmaze.com",
+        "kitsu.io",
+        "myanimelist.net",
+        "anilist.co",
+        "letterboxd.com",
+        "boxd.it",
+        "goodreads.com",
+        "wikipedia.org",
+        "wikidata.org",
+        "github.com",
+        "example.com",
+    )
 
     fun isSafeId(id: String?): Boolean = !id.isNullOrBlank() && safeIdRegex.matches(id.trim())
 
@@ -88,11 +104,61 @@ object DomainValidators {
 
     fun extractNormalizedDomain(url: String): String {
         return try {
-            val host = URI(url.trim()).host?.lowercase().orEmpty()
-            if (host.startsWith("www.")) host.removePrefix("www.") else host
+            var host = URI(url.trim()).host?.lowercase().orEmpty().trimEnd('.')
+            while (host.startsWith("www.") && host.count { it == '.' } >= 2) {
+                host = host.removePrefix("www.")
+            }
+            host
         } catch (_: Exception) {
             ""
         }
+    }
+
+    fun isCatalogueDomain(domain: String): Boolean {
+        val clean = domain.trim().lowercase().trimEnd('.')
+        if (clean.isEmpty()) return false
+        return catalogueDomains.any { clean == it || clean.endsWith(".$it") }
+    }
+
+    /**
+     * Selects the best safe HTTP/HTTPS external source to launch when resuming a title.
+     * Matches web/desktop `pickPrimaryLaunchSource`: prefers consumable source types
+     * for the media category, favors non-catalogue sites over reference databases within
+     * the same type, and falls back to any valid registered link in order.
+     */
+    fun <T> pickPrimaryLaunchSource(
+        sources: List<T>?,
+        mediaType: String?,
+        urlOf: (T) -> String,
+        sourceTypeOf: (T) -> String,
+        domainOf: (T) -> String = { extractNormalizedDomain(urlOf(it)) },
+    ): T? {
+        if (sources.isNullOrEmpty()) return null
+        val valid = sources.filter { isValidSourceUrl(urlOf(it)) }
+        if (valid.isEmpty()) return null
+
+        val priority = when (mediaType?.trim()?.lowercase()) {
+            "manga", "novel", "book" -> listOf("reader", "stream", "game", "store", "web")
+            "game" -> listOf("game", "store", "stream", "reader", "web")
+            else -> listOf("stream", "reader", "game", "store", "web")
+        }
+
+        var best = valid.first()
+        var bestScore = Int.MAX_VALUE
+        for (candidate in valid) {
+            val typeIdx = priority.indexOf(sourceTypeOf(candidate).trim().lowercase())
+            val typeRank = if (typeIdx >= 0) typeIdx else priority.size
+            val domain = domainOf(candidate).trim().lowercase().ifEmpty {
+                extractNormalizedDomain(urlOf(candidate))
+            }
+            val cataloguePenalty = if (isCatalogueDomain(domain)) 1 else 0
+            val score = typeRank * 2 + cataloguePenalty
+            if (score < bestScore) {
+                bestScore = score
+                best = candidate
+            }
+        }
+        return best
     }
 
     fun normalizeTitle(title: String): String {

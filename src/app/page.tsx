@@ -45,8 +45,8 @@ export default function Dashboard() {
     async (signal) => {
       const [statsData, inProgressData, recentData] = await Promise.all([
         apiFetch<{ stats: StatsResponse }>("/api/stats", { signal }),
-        apiFetch<{ items: UserMediaItem[] }>("/api/media?status=in_progress", { signal }),
-        apiFetch<{ items: UserMediaItem[] }>("/api/media?limit=12&sortBy=updatedAt", { signal }),
+        apiFetch<{ items: UserMediaItem[] }>("/api/media?status=in_progress&includeSources=true", { signal }),
+        apiFetch<{ items: UserMediaItem[] }>("/api/media?limit=12&sortBy=updatedAt&includeSources=true", { signal }),
       ]);
 
       return {
@@ -143,6 +143,9 @@ export default function Dashboard() {
             <SpotlightHero
               items={inProgressItems.length > 0 ? inProgressItems : recentItems}
               onQuickIncrement={handleIncrementProgress}
+              onResumeError={(source) =>
+                showToast(`Could not open ${source.name} in browser`, "error")
+              }
             />
           )}
 

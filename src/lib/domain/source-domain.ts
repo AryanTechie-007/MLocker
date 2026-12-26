@@ -381,3 +381,69 @@ export function detectSourceType(input: string): SourceType {
   // 8. Default fallback
   return "web";
 }
+
+export interface LaunchableSourceCandidate {
+  id?: string;
+  name?: string;
+  url: string;
+  normalizedDomain?: string | null;
+  sourceType?: string | null;
+}
+
+const SOURCE_TYPE_PRIORITY_BY_MEDIA: Record<string, readonly SourceType[]> = {
+  movie: ["stream", "reader", "game", "store", "web"],
+  tv: ["stream", "reader", "game", "store", "web"],
+  anime: ["stream", "reader", "game", "store", "web"],
+  manga: ["reader", "stream", "game", "store", "web"],
+  novel: ["reader", "stream", "game", "store", "web"],
+  book: ["reader", "stream", "game", "store", "web"],
+  game: ["game", "store", "stream", "reader", "web"],
+};
+
+const DEFAULT_SOURCE_TYPE_PRIORITY: readonly SourceType[] = [
+  "stream",
+  "reader",
+  "game",
+  "store",
+  "web",
+];
+
+/**
+ * Selects the best safe HTTP/HTTPS external source to launch when resuming a title.
+ * Prefers playable/readable source types matching the media category, favors
+ * non-catalogue watch/read/play sites over reference databases (IMDb, MAL, etc.)
+ * within the same type, and falls back to any valid registered link in order.
+ */
+export function pickPrimaryLaunchSource<T extends LaunchableSourceCandidate>(
+  sources: readonly T[] | null | undefined,
+  mediaType?: string | null
+): T | null {
+  if (!sources || sources.length === 0) return null;
+
+  const valid = sources.filter((s) => Boolean(s && isValidSourceUrl(s.url)));
+  if (valid.length === 0) return null;
+
+  const normalizedType = (mediaType ?? "").trim().toLowerCase();
+  const priority =
+    SOURCE_TYPE_PRIORITY_BY_MEDIA[normalizedType] ?? DEFAULT_SOURCE_TYPE_PRIORITY;
+
+  let best: T = valid[0];
+  let bestScore = Number.POSITIVE_INFINITY;
+
+  for (const candidate of valid) {
+    const typeIdx = priority.indexOf((candidate.sourceType ?? "web") as SourceType);
+    const typeRank = typeIdx >= 0 ? typeIdx : priority.length;
+    const domain =
+      candidate.normalizedDomain?.trim().toLowerCase() ||
+      extractNormalizedDomain(candidate.url);
+    const cataloguePenalty = domain && isCatalogueDomain(domain) ? 1 : 0;
+    const score = typeRank * 2 + cataloguePenalty;
+
+    if (score < bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+
+  return best;
+}

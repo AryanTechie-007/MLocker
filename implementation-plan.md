@@ -1,14 +1,14 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v2.0.0 Released (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
+**Status:** Active — v2.1.0 Released (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
 **Product decisions:** Web + desktop; automatic activity tracking; local-first storage with optional cloud synchronisation.
 
 ---
 
 ## Current Project Position
 
-**Current position (v2.0.0, 2026-12-25):** Local-first desktop (with system tray background mode, global `Ctrl+Shift+M` Quick-Log mini-window, & scheduled rolling `.zip` backups), web, Chromium & Firefox MV3 extensions (continuous tab logging for movies/shows with zero input required), and native Android companion app with GitHub Releases self-updater (`20261225000000_progress_log`, schema v10). Features the theme-reactive **Bookmark M** identity across all 5 palettes, ranked drag-and-drop collections with PNG/Markdown/HTML exports, `ProgressLog` history, Monthly/Yearly recap PNG cards, batch tagging, dry-run duplicate merge previews, 10 balanced Taste Archetypes, `.zip`/`.json` friend compare, and redesigned poster-card Timeline. See [CHANGELOG.md](file:///CHANGELOG.md).
+**Current position (v2.1.0, 2026-12-26):** Direct **Resume** browser launch on the top Spotlight Hero card across both Desktop/Web and Android for any `in_progress` title with a registered HTTP/HTTPS source (`pickPrimaryLaunchSource` pure-domain selector + optional `includeSources=true` on `GET /api/media`), plus **Details** button & toast feedback on Desktop/Web and deterministic source ordering on Android. Built on the v2.0.0 local-first ecosystem (system tray background mode, global `Ctrl+Shift+M` Quick-Log mini-window, scheduled rolling `.zip` backups, Chromium & Firefox MV3 extensions, Android GitHub Releases self-updater, schema v10). See [CHANGELOG.md](file:///CHANGELOG.md).
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -716,11 +716,12 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **7. Local-only 1+2 mobile sync & Android app** | Complete (v1.2.0) | Schema v7 (`20261213000000_mobile_sync`), SPKI-pinned LAN TLS + mDNS gateway, `.mlsync` AES-256-GCM folder sync, native Kotlin/Compose Android app (`android/`), desktop system tray background mode |
 | **8. Analytics and quality** | Complete (v1.3.0) | Tracked-time calendar, weekly totals, streaks, export/import, Wrapped, Taste Profile, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, Command Palette, Universal Imports, 100–10k domain perf benchmarks |
 | **9. Local Ecosystem & v2.0.0** | Complete (v2.0.0) | Theme-reactive Bookmark M logo, Android GitHub Releases self-updater, Firefox MV3 extension, continuous tab tracking for movies/shows, `ProgressLog` (SQLite v10), DnD collections + PNG/MD/HTML exports, recap cards, scheduled local backups, Quick-Log hotkey (`Ctrl+Shift+M`), batch tags, duplicate merge dry-run, 10 Taste Archetypes, Books without chapters, redesigned Timeline, CI E2E + Android jobs |
+| **9.1. Direct Resume Launch (v2.1.0)** | Complete (v2.1.0) | Spotlight Hero **Resume** button directly opens the title's primary registered browser link on Desktop/Web (`SpotlightHero` + `GET /api/media?includeSources=true`) and Android (`MobileSpotlightHero`), with pure-domain `pickPrimaryLaunchSource` parity and deterministic source ordering |
 
 ---
 
 ## 12. Next developer deliverable
 
-**Current position (v2.0.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
+**Current position (v2.1.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
 1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, or telemetry.
 2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.
