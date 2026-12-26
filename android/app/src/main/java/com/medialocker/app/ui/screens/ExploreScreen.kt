@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -393,6 +394,7 @@ private fun BacklogTabContent(
 ) {
     var moodQuery by remember { mutableStateOf("") }
     var maxHoursText by remember { mutableStateOf("") }
+    val posterById = remember(allMedia) { allMedia.associate { it.id to it.posterUrl } }
     val recent90DaysSec = remember(sealedSessions) {
         val cutoff = System.currentTimeMillis() - 90L * 86_400_000L
         sealedSessions.filter { it.startedAtMs >= cutoff }.sumOf { it.activeSeconds.toLong() }
@@ -457,8 +459,13 @@ private fun BacklogTabContent(
                             Row(
                                 modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
+                                MediaPoster(
+                                    posterUrl = posterById[pick.id],
+                                    title = pick.title,
+                                    modifier = Modifier.width(50.dp).aspectRatio(2f / 3f),
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(pick.title, color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                     Text("${MediaType.fromWire(pick.mediaType).label} · ${pick.reason}", color = MLockerColors.TextSecondary, fontSize = 12.sp)
@@ -488,18 +495,31 @@ private fun BacklogTabContent(
             item {
                 Text("Smart Priority Queue", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
-            items(overview.smartQueue, key = { it.id }) { entry ->
+            itemsIndexed(overview.smartQueue, key = { _, entry -> entry.id }) { idx, entry ->
                 SurfaceCard(onClick = { onOpenMedia(entry.id) }, modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "#${idx + 1}",
+                            color = MLockerColors.Accent,
+                            fontFamily = MonoFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.widthIn(min = 26.dp),
+                        )
+                        MediaPoster(
+                            posterUrl = posterById[entry.id],
+                            title = entry.title,
+                            modifier = Modifier.width(42.dp).aspectRatio(2f / 3f),
+                        )
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(entry.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text(entry.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
                         }
-                        Text(MediaType.fromWire(entry.mediaType).label, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        Text(MediaType.fromWire(entry.mediaType).label, color = categoryColor(entry.mediaType), fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

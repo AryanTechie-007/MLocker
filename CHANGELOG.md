@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.7.2] — 2026-12-26
+- **Smart Priority Queue Posters:** Added cached, self-healing `2:3` poster thumbnails to the **Smart Priority Queue** rows and **What Should I Consume Now?** spotlight card on Backlog Intelligence (Desktop/Web) and `ExploreScreen` (Android), with cleaner rank/title/reason alignment, category-colored labels, and improved text contrast.
+
 ## [3.7.1] — 2026-12-26
 - **Full Glassmorphism Mode & Readable Text Colors:** Added a **Full Glassmorphism Mode** toggle in Settings → Customization (automatically enabled when uploading a custom background image) that moves the sidebar, mobile bars, Spotlight Hero, detail hero, cards, inputs, selects, buttons, stats strip, Command Palette, bulk bar, and dialogs onto cohesive frosted smoked/pearl glass with specular rims and contrast vignette. Added **Readable Text Color** presets (**Theme Default**, **Crisp Light**, **Crisp Dark**, **Custom** hex picker with automatic dark/light glass polarity matching), live readability preview card, and flash-free boot hydration.
 

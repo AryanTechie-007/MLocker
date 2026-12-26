@@ -30,12 +30,13 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Android Spotlight Compose Fix`,
+  `## Media Locker ${tagName} — Queue Posters, Glassmorphism, Caching & Ollama Gate`,
   "",
-  "### Highlights in v3.6.1:",
-  "- **Direct Resume Launch (Major Fix):** Clicking **Resume** on the top Spotlight Hero title card now directly opens the title's registered external link in your browser on both **Windows Desktop / Web** and **Android** (movies, TV shows, anime, manga, books, games — any `in_progress` title with a saved HTTP/HTTPS source).",
-  "- **Smart Primary Link Selection:** Pure-domain `pickPrimaryLaunchSource` matches consumable source types (`stream`/`reader`/`game`) to each media category, favors non-catalogue sites over reference databases (IMDb, MAL, etc.), rejects unsafe URL schemes, and falls back deterministically by creation order.",
-  "- **Smooth Fallback & Details Access:** Desktop/Web shows a compact **Details** button beside **Resume** when launching externally and notifies via toast if a browser launch fails; Android opens details when tapping the card or poster and preserves `+1` progress increments.",
+  "### Highlights in v3.7.2 (includes v3.6.2, v3.7.0, v3.7.1 & v3.7.2):",
+  "- **v3.7.2 — Smart Priority Queue Posters:** Added cached, self-healing `2:3` poster thumbnails to **Smart Priority Queue** rows and the **What Should I Consume Now?** card on Backlog Intelligence (Desktop/Web) and Android `ExploreScreen`, with cleaner rank/title/reason layout and category-colored labels.",
+  "- **v3.7.1 — Full Glassmorphism Mode & Readable Text Colors:** Added a **Full Glassmorphism Mode** toggle (auto-enabled on custom wallpaper upload) moving the sidebar, mobile bars, Spotlight Hero, detail hero, cards, inputs, selects, buttons, stats strip, Command Palette, bulk bar, and dialogs onto cohesive frosted smoked/pearl glass. Added **Readable Text Color** presets (**Theme Default**, **Crisp Light**, **Crisp Dark**, **Custom** hex picker with automatic glass polarity), live readability preview, and flash-free boot hydration.",
+  "- **v3.7.0 — Search Posters, Immediate Boot Caching & Dual Clear Cache Options:** Fixed invisible posters on Search & Add results and Trending Movies (previously stuck at `opacity: 0`), added immediate boot caching for every library and trending poster (removed the 1.5s delay and Android 250-item cap), and added **Clear Non-Library Cache** alongside **Clear All Cache** in Settings → Diagnostics.",
+  "- **v3.6.2 — MLocker Assistant Gated Behind Ollama:** Disabled MLocker Assistant across Desktop/Web (`Discover` + `/api/assistant`) and Android (`ExploreScreen`) unless a loopback-only local Ollama server is enabled and reachable. Added `GET /api/assistant` status probing and a **Test Connection** button in Settings.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -91,7 +92,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Android Spotlight Compose Fix`,
+        name: `Media Locker ${tagName} — Queue Posters, Glassmorphism, Caching & Ollama Gate`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +106,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Android Spotlight Compose Fix`,
+        name: `Media Locker ${tagName} — Queue Posters, Glassmorphism, Caching & Ollama Gate`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

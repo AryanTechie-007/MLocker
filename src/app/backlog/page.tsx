@@ -2,10 +2,66 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { Film } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
-import type { BacklogOverview } from "@/lib/domain/backlog";
+import { usePosterFallback } from "@/lib/use-poster-fallback";
+import { getMediaTypeLabel } from "@/lib/media-display";
+import { getCategoryColor } from "@/lib/domain/themes";
+import type { BacklogEntry, BacklogOverview } from "@/lib/domain/backlog";
+
+function BacklogPoster({
+  item,
+  width,
+  height,
+}: {
+  item: Pick<BacklogEntry, "id" | "title" | "posterUrl">;
+  width: number;
+  height: number;
+}) {
+  const poster = usePosterFallback(item.id, item.posterUrl);
+  return (
+    <div
+      style={{
+        position: "relative",
+        width: `${width}px`,
+        height: `${height}px`,
+        borderRadius: "6px",
+        overflow: "hidden",
+        flexShrink: 0,
+        background: "var(--bg-elevated)",
+        border: "1px solid var(--border-subtle)",
+      }}
+    >
+      {poster.src ? (
+        <Image
+          key={poster.src}
+          src={poster.src}
+          alt={item.title}
+          fill
+          sizes={`${width}px`}
+          style={{ objectFit: "cover" }}
+          onError={poster.onError}
+        />
+      ) : (
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "var(--text-muted)",
+          }}
+        >
+          <Film size={Math.max(14, Math.round(width * 0.36))} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function BacklogPage() {
   const [mood, setMood] = useState("");
@@ -67,11 +123,14 @@ export default function BacklogPage() {
               <input type="number" min="0.5" step="0.5" value={maxHours} onChange={(e) => setMaxHours(e.target.value)} placeholder="Available hrs" className="input-control" style={{ width: "130px" }} />
             </div>
             {ov.suggestedNext ? (
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-                <div>
-                  <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--text-main)" }}>{ov.suggestedNext.title}</div>
-                  <div style={{ fontSize: "0.84rem", color: "var(--text-secondary)" }}>
-                    {ov.suggestedNext.mediaType} · {ov.suggestedNext.reason}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "14px", minWidth: 0, flex: "1 1 240px" }}>
+                  <BacklogPoster item={ov.suggestedNext} width={58} height={87} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--text-main)" }}>{ov.suggestedNext.title}</div>
+                    <div style={{ fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+                      {getMediaTypeLabel(ov.suggestedNext.mediaType)} · {ov.suggestedNext.reason}
+                    </div>
                   </div>
                 </div>
                 <Link href={`/media/${ov.suggestedNext.id}`} className="btn-primary btn-sm">Start Now</Link>
@@ -88,13 +147,52 @@ export default function BacklogPage() {
           <h2 style={{ fontSize: "1rem", fontWeight: 700, marginBottom: "10px" }}>Smart Priority Queue</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "24px" }}>
             {ov.smartQueue.slice(0, 20).map((item, idx) => (
-              <Link key={item.id} href={`/media/${item.id}`} className="surface-card" style={{ padding: "10px 14px", display: "flex", justifyContent: "space-between", textDecoration: "none", color: "inherit" }}>
-                <span>
-                  <strong style={{ color: "var(--accent)", marginRight: "8px", fontFamily: "var(--font-mono)" }}>#{idx + 1}</strong>
-                  <strong style={{ color: "var(--text-main)" }}>{item.title}</strong>
-                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginLeft: "8px" }}>{item.reason}</span>
+              <Link
+                key={item.id}
+                href={`/media/${item.id}`}
+                className="surface-card surface-card-interactive"
+                style={{
+                  padding: "10px 14px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  textDecoration: "none",
+                  color: "inherit",
+                }}
+              >
+                <strong
+                  style={{
+                    color: "var(--accent)",
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.86rem",
+                    minWidth: "28px",
+                    flexShrink: 0,
+                  }}
+                >
+                  #{idx + 1}
+                </strong>
+                <BacklogPoster item={item} width={44} height={66} />
+                <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: "3px" }}>
+                  <strong
+                    className="text-truncate"
+                    style={{ color: "var(--text-primary)", fontSize: "0.94rem", lineHeight: 1.25 }}
+                  >
+                    {item.title}
+                  </strong>
+                  <span style={{ color: "var(--text-secondary)", fontSize: "0.78rem" }}>
+                    {item.reason}
+                  </span>
+                </div>
+                <span
+                  style={{
+                    color: getCategoryColor(item.mediaType),
+                    fontSize: "0.72rem",
+                    fontFamily: "var(--font-mono)",
+                    flexShrink: 0,
+                  }}
+                >
+                  {getMediaTypeLabel(item.mediaType)}
                 </span>
-                <span style={{ color: "var(--text-muted)", fontSize: "0.75rem", textTransform: "capitalize" }}>{item.mediaType}</span>
               </Link>
             ))}
           </div>
