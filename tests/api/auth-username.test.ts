@@ -28,8 +28,8 @@ describe("Username registration, update & password change", () => {
     });
   });
 
-  it("validates username format rules", () => {
-    expect(UsernameSchema.safeParse("Aryan_07").data).toBe("aryan_07");
+  it("validates username format rules and preserves uppercase characters", () => {
+    expect(UsernameSchema.safeParse("Aryan_07").data).toBe("Aryan_07");
     expect(UsernameSchema.safeParse("bad@name").success).toBe(false);
     expect(UsernameSchema.safeParse("ab").success).toBe(false);
     expect(UsernameSchema.safeParse("has space").success).toBe(false);
@@ -51,7 +51,7 @@ describe("Username registration, update & password change", () => {
     );
     expect(res1.status).toBe(201);
     const body1 = await res1.json();
-    expect(body1.user.username).toBe("aryan_07");
+    expect(body1.user.username).toBe("Aryan_07");
     expect(body1.user.email).toBe("usera@test.local");
 
     const resDup = await register(
@@ -80,7 +80,7 @@ describe("Username registration, update & password change", () => {
     );
     expect(resOnlyUser.status).toBe(201);
     const bodyOnly = await resOnlyUser.json();
-    expect(bodyOnly.user.username).toBe("nyt_ryder");
+    expect(bodyOnly.user.username).toBe("Nyt_Ryder");
     expect(bodyOnly.user.email).toBe("nyt_ryder@local.mlocker");
 
     const resNoUser = await register(
@@ -144,7 +144,7 @@ describe("Username registration, update & password change", () => {
     expect(okRes.status).toBe(200);
     const okBody = await okRes.json();
     expect(okBody.user.id).toBe(user.id);
-    expect(okBody.user.username).toBe("nyt_ryder_2");
+    expect(okBody.user.username).toBe("Nyt_Ryder_2");
     expect(okBody.user.email).toBe("nyt_ryder_2@local.mlocker");
     expect(okBody.passwordChanged).toBe(true);
 

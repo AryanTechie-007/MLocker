@@ -63,10 +63,9 @@ export const OptionalSafeUrlSchema = z
 export const UsernameSchema = z
   .string()
   .trim()
-  .toLowerCase()
   .min(3, "Username must be at least 3 characters")
   .max(32, "Username must be under 32 characters")
-  .regex(/^[a-z0-9][a-z0-9._-]*[a-z0-9]$/, "Username can only use letters, numbers, dots, underscores, and hyphens (no spaces or @)");
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]$/, "Username can only use letters (A–Z, a–z), numbers, dots, underscores, and hyphens (no spaces or @)");
 
 export const OptionalUsernameSchema = z
   .union([UsernameSchema, z.literal(""), z.null()])

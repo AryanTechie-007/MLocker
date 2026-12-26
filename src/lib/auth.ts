@@ -16,25 +16,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const rawIdentifier = String(
+        const trimmedIdentifier = String(
           credentials?.username || credentials?.email || ""
-        )
-          .toLowerCase()
-          .trim();
+        ).trim();
+        const lowerIdentifier = trimmedIdentifier.toLowerCase();
 
-        if (!rawIdentifier || !credentials?.password) {
+        if (!lowerIdentifier || !credentials?.password) {
           return null;
         }
 
         const password = String(credentials.password);
 
-        // Primary lookup is strictly by username; keep silent fallback if an
-        // un-migrated account signs in via legacy email value.
-        const user =
-          (await prisma.user.findUnique({ where: { username: rawIdentifier } })) ||
-          (rawIdentifier.includes("@")
-            ? await prisma.user.findUnique({ where: { email: rawIdentifier } })
-            : null);
+        // Primary lookup matches username preserving mixed case (case-insensitive);
+        // keep silent fallback if an un-migrated account signs in via legacy email value.
+        let user = await prisma.user.findUnique({ where: { username: trimmedIdentifier } });
+        if (!user) {
+          const matches = await prisma.$queryRaw<Array<{ id: string }>>`
+            SELECT "id" FROM "User" WHERE LOWER("username") = ${lowerIdentifier} LIMIT 1
+          `;
+          if (matches[0]?.id) {
+            user = await prisma.user.findUnique({ where: { id: matches[0].id } });
+          }
+        }
+        if (!user && lowerIdentifier.includes("@")) {
+          user = await prisma.user.findUnique({ where: { email: lowerIdentifier } });
+        }
 
         if (!user || !user.passwordHash) {
           return null;

@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [2.3.1] — 2026-12-26
+- **Uppercase Username Support:** Allowed uppercase (\A–Z\) characters in usernames, preserving chosen casing on registration and update while keeping uniqueness checks and sign-in case-insensitive.
+
 ## [2.3.0] — 2026-12-26
 - **Desktop In-App Browser Option:** Added an isolated, hardened in-app browser window (\open-in-app-browser\ IPC) with Back/Forward/Reload/External menu controls, side-by-side **In App** / **Browser** actions on saved links, and a **Default Link / Resume Behavior** setting in Desktop Settings.
 

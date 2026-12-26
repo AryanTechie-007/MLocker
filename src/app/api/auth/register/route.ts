@@ -18,16 +18,17 @@ export async function POST(req: Request) {
     }
 
     const { name, username, email, password } = parseResult.data;
-    const normalizedUsername = username ? username.toLowerCase().trim() : null;
+    const displayUsername = username ? username.trim() : null;
+    const lowerUsername = displayUsername ? displayUsername.toLowerCase() : null;
     const normalizedEmail = email
       ? email.toLowerCase().trim()
-      : `${normalizedUsername}@local.mlocker`;
+      : `${lowerUsername}@local.mlocker`;
 
-    if (normalizedUsername) {
-      const existingByUsername = await prisma.user.findUnique({
-        where: { username: normalizedUsername },
-      });
-      if (existingByUsername) {
+    if (displayUsername && lowerUsername) {
+      const existingByUsername = await prisma.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "User" WHERE LOWER("username") = ${lowerUsername} LIMIT 1
+      `;
+      if (existingByUsername.length > 0) {
         return badRequestResponse("That username is already taken", undefined, "USERNAME_EXISTS");
       }
     }
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
     const user = await prisma.user.create({
       data: {
         name: name ? name.trim() : null,
-        username: normalizedUsername,
+        username: displayUsername,
         email: normalizedEmail,
         passwordHash,
       },

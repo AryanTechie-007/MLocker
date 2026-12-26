@@ -45,16 +45,16 @@ export async function PATCH(req: Request) {
 
     if (username !== undefined) {
       if (username) {
-        const taken = await prisma.user.findFirst({
-          where: { username, id: { not: userId } },
-          select: { id: true },
-        });
-        if (taken) {
+        const lowerUsername = username.toLowerCase();
+        const taken = await prisma.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "User" WHERE LOWER("username") = ${lowerUsername} AND "id" != ${userId} LIMIT 1
+        `;
+        if (taken.length > 0) {
           return badRequestResponse("That username is already taken", undefined, "USERNAME_EXISTS");
         }
         // Keep internal placeholder email synced if the account uses a local-only placeholder
         if (existing.email.endsWith("@local.mlocker")) {
-          data.email = `${username}@local.mlocker`;
+          data.email = `${lowerUsername}@local.mlocker`;
         }
       }
       data.username = username;
