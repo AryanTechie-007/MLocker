@@ -1590,7 +1590,7 @@ private fun ImportPreviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = MLockerColors.BgCard,
+        containerColor = MLockerColors.BgElevated,
         title = {
             Text("Import Preview & Conflicts", color = MLockerColors.TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         },
