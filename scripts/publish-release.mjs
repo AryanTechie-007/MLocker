@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Import Preview & Conflict Resolution UI`;
+const releaseTitle = `Media Locker ${tagName} — Connected Importers (Trakt, AniList, Steam & StoryGraph)`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,11 +40,11 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.2.0 (Import Preview & Conflict Resolution UI):",
-  "- **Interactive Import Preview & Conflict Resolution (Desktop/Web & Android):** Dry-run previews now show side-by-side **Now vs. File** conflict diffs (`year`, `status`, `rating`, `review`, `favorite`, `progress`, `genres`, `tags`, `poster`), bulk conflict strategies (`Keep existing / Skip`, `Smart merge`, `Overwrite existing`), per-row action overrides, and checkable **New titles** selection before anything is written.",
-  "- **Shared Pure-Domain Merge Rules (TS + Kotlin):** `src/lib/domain/import-conflicts.ts` and `ImportConflicts.kt`, verified identically against `shared/fixtures/import-conflicts-v42.json`. Smart merge preserves higher progress, unions genres/tags, keeps favorites, and promotes status without erasing existing metadata.",
-  "- **Backwards-Compatible Multipart Import API:** `POST /api/data/import` accepts both raw binary bytes and `multipart/form-data` (`file`, `defaultConflict`, Zod-validated `resolutions` map) with tenant-isolated `userId`-scoped updates. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
-  "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, Frost/Tint/Saturation/Surface wash sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
+  "### Highlights in v4.3.0 (Connected Importers — Trakt, AniList, Steam & StoryGraph):",
+  "- **Upgraded AniList, Trakt, Steam & StoryGraph Parsers:** Extracts AniList covers, sanitized descriptions, fuzzy dates, repeat (`rewatch`/`reread`) tags, Trakt full-object exports (`watched_movies`, `watched_shows`, `ratings`, `watchlist`) with row deduplication, Steam `appid`/playtime hours, StoryGraph `currently-reading` & reread tags, and collision-free canonical source links.",
+  "- **Android Importer Parity:** Added pure Kotlin `ExternalImporters.kt` (`shared/fixtures/connected-importers-v43.json` verified identically by Vitest & JUnit). Picking AniList/Trakt/Steam/StoryGraph files on Android feeds straight into the interactive **Import Preview & Conflict Resolution** dialog.",
+  "- **Guided Local-First UI:** Added a **Connected Importers** card in Settings with export instructions and imported field summaries (zero OAuth tokens, 100% local file import). Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v11).`,

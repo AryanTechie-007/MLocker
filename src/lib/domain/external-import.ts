@@ -113,7 +113,7 @@ export interface RawImportItem {
   title: string;
   externalId: null;
   externalSource: string;
-  posterUrl: null;
+  posterUrl: string | null;
   year: number | null;
   genres: string[];
   overview: string | null;

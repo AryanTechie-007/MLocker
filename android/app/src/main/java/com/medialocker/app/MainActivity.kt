@@ -499,7 +499,11 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onSetCustomLanHost = { host -> viewModel.updateCustomLanHost(host) },
                     onDisconnect = { viewModel.disconnectAccount() },
                     onExportZip = { exportLauncher.launch("mlocker-export.zip") },
-                    onImportZip = { importLauncher.launch(arrayOf("application/zip", "*/*")) },
+                    onImportZip = {
+                        importLauncher.launch(
+                            arrayOf("application/zip", "application/json", "text/csv", "text/plain", "*/*")
+                        )
+                    },
                     importPreview = importPreview,
                     onApplyImport = { strategy, res -> viewModel.confirmBackupImport(strategy, res) },
                     onDismissImportPreview = { viewModel.clearImportPreview() },

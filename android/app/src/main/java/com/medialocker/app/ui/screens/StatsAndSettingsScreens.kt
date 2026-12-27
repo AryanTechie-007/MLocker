@@ -1015,9 +1015,9 @@ fun SettingsScreen(
         item {
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("PORTABLE BACKUP (.ZIP)", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("BACKUP & CONNECTED IMPORTERS", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Export or import an MLocker v1 .zip archive compatible with Desktop.",
+                        "Export MLocker .zip backups, or import backups + AniList (.json), Trakt (.json), Steam (.json/.csv), and StoryGraph (.csv) with full conflict preview.",
                         color = MLockerColors.TextSecondary,
                         fontSize = 12.sp,
                     )
@@ -1030,7 +1030,7 @@ fun SettingsScreen(
                         OutlinedButton(onClick = onImportZip, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Upload, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Import .zip", color = MLockerColors.TextMain)
+                            Text("Import file", color = MLockerColors.TextMain)
                         }
                     }
                 }
@@ -1600,7 +1600,7 @@ private fun ImportPreviewDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    "+$plannedNew new · ~$conflictUpdates update/merge · ${preview.alreadyPresentCount} matched existing",
+                    "${preview.formatLabel} · +$plannedNew new · ~$conflictUpdates update/merge · ${preview.alreadyPresentCount} matched existing",
                     color = MLockerColors.Accent,
                     fontFamily = MonoFamily,
                     fontSize = 11.sp,

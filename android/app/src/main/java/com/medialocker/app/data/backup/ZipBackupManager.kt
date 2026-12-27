@@ -2,6 +2,7 @@ package com.medialocker.app.data.backup
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.medialocker.app.BuildConfig
 import com.medialocker.app.core.domain.*
 import com.medialocker.app.data.db.MLockerDatabase
@@ -116,6 +117,7 @@ data class ImportPreviewResult(
     val conflicts: List<ImportConflictItem>,
     val conflictsTruncated: Int,
     val alreadyPresentCount: Int,
+    val formatLabel: String = "MLocker backup",
 )
 
 data class ImportResultSummary(
@@ -128,6 +130,7 @@ private data class ParsedZipArchive(
     val libDoc: ExportLibraryDoc,
     val colDoc: ExportCollectionsDoc,
     val sesDoc: ExportSessionsDoc,
+    val formatLabel: String = "MLocker backup",
 )
 
 /**
@@ -242,7 +245,68 @@ class ZipBackupManager(
         counts
     }
 
+    private fun readDisplayName(uri: Uri): String = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null
+        }
+    }.getOrNull().orEmpty()
+
     private fun readAndValidateArchive(sourceUri: Uri): ParsedZipArchive {
+        val header = ByteArray(4)
+        val headerLen = context.contentResolver.openInputStream(sourceUri)?.use { it.read(header) } ?: -1
+        val isZip = headerLen >= 4 && header[0] == 0x50.toByte() && header[1] == 0x4b.toByte() && header[2] == 0x03.toByte() && header[3] == 0x04.toByte()
+
+        if (!isZip) {
+            val maxBytes = 25 * 1024 * 1024
+            val text = context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                val out = ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > maxBytes) throw IllegalArgumentException("Import file exceeds 25 MB limit")
+                    out.write(buf, 0, n)
+                }
+                out.toString(StandardCharsets.UTF_8.name())
+            } ?: throw IllegalStateException("Could not open import file")
+
+            val parsed = ExternalImporters.detectAndParse(text, readDisplayName(sourceUri))
+            val docs = parsed.items.map { ext ->
+                ExportMediaDoc(
+                    ref = ext.ref,
+                    mediaType = ext.mediaType,
+                    title = ext.title,
+                    externalId = null,
+                    externalSource = ext.externalSource,
+                    posterUrl = ext.posterUrl,
+                    year = ext.year,
+                    genres = ext.genres,
+                    overview = ext.overview,
+                    status = ext.status,
+                    rating = ext.rating,
+                    review = ext.review,
+                    isFavorite = ext.isFavorite,
+                    totalEpisodes = ext.totalEpisodes,
+                    watchedEpisodes = ext.watchedEpisodes,
+                    totalChapters = ext.totalChapters,
+                    readChapters = ext.readChapters,
+                    hoursPlayed = ext.hoursPlayed,
+                    tags = ext.tags,
+                    sources = ext.sources.mapIndexed { idx, s ->
+                        ExportSourceDoc("${ext.ref}-s$idx", s.name, s.url, s.sourceType)
+                    },
+                )
+            }
+            return ParsedZipArchive(
+                libDoc = ExportLibraryDoc(docs),
+                colDoc = ExportCollectionsDoc(emptyList()),
+                sesDoc = ExportSessionsDoc(emptyList()),
+                formatLabel = parsed.label,
+            )
+        }
+
         val docs = mutableMapOf<String, String>()
         val maxEntryBytes = 32 * 1024 * 1024
         val allowedNames = setOf("manifest.json", "library.json", "collections.json", "sessions.json")
@@ -286,7 +350,7 @@ class ZipBackupManager(
             ?: ExportCollectionsDoc(emptyList())
         val sesDoc = docs["sessions.json"]?.let { json.decodeFromString<ExportSessionsDoc>(it) }
             ?: ExportSessionsDoc(emptyList())
-        return ParsedZipArchive(libDoc, colDoc, sesDoc)
+        return ParsedZipArchive(libDoc, colDoc, sesDoc, "MLocker backup")
     }
 
     private fun ExportMediaDoc.toComparable(): ImportComparableMedia = ImportComparableMedia(
@@ -403,6 +467,7 @@ class ZipBackupManager(
             conflicts = conflicts,
             conflictsTruncated = conflictsTruncated,
             alreadyPresentCount = alreadyPresent,
+            formatLabel = archive.formatLabel,
         )
     }
 

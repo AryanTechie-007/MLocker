@@ -2,6 +2,16 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.3.0] — 2026-12-27 — *Connected Importers (Trakt, AniList, Steam & StoryGraph)*
+- **Upgraded AniList, Trakt, Steam & StoryGraph Importers (Desktop/Web & Android):**
+  - **AniList (`.json`):** Now imports covers, HTML-sanitized descriptions, fuzzy `startedAt`/`completedAt` dates, repeat (`rewatch`/`reread`) tags, and collision-free canonical `anilist.co` source links.
+  - **Trakt (`.json`):** Now accepts both array and full-object exports (`watched_movies`, `watched_shows`, `movies`, `shows`, `ratings`, `watchlist`, `history`), merges duplicate watched/rating rows, and attaches canonical `trakt.tv` links.
+  - **Steam (`.json` / `.csv`):** Now maps `appid`, `playtime_forever` / `Hours Played` / `Playtime`, and canonical Steam store links.
+  - **StoryGraph (`.csv`):** Now distinguishes `currently-reading` (`in_progress`) from `read` (`completed`), maps `Read Count > 1` to `reread`, falls back to `Dates Read`, and attaches `thestorygraph.com/books/<uid>` links.
+- **Android External Importer Parity:** Added pure Kotlin `ExternalImporters.kt` (`shared/fixtures/connected-importers-v43.json` verified by both Vitest & JUnit). Picking any AniList/Trakt/Steam/StoryGraph file on Android now auto-detects the format and feeds directly into the **v4.2.0 Import Preview & Conflict Resolution** dialog.
+- **Guided Local-First Importer UI:** Added a **Connected Importers** card in Settings detailing exact export steps and imported fields (zero tokens, zero OAuth, 100% local file import). Schema remains Desktop SQLite **v11** & Android Room **v2**.
+- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.
+
 ## [4.2.0] — 2026-12-27 — *Import Preview & Conflict Resolution UI*
 - **Interactive Import Preview & Conflict Resolution (Desktop/Web & Android):** Upgraded library imports so dry-run previews surface side-by-side **Now vs. File** conflict diffs (`year`, `status`, `rating`, `review`, `favorite`, `progress`, `genres`, `tags`, `poster`), bulk conflict strategies (`Keep existing / Skip`, `Smart merge`, `Overwrite existing`), per-row action overrides, and checkable **New titles** selection before anything is written.
 - **Shared Pure-Domain Merge Rules (TS + Kotlin):** Added `src/lib/domain/import-conflicts.ts` and `ImportConflicts.kt`, verified identically against `shared/fixtures/import-conflicts-v42.json`. Smart merge keeps higher progress, unions genres/tags, preserves favorites, and promotes status without erasing existing metadata.

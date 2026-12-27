@@ -138,10 +138,72 @@ export default function DataBackupPanel() {
           Import library
         </div>
         <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", margin: "2px 0 10px" }}>
-          Add items from an MLocker backup, or bring your history over from Letterboxd (export
-          .zip or .csv), Goodreads (library .csv) or MyAnimeList (list .xml or .xml.gz). Nothing you
-          already have is changed or deleted, and importing the same file twice won&apos;t create
-          duplicates. You can also do this from My Library.
+          Add items from an MLocker backup or connected services — preview every new title and
+          resolve conflicts (<strong>Skip</strong>, <strong>Smart merge</strong>, or{" "}
+          <strong>Overwrite</strong>) before anything is written. Importing the same file twice
+          won&apos;t create duplicates.
+        </div>
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+            gap: "8px",
+            marginBottom: "12px",
+          }}
+        >
+          {[
+            {
+              name: "AniList",
+              ext: ".json",
+              steps: "Account Settings → Apps / Export list JSON (or GDPR export).",
+              fields: "Anime/manga, scores, progress, notes, covers, dates, rewatches.",
+            },
+            {
+              name: "Trakt",
+              ext: ".json",
+              steps: "Account Settings → Export Data (watched movies/shows, ratings, watchlist).",
+              fields: "Movies/TV, ratings, watched dates, watchlist & Trakt links.",
+            },
+            {
+              name: "Steam",
+              ext: ".json / .csv",
+              steps: "Steam Web API GetOwnedGames JSON or CSV (AppID, Name, Hours).",
+              fields: "Games, playtime hours, status & Steam store links.",
+            },
+            {
+              name: "StoryGraph",
+              ext: ".csv",
+              steps: "Manage Account → Export StoryGraph Library CSV.",
+              fields: "Books, authors, star ratings, reviews, moods & reread count.",
+            },
+          ].map((svc) => (
+            <div
+              key={svc.name}
+              style={{
+                padding: "9px 10px",
+                borderRadius: "8px",
+                background: "var(--bg-card)",
+                border: "1px solid var(--border-subtle)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "4px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "6px" }}>
+                <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-main)" }}>{svc.name}</span>
+                <span style={{ fontSize: "0.66rem", fontFamily: "var(--font-mono)", color: "var(--accent)" }}>
+                  {svc.ext}
+                </span>
+              </div>
+              <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)", lineHeight: 1.35 }}>
+                {svc.steps}
+              </div>
+              <div style={{ fontSize: "0.66rem", color: "var(--text-muted)", lineHeight: 1.3 }}>
+                Imports: {svc.fields}
+              </div>
+            </div>
+          ))}
         </div>
 
         {importState.fileInput}

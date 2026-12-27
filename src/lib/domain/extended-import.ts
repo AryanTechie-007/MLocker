@@ -73,11 +73,34 @@ function clamp10(n: number | null | undefined): number | null {
 
 function mapStatus(raw: string | undefined): string {
   const s = (raw ?? "").toLowerCase().trim();
-  if (/complete|finish|read|watched|played/.test(s)) return "completed";
+  if (/complete|finish|read|watched|played/.test(s) && !/currently/.test(s)) return "completed";
   if (/progress|current|watching|reading|playing/.test(s)) return "in_progress";
   if (/hold|pause|backlog/.test(s)) return "on_hold";
   if (/drop|dnf|abandon/.test(s)) return "dropped";
   return "plan_to_consume";
+}
+
+function stripHtmlTags(raw: string): string {
+  return raw.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function fuzzyAniListDate(obj: unknown): string | null {
+  if (!obj || typeof obj !== "object") return null;
+  const d = obj as Record<string, unknown>;
+  const y = Number(d.year);
+  if (!Number.isFinite(y) || y < 1800 || y > 2200) return null;
+  const m = Number(d.month);
+  const day = Number(d.day);
+  const mm = Number.isFinite(m) && m >= 1 && m <= 12 ? String(Math.floor(m)).padStart(2, "0") : "01";
+  const dd = Number.isFinite(day) && day >= 1 && day <= 31 ? String(Math.floor(day)).padStart(2, "0") : "01";
+  return `${Math.floor(y)}-${mm}-${dd}T00:00:00.000Z`;
+}
+
+function safeHttpsUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const t = raw.trim();
+  if (/^https:\/\//i.test(t) || /^http:\/\//i.test(t)) return t.slice(0, 1000);
+  return null;
 }
 
 export function parseAniListJson(text: string) {
@@ -95,12 +118,31 @@ export function parseAniListJson(text: string) {
       const isManga = String(media.type || "").toUpperCase() === "MANGA";
       const score = Number(entry.score ?? 0);
       const normScore = score > 10 ? score / 10 : score;
+      const anilistId = Number(media.id);
+      const repeat = Number(entry.repeat ?? 0);
+      const coverObj = (media.coverImage ?? {}) as Record<string, unknown>;
+      const posterUrl = safeHttpsUrl(coverObj.large ?? coverObj.medium);
+      const rawDesc = typeof media.description === "string" ? stripHtmlTags(media.description).slice(0, 10000) : "";
+      const sources = Number.isFinite(anilistId) && anilistId > 0
+        ? [
+            {
+              name: "AniList",
+              url: `https://anilist.co/${isManga ? "manga" : "anime"}/${Math.floor(anilistId)}`,
+              sourceType: "web" as const,
+            },
+          ]
+        : [];
+      const tags: string[] = [];
+      if (Number.isFinite(repeat) && repeat > 0) tags.push(isManga ? "reread" : "rewatch");
+
       items.push(
         makeItem({
           ref: `al-${++i}`,
           mediaType: isManga ? "manga" : "anime",
           title: title.slice(0, 500),
           externalSource: "anilist",
+          posterUrl,
+          overview: rawDesc || null,
           year: typeof media.seasonYear === "number" ? media.seasonYear : null,
           genres: Array.isArray(media.genres) ? media.genres.map(String).slice(0, 12) : [],
           status: mapStatus(String(entry.status || "")),
@@ -109,7 +151,11 @@ export function parseAniListJson(text: string) {
           watchedEpisodes: !isManga && typeof entry.progress === "number" ? entry.progress : null,
           totalChapters: isManga && typeof media.chapters === "number" ? media.chapters : null,
           readChapters: isManga && typeof entry.progress === "number" ? entry.progress : null,
+          startDate: fuzzyAniListDate(entry.startedAt),
+          endDate: fuzzyAniListDate(entry.completedAt),
           review: typeof entry.notes === "string" && entry.notes.trim() ? entry.notes.trim().slice(0, 10000) : null,
+          tags,
+          sources,
         })
       );
     }
@@ -118,29 +164,73 @@ export function parseAniListJson(text: string) {
 }
 
 export function parseTraktJson(text: string) {
-  const data = JSON.parse(text);
-  const rows: Record<string, unknown>[] = Array.isArray(data) ? data : [];
-  const items: RawImportItem[] = [];
-  rows.forEach((row, idx) => {
+  const data: unknown = JSON.parse(text);
+  const rows: Record<string, unknown>[] = [];
+  if (Array.isArray(data)) {
+    for (const r of data) {
+      if (r && typeof r === "object") rows.push(r as Record<string, unknown>);
+    }
+  } else if (data && typeof data === "object") {
+    const obj = data as Record<string, unknown>;
+    for (const key of ["watched_movies", "watched_shows", "movies", "shows", "ratings", "watchlist", "history"]) {
+      const bucket = obj[key];
+      if (!Array.isArray(bucket)) continue;
+      for (const r of bucket) {
+        if (!r || typeof r !== "object") continue;
+        const rec = r as Record<string, unknown>;
+        rows.push(key === "watchlist" && !rec.listed_at ? { ...rec, listed_at: "1970-01-01T00:00:00Z" } : rec);
+      }
+    }
+  }
+
+  const byKey = new Map<string, RawImportItem>();
+  let idx = 0;
+  for (const row of rows) {
     const movie = row.movie as Record<string, unknown> | undefined;
     const show = row.show as Record<string, unknown> | undefined;
     const target = movie ?? show;
     const title = target ? String(target.title || "").trim() : "";
-    if (!title) return;
-    items.push(
+    if (!title) continue;
+    const mediaType = movie ? "movie" : "tv";
+    const year = typeof target?.year === "number" ? target.year : null;
+    const key = `${mediaType}|${title.toLowerCase()}|${year ?? ""}`;
+    const ids = (target?.ids ?? {}) as Record<string, unknown>;
+    const slug = typeof ids.slug === "string" && ids.slug.trim() ? ids.slug.trim() : null;
+    const traktUrl = slug
+      ? `https://trakt.tv/${movie ? "movies" : "shows"}/${encodeURIComponent(slug)}`
+      : null;
+    const rating = clamp10(typeof row.rating === "number" ? row.rating : null);
+    const endDate = toIsoDate(String(row.last_watched_at || row.watched_at || ""));
+    const isWatchlistOnly = Boolean(row.listed_at && !row.last_watched_at && !row.watched_at && !rating);
+
+    const existing = byKey.get(key);
+    if (existing) {
+      if (rating !== null && existing.rating === null) existing.rating = rating;
+      if (endDate && !existing.endDate) existing.endDate = endDate;
+      if (!isWatchlistOnly && existing.status === "plan_to_consume") existing.status = "completed";
+      if (traktUrl && existing.sources.length === 0) {
+        existing.sources.push({ name: "Trakt", url: traktUrl, sourceType: "web" as const });
+      }
+      continue;
+    }
+
+    idx += 1;
+    byKey.set(
+      key,
       makeItem({
-        ref: `trakt-${idx + 1}`,
-        mediaType: movie ? "movie" : "tv",
+        ref: `trakt-${idx}`,
+        mediaType,
         title: title.slice(0, 500),
         externalSource: "trakt",
-        year: typeof target?.year === "number" ? target.year : null,
-        status: row.listed_at && !row.last_watched_at && !row.watched_at ? "plan_to_consume" : "completed",
-        rating: clamp10(typeof row.rating === "number" ? row.rating : null),
-        endDate: toIsoDate(String(row.last_watched_at || row.watched_at || "")),
+        year,
+        status: isWatchlistOnly ? "plan_to_consume" : "completed",
+        rating,
+        endDate,
+        sources: traktUrl ? [{ name: "Trakt", url: traktUrl, sourceType: "web" as const }] : [],
       })
     );
-  });
-  return wrap("trakt", items);
+  }
+  return wrap("trakt", [...byKey.values()]);
 }
 
 export function parseSimklJson(text: string) {
@@ -175,6 +265,16 @@ export function parseStoryGraphCsv(text: string) {
     .map((r, i) => {
       const title = (r["Title"] || "").trim();
       if (!title) return null;
+      const readCount = Number.parseInt(r["Read Count"] || "0", 10);
+      const tags = (r["Moods"] || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 9);
+      if (Number.isFinite(readCount) && readCount > 1 && !tags.some((t) => t.toLowerCase() === "reread")) {
+        tags.push("reread");
+      }
+      const rawDate = (r["Last Date Read"] || r["Dates Read"] || "").split("-").pop()?.trim() || "";
+      const isbn = (r["ISBN/UID"] || "").trim();
+      const sources = isbn && /^[a-z0-9-]{8,40}$/i.test(isbn)
+        ? [{ name: "StoryGraph", url: `https://app.thestorygraph.com/books/${encodeURIComponent(isbn)}`, sourceType: "web" as const }]
+        : [];
       return makeItem({
         ref: `sg-${i + 1}`,
         mediaType: "novel",
@@ -184,8 +284,9 @@ export function parseStoryGraphCsv(text: string) {
         status: mapStatus(r["Read Status"]),
         rating: clamp10(Number.parseFloat(r["Star Rating"] || "0") * 2),
         review: r["Review"] ? r["Review"].slice(0, 10000) : null,
-        endDate: toIsoDate(r["Last Date Read"]),
-        tags: (r["Moods"] || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 10),
+        endDate: toIsoDate(rawDate),
+        tags,
+        sources,
       });
     })
     .filter((x): x is RawImportItem => x !== null);
@@ -251,6 +352,10 @@ export function parseSteamExport(text: string) {
       if (!title) return;
       const mins = Number(g.playtime_forever ?? g.minutes ?? 0);
       const hours = Number.isFinite(mins) && mins > 0 ? Math.round((mins / 60) * 10) / 10 : null;
+      const appId = Number(g.appid ?? g.app_id ?? 0);
+      const sources = Number.isFinite(appId) && appId > 0
+        ? [{ name: "Steam", url: `https://store.steampowered.com/app/${Math.floor(appId)}`, sourceType: "web" as const }]
+        : [];
       items.push(
         makeItem({
           ref: `steam-${i + 1}`,
@@ -259,6 +364,7 @@ export function parseSteamExport(text: string) {
           externalSource: "steam",
           status: hours && hours > 0 ? "in_progress" : "plan_to_consume",
           hoursPlayed: hours,
+          sources,
         })
       );
     });
@@ -266,7 +372,11 @@ export function parseSteamExport(text: string) {
     csvRecords(text).forEach((r, i) => {
       const title = (r["Name"] || r["Game"] || r["name"] || "").trim();
       if (!title) return;
-      const hrs = Number.parseFloat(r["Hours"] || r["playtime_hours"] || "0");
+      const hrs = Number.parseFloat(r["Hours"] || r["Hours Played"] || r["playtime_hours"] || r["Playtime"] || "0");
+      const appId = Number.parseInt(r["AppID"] || r["appid"] || "0", 10);
+      const sources = Number.isFinite(appId) && appId > 0
+        ? [{ name: "Steam", url: `https://store.steampowered.com/app/${appId}`, sourceType: "web" as const }]
+        : [];
       items.push(
         makeItem({
           ref: `steam-${i + 1}`,
@@ -275,6 +385,7 @@ export function parseSteamExport(text: string) {
           externalSource: "steam",
           status: hrs > 0 ? "in_progress" : "plan_to_consume",
           hoursPlayed: Number.isFinite(hrs) && hrs > 0 ? hrs : null,
+          sources,
         })
       );
     });
@@ -387,7 +498,7 @@ export function detectExtendedFormat(text: string, fileName = ""): ExtendedImpor
   if (head.includes("==========") && /Your Highlight|Your Note|Your Bookmark/i.test(head)) return "kindle";
   if (fn.endsWith(".json") || head.trimStart().startsWith("{") || head.trimStart().startsWith("[")) {
     if (/"MediaListCollection"/.test(head) || fn.includes("anilist")) return "anilist";
-    if (fn.includes("trakt") || /"last_watched_at"|"listed_at"/.test(head)) return "trakt";
+    if (fn.includes("trakt") || /"last_watched_at"|"listed_at"|"watched_movies"|"watched_shows"/.test(head)) return "trakt";
     if (fn.includes("simkl") || /"user_rating"/.test(head)) return "simkl";
     if (fn.includes("steam") || /"playtime_forever"/.test(head)) return "steam";
     return "generic_json";

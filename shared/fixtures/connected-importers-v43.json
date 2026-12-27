@@ -1,0 +1,112 @@
+{
+  "fixtureVersion": 1,
+  "description": "Shared cross-platform test fixtures for MLocker v4.3 Connected Importers (AniList, Trakt, Steam, StoryGraph).",
+  "anilist": {
+    "fileName": "anilist-export.json",
+    "payload": {
+      "MediaListCollection": {
+        "lists": [
+          {
+            "entries": [
+              {
+                "status": "COMPLETED",
+                "score": 90,
+                "progress": 28,
+                "repeat": 1,
+                "notes": "Calm and unforgettable.",
+                "startedAt": { "year": 2024, "month": 1, "day": 5 },
+                "completedAt": { "year": 2024, "month": 3, "day": 22 },
+                "media": {
+                  "id": 154587,
+                  "type": "ANIME",
+                  "title": { "english": "Frieren: Beyond Journey's End", "romaji": "Sousou no Frieren" },
+                  "episodes": 28,
+                  "seasonYear": 2023,
+                  "genres": ["Adventure", "Fantasy"],
+                  "description": "An elf mage reflects on <i>mortality</i> and friendship.",
+                  "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/frieren.jpg" }
+                }
+              },
+              {
+                "status": "CURRENT",
+                "score": 8.5,
+                "progress": 120,
+                "repeat": 0,
+                "media": {
+                  "id": 30002,
+                  "type": "MANGA",
+                  "title": { "romaji": "Berserk" },
+                  "chapters": 376,
+                  "genres": ["Action", "Dark Fantasy"]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "expectedCount": 2,
+    "expectedFirst": {
+      "mediaType": "anime",
+      "title": "Frieren: Beyond Journey's End",
+      "rating": 9,
+      "watchedEpisodes": 28,
+      "totalEpisodes": 28,
+      "sourceUrl": "https://anilist.co/anime/154587",
+      "hasRepeatTag": true
+    }
+  },
+  "trakt": {
+    "fileName": "trakt-export.json",
+    "objectPayload": {
+      "watched_movies": [
+        {
+          "last_watched_at": "2026-02-10T20:00:00.000Z",
+          "movie": { "title": "Arrival", "year": 2016, "ids": { "slug": "arrival-2016", "trakt": 1001 } }
+        }
+      ],
+      "watched_shows": [
+        {
+          "last_watched_at": "2026-03-01T18:00:00.000Z",
+          "show": { "title": "Severance", "year": 2022, "ids": { "slug": "severance" } }
+        }
+      ],
+      "ratings": [
+        {
+          "rating": 9,
+          "movie": { "title": "Arrival", "year": 2016, "ids": { "slug": "arrival-2016" } }
+        }
+      ],
+      "watchlist": [
+        {
+          "listed_at": "2026-04-01T10:00:00.000Z",
+          "show": { "title": "Andor", "year": 2022, "ids": { "slug": "andor" } }
+        }
+      ]
+    },
+    "expectedCount": 3,
+    "expectedArrivalRating": 9,
+    "expectedArrivalSourceUrl": "https://trakt.tv/movies/arrival-2016"
+  },
+  "steam": {
+    "fileName": "steam-games.json",
+    "payload": {
+      "response": {
+        "games": [
+          { "appid": 620, "name": "Portal 2", "playtime_forever": 600 },
+          { "appid": 367520, "name": "Hollow Knight", "playtime_forever": 0 }
+        ]
+      }
+    },
+    "expectedCount": 2,
+    "expectedFirstHours": 10,
+    "expectedFirstSourceUrl": "https://store.steampowered.com/app/620"
+  },
+  "storygraph": {
+    "fileName": "storygraph.csv",
+    "csv": "Title,Authors,ISBN/UID,Read Status,Star Rating,Review,Last Date Read,Dates Read,Moods,Read Count\n\"Dune\",\"Frank Herbert\",\"9780441172719\",\"read\",\"5\",\"Monumental\",\"2026/01/15\",\"\",\"epic, adventurous\",\"2\"\n\"Project Hail Mary\",\"Andy Weir\",\"\",\"currently-reading\",\"4.5\",\"\",\"\",\"2026/05/01\",\"funny, hopeful\",\"1\"\n",
+    "expectedCount": 2,
+    "expectedFirstRating": 10,
+    "expectedFirstTags": ["epic", "adventurous", "reread"]
+  }
+}
