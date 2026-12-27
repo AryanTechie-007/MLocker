@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — AI Media Librarian`;
+const releaseTitle = `Media Locker ${tagName} — Natural-Language Library Search`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,9 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.0.0 (AI Media Librarian):",
-  "- **History-Grounded Librarian Engine (TS + Kotlin):** Added `src/lib/domain/librarian.ts` and `LibrarianEngine.kt` (`shared/fixtures/librarian-v50.json`) for rewatches/rereads/replays, progress recaps, *\"Why should I watch X?\"* pitches, active titles, and recent completions.",
-  "- **Multi-Turn `/api/assistant` (Strictly Loopback-Gated):** Accepts Zod-validated conversation `history` (6 turns) and enriches prompts with `repeatCount`, `MediaUnit` count, `MediaEvent` count, and latest event notes — strictly locked to `127.0.0.1` Ollama (`403 OLLAMA_NOT_CONNECTED` otherwise).",
-  "- **Desktop & Android UI:** Multi-turn chat thread & quick prompt chips on `/discover`, plus an instant zero-network **Local Library Librarian** card in Android `ExploreScreen`. Stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.1.0 (Natural-Language Library Search):",
+  "- **Natural-Language Query Parser (TS + Kotlin):** Parses phrases like *\"unwatched sci-fi movies under 2h rated 8+\"*, *\"games I dropped after 5h\"*, and *\"completed anime I rewatched\"* via `src/lib/domain/nl-search.ts` and `NlSearchParser.kt` (verified against `shared/fixtures/nl-search-v51.json`).",
+  "- **Inspectable Filter Chips (Desktop/Web & Android):** Live toggleable chips in Desktop `/library` and Android `LibraryScreen` let users inspect, disable individual parsed rules, or refine with residual text. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

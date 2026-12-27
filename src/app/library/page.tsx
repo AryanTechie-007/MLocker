@@ -39,6 +39,18 @@ import {
   getMediaTypeLabel,
   getQuickIncrementSpec,
 } from "@/lib/media-display";
+import { matchesNlSearch, parseNlQuery } from "@/lib/domain/nl-search";
+
+function parseJsonStringList(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((v): v is string => typeof v === "string");
+  } catch {
+    return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
 
 const LIBRARY_PAGE_SIZE = 48;
 
@@ -54,6 +66,7 @@ function LibraryContent() {
   const [activeStatus, setActiveStatus] = useState<string>(initialStatus);
   const [filterFavorites, setFilterFavorites] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [disabledNlChips, setDisabledNlChips] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState("updatedAt");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [visibleCount, setVisibleCount] = useState(LIBRARY_PAGE_SIZE);
@@ -88,7 +101,10 @@ function LibraryContent() {
 
   const items = itemsData || [];
 
-  // Filter & Sort Logic (preserves book -> novel normalization)
+  const parsedNl = parseNlQuery(searchQuery);
+  const disabledChipSet = new Set(disabledNlChips);
+
+  // Filter & Sort Logic (preserves book -> novel normalization + NL search chips)
   const filteredItems = items.filter((item) => {
     const itemType = (item.mediaType as string) === "book" ? "novel" : item.mediaType;
     const currentActiveType = activeType === "book" ? "novel" : activeType;
@@ -96,10 +112,28 @@ function LibraryContent() {
     if (activeStatus !== "all" && item.status !== activeStatus) return false;
     if (filterFavorites && !item.isFavorite) return false;
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchTitle = item.title?.toLowerCase().includes(q);
-      const matchGenre = item.genres?.toLowerCase().includes(q);
-      if (!matchTitle && !matchGenre) return false;
+      if (parsedNl.isStructured) {
+        const searchable = {
+          id: item.id,
+          title: item.title,
+          mediaType: itemType,
+          status: item.status,
+          rating: item.rating ?? null,
+          isFavorite: Boolean(item.isFavorite),
+          genres: parseJsonStringList(item.genres),
+          tags: parseJsonStringList(item.tags),
+          hoursPlayed: item.hoursPlayed ?? 0,
+          repeatCount: item.repeatCount ?? 0,
+          totalEpisodes: item.totalEpisodes ?? null,
+          totalChapters: item.totalChapters ?? null,
+        };
+        if (!matchesNlSearch(searchable, parsedNl, disabledChipSet)) return false;
+      } else {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = item.title?.toLowerCase().includes(q);
+        const matchGenre = item.genres?.toLowerCase().includes(q);
+        if (!matchTitle && !matchGenre) return false;
+      }
     }
     return true;
   });
@@ -238,9 +272,10 @@ function LibraryContent() {
                 value={searchQuery}
                 onChange={(nextQ) => {
                   setSearchQuery(nextQ);
+                  setDisabledNlChips([]);
                   setVisibleCount(LIBRARY_PAGE_SIZE);
                 }}
-                placeholder="Filter by title or genre..."
+                placeholder='Search or try: "unwatched sci-fi movies under 2h rated 8+"'
                 aria-label="Filter library"
                 style={{ height: "38px" }}
               />
@@ -353,6 +388,46 @@ function LibraryContent() {
           </>
         }
       />
+
+      {parsedNl.isStructured && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "6px",
+            marginBottom: "14px",
+          }}
+        >
+          <span style={{ fontSize: "0.7rem", fontFamily: "var(--font-mono)", color: "var(--text-muted)", marginRight: "4px" }}>
+            PARSED FILTERS
+          </span>
+          {parsedNl.chips.map((chip) => {
+            const active = !disabledChipSet.has(chip.id);
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                className={active ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+                style={{ fontSize: "0.74rem", opacity: active ? 1 : 0.55 }}
+                onClick={() => {
+                  setDisabledNlChips((prev) =>
+                    prev.includes(chip.id) ? prev.filter((id) => id !== chip.id) : [...prev, chip.id]
+                  );
+                  setVisibleCount(LIBRARY_PAGE_SIZE);
+                }}
+              >
+                {chip.label} {active ? "×" : "+"}
+              </button>
+            );
+          })}
+          {parsedNl.residualText && (
+            <span className="badge badge-plan" style={{ fontSize: "0.72rem" }}>
+              text: &quot;{parsedNl.residualText}&quot;
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Library Content */}
       {loading ? (

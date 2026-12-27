@@ -2,6 +2,10 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.1.0] — 2026-12-27 — *Natural-Language Library Search*
+- **Natural-Language Search Parser (TS + Kotlin):** Added `src/lib/domain/nl-search.ts` and `NlSearchParser.kt` (`shared/fixtures/nl-search-v51.json` verified identically in Vitest & JUnit) turning phrases like *"unwatched sci-fi movies under 2h rated 8+"*, *"games I dropped after 5h"*, and *"completed anime I rewatched"* into structured filter chips (`type`, `status`, `genre`, `rating`, `hours`, `favorite`, `rewatched`).
+- **Interactive Chip Toggles (Desktop/Web & Android):** Integrated live parsed-filter chip bars into Desktop `/library` and Android `LibraryScreen` so users can inspect, toggle off individual constraints, or combine with free-text matching. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.0.0] — 2026-12-27 — *AI Media Librarian*
 - **History-Grounded Media Librarian Engine (TS + Kotlin):** Added `src/lib/domain/librarian.ts` and `LibrarianEngine.kt` (`shared/fixtures/librarian-v50.json` verified in Vitest & JUnit) handling rewatch/reread/replay history, progress recaps, *"Why should I watch X?"* genre-affinity pitches, active titles, and recent completions — grounded in `repeatCount`, `MediaUnit` counts, `MediaEvent` counts, and latest notes.
 - **Multi-Turn `/api/assistant` (Loopback Ollama Strictly Gated):** Added Zod-validated multi-turn `history` (trimmed to 6 turns) and rich Title–Unit–Event history context while keeping Ollama strictly locked to loopback `127.0.0.1` (`403 OLLAMA_NOT_CONNECTED` otherwise; SSRF-safe against non-loopback URLs). Upgraded `/discover` with a multi-turn thread, quick prompt chips, and referenced-title links.

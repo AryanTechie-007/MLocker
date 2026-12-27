@@ -34,8 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medialocker.app.core.domain.DomainValidators
+import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.core.domain.NlSearchParser
+import com.medialocker.app.core.domain.NlSearchableItem
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.MediaSourceEntity
 import com.medialocker.app.data.db.UserMediaEntity
@@ -742,14 +745,40 @@ fun LibraryScreen(
     var selectedStatus by remember { mutableStateOf<MediaStatus?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var disabledChipIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val filtered = remember(allMedia, selectedType, selectedStatus, favoritesOnly, query) {
+    val parsedNl = remember(query) { NlSearchParser.parse(query) }
+
+    val filtered = remember(allMedia, selectedType, selectedStatus, favoritesOnly, query, parsedNl, disabledChipIds) {
         allMedia.filter { item ->
-            (selectedType == null || item.mediaType == selectedType!!.wire) &&
+            val baseMatch = (selectedType == null || item.mediaType == selectedType!!.wire) &&
                 (selectedStatus == null || item.status == selectedStatus!!.wire) &&
-                (!favoritesOnly || item.isFavorite) &&
-                (query.isBlank() || item.title.contains(query.trim(), ignoreCase = true))
+                (!favoritesOnly || item.isFavorite)
+            if (!baseMatch) return@filter false
+            if (query.isBlank()) return@filter true
+            if (parsedNl.isStructured) {
+                NlSearchParser.matches(
+                    item = NlSearchableItem(
+                        id = item.id,
+                        title = item.title,
+                        mediaType = item.mediaType,
+                        status = item.status,
+                        rating = item.rating,
+                        isFavorite = item.isFavorite,
+                        genres = EcosystemEngine.parseList(item.genres),
+                        tags = EcosystemEngine.parseList(item.tags),
+                        hoursPlayed = item.hoursPlayed ?: 0.0,
+                        repeatCount = item.repeatCount,
+                        totalEpisodes = item.totalEpisodes,
+                        totalChapters = item.totalChapters,
+                    ),
+                    parsed = parsedNl,
+                    disabledChipIds = disabledChipIds,
+                )
+            } else {
+                item.title.contains(query.trim(), ignoreCase = true)
+            }
         }
     }
 
@@ -786,8 +815,11 @@ fun LibraryScreen(
             Column(modifier = Modifier.padding(horizontal = 12.dp)) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Filter library…", color = MLockerColors.TextMuted, fontSize = 13.sp) },
+                    onValueChange = {
+                        query = it
+                        disabledChipIds = emptySet()
+                    },
+                    placeholder = { Text("Try: \"unwatched sci-fi movies under 2h rated 8+\"", color = MLockerColors.TextMuted, fontSize = 12.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = MLockerColors.TextMuted) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -800,6 +832,26 @@ fun LibraryScreen(
                         unfocusedTextColor = MLockerColors.TextMain,
                     ),
                 )
+                if (parsedNl.isStructured) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (chip in parsedNl.chips) {
+                            val active = chip.id !in disabledChipIds
+                            FilterChip(
+                                selected = active,
+                                onClick = {
+                                    disabledChipIds = if (active) disabledChipIds + chip.id else disabledChipIds - chip.id
+                                },
+                                label = { Text(chip.label, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier

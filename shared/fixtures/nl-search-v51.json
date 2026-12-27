@@ -1,0 +1,116 @@
+{
+  "parseCases": [
+    {
+      "name": "unwatched sci-fi movies under 2h rated 8+",
+      "query": "unwatched sci-fi movies under 2h rated 8+",
+      "expectedMediaType": "movie",
+      "expectedStatus": "plan_to_consume",
+      "expectedGenres": ["sci-fi"],
+      "expectedMinRating": 8.0,
+      "expectedMaxHours": 2.0,
+      "expectedMinHours": null,
+      "expectedFavoriteOnly": false,
+      "expectedRewatchedOnly": false
+    },
+    {
+      "name": "games I dropped after 5h",
+      "query": "games I dropped after 5h",
+      "expectedMediaType": "game",
+      "expectedStatus": "dropped",
+      "expectedGenres": [],
+      "expectedMinRating": null,
+      "expectedMaxHours": null,
+      "expectedMinHours": 5.0,
+      "expectedFavoriteOnly": false,
+      "expectedRewatchedOnly": false
+    },
+    {
+      "name": "completed anime I rewatched",
+      "query": "completed anime I rewatched",
+      "expectedMediaType": "anime",
+      "expectedStatus": "completed",
+      "expectedGenres": [],
+      "expectedMinRating": null,
+      "expectedMaxHours": null,
+      "expectedMinHours": null,
+      "expectedFavoriteOnly": false,
+      "expectedRewatchedOnly": true
+    },
+    {
+      "name": "favorite fantasy books rated 9+",
+      "query": "favorite fantasy books rated 9+",
+      "expectedMediaType": "novel",
+      "expectedStatus": null,
+      "expectedGenres": ["fantasy"],
+      "expectedMinRating": 9.0,
+      "expectedMaxHours": null,
+      "expectedMinHours": null,
+      "expectedFavoriteOnly": true,
+      "expectedRewatchedOnly": false
+    }
+  ],
+  "items": [
+    {
+      "id": "i-arrival",
+      "title": "Arrival",
+      "mediaType": "movie",
+      "status": "plan_to_consume",
+      "rating": 8.5,
+      "isFavorite": false,
+      "genres": ["Science Fiction", "Drama"],
+      "tags": [],
+      "hoursPlayed": 0,
+      "repeatCount": 0,
+      "totalEpisodes": null,
+      "totalChapters": null
+    },
+    {
+      "id": "i-cyber",
+      "title": "Cyberpunk 2077",
+      "mediaType": "game",
+      "status": "dropped",
+      "rating": 6.5,
+      "isFavorite": false,
+      "genres": ["RPG", "Sci-Fi"],
+      "tags": [],
+      "hoursPlayed": 9,
+      "repeatCount": 0,
+      "totalEpisodes": null,
+      "totalChapters": null
+    },
+    {
+      "id": "i-aot",
+      "title": "Attack on Titan",
+      "mediaType": "anime",
+      "status": "completed",
+      "rating": 9.5,
+      "isFavorite": true,
+      "genres": ["Action", "Drama"],
+      "tags": ["rewatch"],
+      "hoursPlayed": 0,
+      "repeatCount": 2,
+      "totalEpisodes": 89,
+      "totalChapters": null
+    },
+    {
+      "id": "i-dune-book",
+      "title": "Dune",
+      "mediaType": "novel",
+      "status": "completed",
+      "rating": 9.4,
+      "isFavorite": true,
+      "genres": ["Science Fiction", "Fantasy"],
+      "tags": [],
+      "hoursPlayed": 0,
+      "repeatCount": 0,
+      "totalEpisodes": null,
+      "totalChapters": 48
+    }
+  ],
+  "matchCases": [
+    { "query": "unwatched sci-fi movies under 2h rated 8+", "expectedIds": ["i-arrival"] },
+    { "query": "games I dropped after 5h", "expectedIds": ["i-cyber"] },
+    { "query": "completed anime I rewatched", "expectedIds": ["i-aot"] },
+    { "query": "favorite fantasy books rated 9+", "expectedIds": ["i-dune-book"] }
+  ]
+}
