@@ -11,6 +11,8 @@ import com.medialocker.app.MLockerApp
 import com.medialocker.app.core.domain.DomainValidators
 import com.medialocker.app.core.domain.DuplicateMatchGroup
 import com.medialocker.app.core.domain.EcosystemEngine
+import com.medialocker.app.core.domain.MetadataRefresh
+import com.medialocker.app.core.domain.RefreshableMetadataSnapshot
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
@@ -618,6 +620,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }.onFailure {
                 showToast(it.message ?: "Merge failed")
             }
+        }
+    }
+
+    // --- v4.7 Metadata Refresh Manager ---
+    fun refreshLibraryMetadata(mode: String, fields: List<String>) {
+        viewModelScope.launch {
+            val targets = allMedia.value.take(25)
+            var updated = 0
+            val jsonCodec = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+            for (item in targets) {
+                val mType = MediaType.fromWire(item.mediaType)
+                val candidates = runCatching { app.searchService.search(item.title, mType) }.getOrDefault(emptyList())
+                val normTarget = DomainValidators.normalizeTitle(item.title)
+                val match = candidates.firstOrNull { DomainValidators.normalizeTitle(it.title) == normTarget } ?: continue
+                val existingGenres = EcosystemEngine.parseList(item.genres)
+                val res = MetadataRefresh.computePatch(
+                    existing = RefreshableMetadataSnapshot(item.posterUrl, item.year, existingGenres, item.overview),
+                    incoming = RefreshableMetadataSnapshot(match.posterUrl, match.year, match.genres, match.overview),
+                    mode = mode,
+                    fields = fields,
+                )
+                if (res.updatedFields.isEmpty()) continue
+                repository.updateMedia(
+                    item.copy(
+                        posterUrl = res.patch.posterUrl,
+                        year = res.patch.year,
+                        genres = if (res.updatedFields.contains("genres")) {
+                            jsonCodec.encodeToString(kotlinx.serialization.builtins.ListSerializer(kotlinx.serialization.serializer<String>()), res.patch.genres)
+                        } else item.genres,
+                        overview = res.patch.overview,
+                    )
+                )
+                updated++
+            }
+            showToast("Refreshed $updated of ${targets.size} checked title(s)")
         }
     }
 

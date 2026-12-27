@@ -259,6 +259,7 @@ fun SettingsScreen(
     duplicateGroups: List<DuplicateMatchGroup> = emptyList(),
     onScanDuplicates: () -> Unit = {},
     onMergeDuplicates: (String, List<String>) -> Unit = { _, _ -> },
+    onRefreshMetadata: (String, List<String>) -> Unit = { _, _ -> },
     onSetIdleCutoff: (Int) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetBlockOffDomain: (Boolean) -> Unit,
@@ -1015,7 +1016,7 @@ fun SettingsScreen(
             }
         }
 
-        // Portable Zip Backup
+        // Duplicates & Cross-Provider Merge
         item {
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1075,6 +1076,54 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Portable Zip Backup
+        item {
+            var refreshMode by remember { mutableStateOf("missing_only") }
+            var selectedFields by remember { mutableStateOf(setOf("posterUrl", "year", "genres", "overview")) }
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("METADATA REFRESH MANAGER", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Re-fetch posters, year, genres, and overview for up to 25 titles at a time. Never overwrites ratings, reviews, progress, or history.",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = refreshMode == "missing_only",
+                            onClick = { refreshMode = "missing_only" },
+                            label = { Text("Fill missing", fontSize = 11.sp) },
+                        )
+                        FilterChip(
+                            selected = refreshMode == "overwrite_selected",
+                            onClick = { refreshMode = "overwrite_selected" },
+                            label = { Text("Overwrite selected", fontSize = 11.sp) },
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for ((key, label) in listOf("posterUrl" to "Poster", "year" to "Year", "genres" to "Genres", "overview" to "Overview")) {
+                            val active = key in selectedFields
+                            FilterChip(
+                                selected = active,
+                                onClick = {
+                                    selectedFields = if (active && selectedFields.size > 1) selectedFields - key else selectedFields + key
+                                },
+                                label = { Text(label, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                    OutlinedButton(onClick = { onRefreshMetadata(refreshMode, selectedFields.toList()) }) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Refresh Metadata", color = MLockerColors.TextMain, fontSize = 12.sp)
                     }
                 }
             }

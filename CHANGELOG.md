@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.7.0] — 2026-12-27 — *Metadata Refresh Manager*
+- **Selective Metadata Refresh Engine (TS + Kotlin):** Added `src/lib/domain/metadata-refresh.ts` and `MetadataRefresh.kt` (`shared/fixtures/metadata-refresh-v47.json` verified in Vitest & JUnit) supporting `missing_only` and `overwrite_selected` across `posterUrl`, `year`, `genres`, and `overview` — never touching ratings, reviews, progress, status, notes, favorites, or history.
+- **Upgraded `/api/media/enrich`:** Added optional `mediaId` (tenant-isolated single-title refresh), `mode`, `fields`, and `includeAll` parameters while staying 100% backwards-compatible with legacy cover enrichment callers.
+- **Desktop/Web & Android Manager UI:** Added `MetadataRefreshPanel` (with bulk progress, Cancel/Stop, and field toggles) in Settings, plus a matching **Metadata Refresh Manager** card in Android `SettingsScreen`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [4.6.0] — 2026-12-27 — *Duplicate Detection, Merging & Cross-Provider Matching*
 - **Cross-Provider Duplicate Matching (TS + Kotlin):** Upgraded [duplicates.ts](src/lib/domain/duplicates.ts) and added pure Kotlin `DuplicateMatcher.kt` (`shared/fixtures/duplicates-v46.json` verified identically in Vitest & JUnit) using Union-Find clustering across both normalized titles and shared `MediaProviderRef` IDs (e.g. matching `"Attack on Titan"` with `"Shingeki no Kyojin"` via `anilist:16498`) while keeping separate categories distinct.
 - **History-Safe Merge Transaction:** Fixed `POST /api/media/merge` (and Android `MediaRepository.mergeDuplicates`) to safely reassign and deduplicate `MediaProviderRef`, `MediaUnit` (with parent hierarchy remapping), and `MediaEvent` records alongside sources, collections, sessions, ratings, and journal entries, while preserving `repeatCount` and `lastActivityAt`.

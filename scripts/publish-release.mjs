@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Duplicate Detection, Merging & Cross-Provider Matching`;
+const releaseTitle = `Media Locker ${tagName} — Metadata Refresh Manager`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.6.0 (Duplicate Detection, Merging & Cross-Provider Matching):",
-  "- **Cross-Provider Matching (TS + Kotlin):** Union-Find clustering across both normalized titles and shared `MediaProviderRef` IDs (verified identically against `shared/fixtures/duplicates-v46.json`). Keeps separate media categories distinct.",
-  "- **History-Safe Merge Transactions:** `POST /api/media/merge` and Android `MediaRepository.mergeDuplicates` now preserve and deduplicate `MediaProviderRef`, `MediaUnit` (with parent remapping), and `MediaEvent` records alongside sources, collections, sessions, ratings, journal entries, `repeatCount`, and `lastActivityAt`.",
-  "- **Desktop/Web & Android Merge UI:** Updated `DuplicateMergePanel` with match-reason badges and dry-run counts for provider refs/units/events, and added a **Duplicates & Cross-Provider Merge** card to Android `SettingsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v4.7.0 (Metadata Refresh Manager):",
+  "- **Selective Metadata Refresh Engine (TS + Kotlin):** Supports `missing_only` and `overwrite_selected` across `posterUrl`, `year`, `genres`, and `overview` (verified against `shared/fixtures/metadata-refresh-v47.json`). Never touches ratings, reviews, progress, status, notes, favorites, or history.",
+  "- **Upgraded `/api/media/enrich`:** Optional `mediaId` (tenant-isolated single-title refresh), `mode`, `fields`, and `includeAll` while staying backwards-compatible with legacy callers.",
+  "- **Desktop/Web & Android UI:** `MetadataRefreshPanel` (progress bar + Stop/Cancel + field toggles) in Settings, plus matching **Metadata Refresh Manager** card in Android `SettingsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

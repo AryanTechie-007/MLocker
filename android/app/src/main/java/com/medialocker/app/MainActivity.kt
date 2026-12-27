@@ -518,6 +518,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     duplicateGroups = duplicateGroups,
                     onScanDuplicates = { viewModel.scanDuplicates() },
                     onMergeDuplicates = { primaryId, dupIds -> viewModel.mergeDuplicateGroup(primaryId, dupIds) },
+                    onRefreshMetadata = { mode, fields -> viewModel.refreshLibraryMetadata(mode, fields) },
                     onSetIdleCutoff = { secs -> viewModel.setIdleCutoffSeconds(secs) },
                     onSetKeepScreenOn = { enabled -> viewModel.setKeepScreenOnInReader(enabled) },
                     onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },
