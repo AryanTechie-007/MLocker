@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.medialocker.app.core.domain.AppearanceLogic
+import com.medialocker.app.core.domain.MAX_BACKDROP_BYTES
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -216,7 +217,7 @@ class TrackingPrefsStore(private val context: Context) {
         val mime = context.contentResolver.getType(uri).orEmpty()
         val kind = AppearanceLogic.inferBackdropMediaKind(mime, displayName)
             ?: throw IllegalArgumentException("Please pick an image, animated GIF, or MP4/WebM video file.")
-        val maxBytes = AppearanceLogic.MAX_BACKDROP_BYTES
+        val maxBytes = MAX_BACKDROP_BYTES
         val reportedSize = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
