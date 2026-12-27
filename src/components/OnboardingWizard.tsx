@@ -160,8 +160,14 @@ export default function OnboardingWizard({ onImported }: { onImported: () => voi
             <Link href="/search" onClick={dismiss} className="btn-primary">
               <Search size={14} /> Search &amp; Add First Title
             </Link>
+            <Link href="/settings" onClick={dismiss} className="btn-secondary">
+              Pair Android / Extension
+            </Link>
+            <Link href="/discover" onClick={dismiss} className="btn-secondary">
+              Open What Next?
+            </Link>
             <Link href="/taste" onClick={dismiss} className="btn-secondary">
-              Open Taste Profile
+              Taste Profile
             </Link>
             <button type="button" onClick={dismiss} className="btn-ghost">
               Finish &amp; Close

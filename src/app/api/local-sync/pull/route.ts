@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileSyncAuth } from "@/lib/device-auth";
 import { PullQuerySchema } from "@/lib/domain/sync";
+import { shouldIncludeHistory } from "@/lib/domain/sync-v2";
 import { ensureSyncConfig, pullChanges } from "@/lib/db/sync";
+import { exportHistoryBundle } from "@/lib/db/sync-history";
 import {
   internalErrorResponse,
   unauthorizedResponse,
@@ -49,7 +51,13 @@ export async function GET(req: Request) {
       },
     });
 
-    return NextResponse.json(page);
+    const includeHistory = shouldIncludeHistory(url.searchParams.get("protocol")) && !page.more;
+    const historyBundle = includeHistory ? await exportHistoryBundle(auth.userId) : undefined;
+
+    return NextResponse.json({
+      ...page,
+      ...(historyBundle ? { historyBundle } : {}),
+    });
   } catch (error) {
     console.error("GET /api/local-sync/pull error:", error);
     return internalErrorResponse("Sync pull failed");

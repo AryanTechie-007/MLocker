@@ -142,9 +142,10 @@ object PinnedLanClient {
         tlsPin: String,
         token: String,
         changes: List<WireChange>,
+        historyBundle: SyncHistoryBundle? = null,
     ): PushResponse = withContext(Dispatchers.IO) {
         val client = createPinnedClient(tlsPin, readTimeoutSeconds = 20)
-        val payload = json.encodeToString(PushBody(changes))
+        val payload = json.encodeToString(PushBody(changes, historyBundle))
         val req = Request.Builder()
             .url("https://$addr/sync/push")
             .header("Authorization", "Bearer $token")
@@ -168,10 +169,11 @@ object PinnedLanClient {
         token: String,
         cursor: Int,
         limit: Int = 500,
+        protocol: Int = 2,
     ): PullResponse = withContext(Dispatchers.IO) {
         val client = createPinnedClient(tlsPin, readTimeoutSeconds = 20)
         val req = Request.Builder()
-            .url("https://$addr/sync/pull?cursor=$cursor&limit=$limit")
+            .url("https://$addr/sync/pull?cursor=$cursor&limit=$limit&protocol=$protocol")
             .header("Authorization", "Bearer $token")
             .get()
             .build()

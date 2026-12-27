@@ -1,0 +1,90 @@
+{
+  "protocolVersion": 2,
+  "providerRefCases": [
+    {
+      "name": "newer incoming wins",
+      "local": { "updatedAtMs": 1000, "url": "https://old.example" },
+      "incoming": { "updatedAtMs": 2000, "url": "https://new.example" },
+      "expectedIncomingWins": true
+    },
+    {
+      "name": "older incoming loses",
+      "local": { "updatedAtMs": 3000, "url": "https://local.example" },
+      "incoming": { "updatedAtMs": 2000, "url": "https://stale.example" },
+      "expectedIncomingWins": false
+    },
+    {
+      "name": "missing local always accepts incoming",
+      "local": null,
+      "incoming": { "updatedAtMs": 100, "url": "https://a.example" },
+      "expectedIncomingWins": true
+    }
+  ],
+  "unitCases": [
+    {
+      "name": "incoming newer edit wins over live local",
+      "local": { "updatedAtMs": 1000, "deletedAtMs": null },
+      "incoming": { "updatedAtMs": 1500, "deletedAtMs": null },
+      "expectedIncomingWins": true
+    },
+    {
+      "name": "tombstone newer than live wins",
+      "local": { "updatedAtMs": 1000, "deletedAtMs": null },
+      "incoming": { "updatedAtMs": 1200, "deletedAtMs": 1200 },
+      "expectedIncomingWins": true
+    },
+    {
+      "name": "older tombstone loses to newer live",
+      "local": { "updatedAtMs": 2000, "deletedAtMs": null },
+      "incoming": { "updatedAtMs": 1200, "deletedAtMs": 1200 },
+      "expectedIncomingWins": false
+    }
+  ],
+  "eventCases": [
+    {
+      "name": "missing local event accepted",
+      "localDeletedAtMs": null,
+      "localExists": false,
+      "incomingDeletedAtMs": null,
+      "localOrigin": "",
+      "incomingOrigin": "android",
+      "expectedIncomingWins": true
+    },
+    {
+      "name": "incoming tombstone wins over live event",
+      "localDeletedAtMs": null,
+      "localExists": true,
+      "incomingDeletedAtMs": 5000,
+      "localOrigin": "desktop",
+      "incomingOrigin": "android",
+      "expectedIncomingWins": true
+    },
+    {
+      "name": "live incoming does not resurrect tombstoned event",
+      "localDeletedAtMs": 6000,
+      "localExists": true,
+      "incomingDeletedAtMs": null,
+      "localOrigin": "desktop",
+      "incomingOrigin": "android",
+      "expectedIncomingWins": false
+    },
+    {
+      "name": "newer tombstone replaces older tombstone",
+      "localDeletedAtMs": 4000,
+      "localExists": true,
+      "incomingDeletedAtMs": 6000,
+      "localOrigin": "desktop",
+      "incomingOrigin": "android",
+      "expectedIncomingWins": true
+    },
+    {
+      "name": "equal tombstone tie breaks by originDeviceId",
+      "localDeletedAtMs": 4000,
+      "localExists": true,
+      "incomingDeletedAtMs": 4000,
+      "localOrigin": "android",
+      "incomingOrigin": "desktop",
+      "expectedIncomingWins": true
+    }
+  ]
+}

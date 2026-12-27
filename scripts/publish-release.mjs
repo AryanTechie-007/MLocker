@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Notification & Release Alerts Polish`;
+const releaseTitle = `Media Locker ${tagName} — Onboarding & Sync Protocol v2`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.8.0 (Notification & Release Alerts Polish):",
-  "- **Quiet Hours, Snooze & Urgency Engine (TS + Kotlin):** Added `src/lib/domain/release-alerts.ts` and `ReleaseAlerts.kt` (`shared/fixtures/release-alerts-v48.json` verified in Vitest & JUnit) with overnight/same-day Quiet Hours, UTC-safe urgency buckets (`overdue`, `today`, `soon`, `upcoming`), snooze presets (`1d`, `3d`, `7d`), and dismissed-alert filters.",
-  "- **Desktop/Web Alerts Polish:** Added Quiet Hours start/end window selectors and snooze/dismiss reset in Settings (`ReminderSettings`), custom `/api/releases` polling in `ReleaseReminders`, and urgency badges + `+1d`/`+3d`/Dismiss controls on **What Next?** (`/discover`).",
-  "- **Android Parity:** Added local `LocalReleaseAlert` + `QuietHoursConfig` persistence in `TrackingPrefsStore` and a **Release Alerts & Quiet Hours** card in `ExploreScreen` (Discover tab). Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v4.9.0 (Onboarding & Sync Protocol v2):",
+  "- **SyncProtocol v2 Live Event & History Sync (TS + Kotlin):** Optional, backwards-compatible `historyBundle` (`MediaProviderRef`, `MediaUnit`, `MediaEvent`) synced over authenticated LAN TLS (`/sync/pull?protocol=2` & `/sync/push`) with deterministic LWW, monotonic event tombstones, alias mapping, 2-pass parent resolution, and strict tenant isolation (verified via `shared/fixtures/sync-v2-v49.json`). Zero raw SQLite file syncing.",
+  "- **Onboarding Polish:** Upgraded Desktop `OnboardingWizard` with **Pair Android / Extension** and **Open What Next?** shortcuts (all themes, GIF/video backgrounds, glassmorphism, and readable text overrides preserved), plus a dismissible Quick Setup card on Android `HomeScreen`.",
+  "- **Zero Migration Required:** Stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

@@ -200,26 +200,37 @@ class SyncCoordinator(
             if (reachable != null) {
                 lanHost = reachable
                 try {
-                    // 1. Push pending local outbox changes
+                    // 1. Push pending local outbox changes + v2 history bundle
+                    var historySent = false
                     for (round in 0 until 100) {
                         val pending = repository.getPendingLanOutbox(200)
-                        if (pending.isEmpty()) break
-                        val wire = repository.buildOutgoingWireChanges(pending)
-                        if (wire.isNotEmpty()) {
-                            val pushRes = PinnedLanClient.push(reachable, account.tlsPin, account.token, wire)
+                        if (pending.isEmpty() && historySent) break
+                        val wire = if (pending.isNotEmpty()) repository.buildOutgoingWireChanges(pending) else emptyList()
+                        val bundle = if (!historySent) repository.buildHistoryBundle() else null
+                        historySent = true
+                        val hasHistory = bundle != null && (bundle.providerRefs.isNotEmpty() || bundle.units.isNotEmpty() || bundle.events.isNotEmpty())
+                        if (wire.isNotEmpty() || hasHistory) {
+                            val pushRes = PinnedLanClient.push(reachable, account.tlsPin, account.token, wire, if (hasHistory) bundle else null)
                             repository.applyLanRemaps(pushRes.results)
                             clockSkewSec = checkClockSkew(pushRes.serverTimeMs)
                         }
-                        repository.markLanOutboxPushedUpTo(pending.last().seq)
+                        if (pending.isNotEmpty()) {
+                            repository.markLanOutboxPushedUpTo(pending.last().seq)
+                        } else {
+                            break
+                        }
                     }
 
-                    // 2. Pull remote Desktop changes since lanCursor
+                    // 2. Pull remote Desktop changes since lanCursor (protocol=2 includes historyBundle on final page)
                     var cursor = account.lanCursor
                     for (round in 0 until 200) {
-                        val page = PinnedLanClient.pull(reachable, account.tlsPin, account.token, cursor)
+                        val page = PinnedLanClient.pull(reachable, account.tlsPin, account.token, cursor, protocol = 2)
                         clockSkewSec = checkClockSkew(page.serverTimeMs)
                         if (page.changes.isNotEmpty()) {
                             repository.applyIncomingChanges(page.changes, account.desktopDeviceId)
+                        }
+                        page.historyBundle?.let { bundle ->
+                            repository.applyHistoryBundle(bundle)
                         }
                         cursor = page.cursor
                         credentialStore.updateSyncProgress(

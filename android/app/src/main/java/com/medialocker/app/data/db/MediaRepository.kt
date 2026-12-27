@@ -1590,4 +1590,173 @@ class MediaRepository(
 
     private fun maxOfNullable(a: Int?, b: Int?): Int? =
         if (a == null && b == null) null else maxOf(a ?: 0, b ?: 0)
+
+    // --- v4.9 SyncProtocol v2 Title-Unit-Event Delta Sync ---
+    suspend fun buildHistoryBundle(): SyncHistoryBundle {
+        val refs = dao.getAllProviderRefsOnce().map { r ->
+            HistoryProviderRefWire(
+                id = r.id,
+                userMediaId = r.userMediaId,
+                provider = r.provider,
+                externalId = r.externalId,
+                url = r.url,
+                isPrimary = r.isPrimary,
+                createdAtMs = r.createdAtMs,
+                updatedAtMs = r.updatedAtMs,
+            )
+        }
+        val units = dao.getAllUnitsOnce().map { u ->
+            HistoryUnitWire(
+                id = u.id,
+                userMediaId = u.userMediaId,
+                unitKey = u.unitKey,
+                kind = u.kind,
+                number = u.number,
+                parentUnitId = u.parentUnitId,
+                name = u.name,
+                releaseDateMs = u.releaseDateMs,
+                durationMinutes = u.durationMinutes,
+                createdAtMs = u.createdAtMs,
+                updatedAtMs = u.updatedAtMs,
+                deletedAtMs = u.deletedAtMs,
+            )
+        }
+        val events = dao.getAllEventsOnce().map { e ->
+            HistoryEventWire(
+                id = e.id,
+                userMediaId = e.userMediaId,
+                unitId = e.unitId,
+                type = e.type,
+                cycle = e.cycle,
+                rating = e.rating,
+                progressValue = e.progressValue,
+                note = e.note,
+                occurredAtMs = e.occurredAtMs,
+                originDeviceId = e.originDeviceId,
+                createdAtMs = e.createdAtMs,
+                deletedAtMs = e.deletedAtMs,
+            )
+        }
+        return SyncHistoryBundle(version = 2, providerRefs = refs, units = units, events = events)
+    }
+
+    suspend fun applyHistoryBundle(bundle: SyncHistoryBundle) {
+        if (bundle.providerRefs.isEmpty() && bundle.units.isEmpty() && bundle.events.isEmpty()) return
+        val touchedMediaIds = mutableSetOf<String>()
+        db.withTransaction {
+            val ownedIds = dao.getAllMediaOnce().map { it.id }.toSet()
+            val aliasMap = dao.getAllAliases().associate { it.aliasId to it.canonicalId }
+            fun resolveMedia(rawId: String): String? {
+                val mapped = aliasMap[rawId] ?: rawId
+                return mapped.takeIf { it in ownedIds }
+            }
+
+            // 1. Provider references
+            for (ref in bundle.providerRefs) {
+                val mediaId = resolveMedia(ref.userMediaId) ?: continue
+                val existing = dao.getProviderRefByKey(ref.provider, ref.externalId)
+                if (!SyncV2.incomingProviderRefWins(existing?.updatedAtMs, ref.updatedAtMs)) continue
+                dao.upsertProviderRef(
+                    MediaProviderRefEntity(
+                        id = existing?.id ?: ref.id,
+                        userMediaId = mediaId,
+                        provider = ref.provider,
+                        externalId = ref.externalId,
+                        url = ref.url?.takeIf { DomainValidators.isValidSourceUrl(it) } ?: existing?.url,
+                        isPrimary = ref.isPrimary || (existing?.isPrimary == true),
+                        createdAtMs = existing?.createdAtMs ?: ref.createdAtMs,
+                        updatedAtMs = ref.updatedAtMs,
+                    )
+                )
+            }
+
+            // 2. Units (two-pass so parentUnitId resolves regardless of wire order)
+            val existingUnits = dao.getAllUnitsOnce()
+            val unitByKey = existingUnits.associateBy { "${it.userMediaId}|${it.unitKey}" }
+            val unitById = existingUnits.associateBy { it.id }
+            val unitIdMap = mutableMapOf<String, String>()
+            val pendingParents = mutableListOf<Pair<MediaUnitEntity, String>>()
+
+            for (unit in bundle.units) {
+                val mediaId = resolveMedia(unit.userMediaId) ?: continue
+                val existing = unitByKey["$mediaId|${unit.unitKey}"] ?: unitById[unit.id]
+                val wins = SyncV2.incomingUnitWins(
+                    localExists = existing != null,
+                    localUpdatedAtMs = existing?.updatedAtMs ?: 0L,
+                    localDeletedAtMs = existing?.deletedAtMs,
+                    incomingUpdatedAtMs = unit.updatedAtMs,
+                    incomingDeletedAtMs = unit.deletedAtMs,
+                )
+                if (!wins && existing != null) {
+                    unitIdMap[unit.id] = existing.id
+                    continue
+                }
+                val targetId = existing?.id ?: unit.id
+                unitIdMap[unit.id] = targetId
+                val entity = MediaUnitEntity(
+                    id = targetId,
+                    userMediaId = mediaId,
+                    unitKey = unit.unitKey,
+                    kind = unit.kind,
+                    number = unit.number,
+                    parentUnitId = null,
+                    name = unit.name,
+                    releaseDateMs = unit.releaseDateMs,
+                    durationMinutes = unit.durationMinutes,
+                    createdAtMs = existing?.createdAtMs ?: unit.createdAtMs,
+                    updatedAtMs = unit.updatedAtMs,
+                    deletedAtMs = unit.deletedAtMs,
+                )
+                dao.upsertUnit(entity)
+                if (!unit.parentUnitId.isNullOrBlank()) {
+                    pendingParents.add(entity to unit.parentUnitId)
+                }
+                touchedMediaIds.add(mediaId)
+            }
+
+            for ((child, rawParentId) in pendingParents) {
+                val mappedParent = unitIdMap[rawParentId] ?: unitById[rawParentId]?.id
+                if (mappedParent != null && mappedParent != child.id) {
+                    dao.upsertUnit(child.copy(parentUnitId = mappedParent))
+                }
+            }
+
+            // 3. Events (immutable except monotonic tombstone deletion)
+            val existingEvents = dao.getAllEventsOnce().associateBy { it.id }
+            for (ev in bundle.events) {
+                val mediaId = resolveMedia(ev.userMediaId) ?: continue
+                val existing = existingEvents[ev.id]
+                val wins = SyncV2.incomingEventWins(
+                    localExists = existing != null,
+                    localDeletedAtMs = existing?.deletedAtMs,
+                    localOriginDeviceId = existing?.originDeviceId ?: "",
+                    incomingDeletedAtMs = ev.deletedAtMs,
+                    incomingOriginDeviceId = ev.originDeviceId,
+                )
+                if (!wins) continue
+                val mappedUnitId = ev.unitId?.let { unitIdMap[it] ?: unitById[it]?.id }
+                dao.upsertMediaEvent(
+                    MediaEventEntity(
+                        id = ev.id,
+                        userMediaId = mediaId,
+                        unitId = mappedUnitId,
+                        type = ev.type,
+                        cycle = ev.cycle.coerceAtLeast(1),
+                        rating = ev.rating,
+                        progressValue = ev.progressValue,
+                        note = ev.note,
+                        occurredAtMs = ev.occurredAtMs,
+                        originDeviceId = ev.originDeviceId,
+                        createdAtMs = existing?.createdAtMs ?: ev.createdAtMs,
+                        deletedAtMs = ev.deletedAtMs,
+                    )
+                )
+                touchedMediaIds.add(mediaId)
+            }
+
+            for (mediaId in touchedMediaIds) {
+                recomputeTitleCounters(mediaId)
+            }
+        }
+    }
 }

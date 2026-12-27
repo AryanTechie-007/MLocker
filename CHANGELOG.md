@@ -2,6 +2,10 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.9.0] — 2026-12-27 — *Onboarding & Sync Protocol v2 (Live Event Sync)*
+- **SyncProtocol v2 History Deltas (TS + Kotlin):** Added backwards-compatible `historyBundle` (`MediaProviderRef`, `MediaUnit`, `MediaEvent`) across `/api/local-sync/pull?protocol=2`, `/api/local-sync/push`, Electron LAN gateway proxy, and Android `PinnedLanClient`/`SyncCoordinator`/`MediaRepository`. Verified identically against `shared/fixtures/sync-v2-v49.json` with deterministic LWW, monotonic event tombstones, alias resolution, 2-pass unit parent remapping, and strict tenant ownership validation (v1 peers remain unaffected; zero raw SQLite file syncing).
+- **Onboarding Polish (Desktop/Web & Android):** Upgraded Desktop `OnboardingWizard` completion step with direct **Pair Android / Extension** and **Open What Next?** shortcuts (preserving all theme/palette/backdrop/glassmorphism controls in Step 1), and added a dismissible **Welcome to MLocker** Quick Setup card on Android `HomeScreen` (`TrackingPrefsStore.onboardingDismissed`). Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [4.8.0] — 2026-12-27 — *Notification & Release Alerts Polish*
 - **Shared Release Alerts Domain (TS + Kotlin):** Added `src/lib/domain/release-alerts.ts` and `ReleaseAlerts.kt` (`shared/fixtures/release-alerts-v48.json` verified identically in Vitest & JUnit) providing UTC-safe urgency buckets (`overdue`, `today`, `soon`, `upcoming`), overnight & same-day Quiet Hours suppression, snooze presets (`1d`, `3d`, `7d`), and dismissed-alert filtering.
 - **Desktop/Web Release Reminders Polish:** Upgraded `ReminderSettings` with Quiet Hours start/end selectors and snooze/dismiss reset, upgraded `ReleaseReminders` to check both `/api/up-next` and custom `/api/releases` reminders while honoring Quiet Hours/snoozes/dismissals, and added urgency badges plus `+1d`/`+3d`/Dismiss controls on `/discover`.

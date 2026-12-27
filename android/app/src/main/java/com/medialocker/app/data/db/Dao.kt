@@ -166,6 +166,9 @@ interface MLockerDao {
     @Query("SELECT * FROM sync_id_aliases WHERE entity = :entity AND aliasId = :aliasId LIMIT 1")
     suspend fun getAlias(entity: String, aliasId: String): SyncIdAliasEntity?
 
+    @Query("SELECT * FROM sync_id_aliases")
+    suspend fun getAllAliases(): List<SyncIdAliasEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAlias(alias: SyncIdAliasEntity)
 
@@ -184,6 +187,12 @@ interface MLockerDao {
 
     @Query("SELECT * FROM media_provider_refs")
     suspend fun getAllProviderRefsOnce(): List<MediaProviderRefEntity>
+
+    @Query("SELECT * FROM media_units")
+    suspend fun getAllUnitsOnce(): List<MediaUnitEntity>
+
+    @Query("SELECT * FROM media_events")
+    suspend fun getAllEventsOnce(): List<MediaEventEntity>
 
     @Query("SELECT * FROM media_units WHERE userMediaId = :mediaId")
     suspend fun getAllUnitsForMediaOnce(mediaId: String): List<MediaUnitEntity>

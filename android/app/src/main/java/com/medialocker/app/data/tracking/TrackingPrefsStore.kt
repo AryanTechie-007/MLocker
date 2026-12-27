@@ -91,6 +91,7 @@ data class TrackingSettingsState(
     val recommendationFeedback: List<RecommendationFeedbackEntry> = emptyList(),
     val releaseAlerts: List<LocalReleaseAlert> = emptyList(),
     val quietHours: QuietHoursConfig = QuietHoursConfig(),
+    val onboardingDismissed: Boolean = false,
 )
 
 /**
@@ -169,6 +170,7 @@ class TrackingPrefsStore(private val context: Context) {
             recommendationFeedback = feedback,
             releaseAlerts = alerts,
             quietHours = quietHours,
+            onboardingDismissed = prefs.getBoolean(KEY_ONBOARDING_DISMISSED, false),
         )
     }
 
@@ -426,6 +428,11 @@ class TrackingPrefsStore(private val context: Context) {
         _state.value = _state.value.copy(quietHours = safe)
     }
 
+    fun setOnboardingDismissed(dismissed: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_DISMISSED, dismissed).apply()
+        _state.value = _state.value.copy(onboardingDismissed = dismissed)
+    }
+
     private fun saveReleaseAlerts(list: List<LocalReleaseAlert>) {
         prefs.edit().putString(KEY_RELEASE_ALERTS, json.encodeToString(list)).apply()
         _state.value = _state.value.copy(releaseAlerts = list)
@@ -444,6 +451,7 @@ class TrackingPrefsStore(private val context: Context) {
         private const val KEY_DECISION_FEEDBACK = "decision_feedback"
         private const val KEY_RELEASE_ALERTS = "release_alerts"
         private const val KEY_QUIET_HOURS = "quiet_hours"
+        private const val KEY_ONBOARDING_DISMISSED = "onboarding_dismissed"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",
             "obsidian-blue",

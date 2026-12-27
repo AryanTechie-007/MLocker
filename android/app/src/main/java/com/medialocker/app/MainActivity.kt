@@ -331,6 +331,8 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onOpenSettings = { navController.navigate("settings") },
                     onGoToSearch = { navController.navigate(BottomTab.SEARCH.route) },
                     onStopSession = { sid -> viewModel.stopSession(sid) },
+                    showOnboarding = !trackingSettings.onboardingDismissed && allMedia.isEmpty(),
+                    onDismissOnboarding = { viewModel.dismissOnboarding() },
                 )
             }
             composable(BottomTab.LIBRARY.route) {

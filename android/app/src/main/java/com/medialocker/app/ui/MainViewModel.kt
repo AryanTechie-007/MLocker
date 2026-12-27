@@ -531,6 +531,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.trackingPrefs.setQuietHours(config)
     }
 
+    fun dismissOnboarding() {
+        app.trackingPrefs.setOnboardingDismissed(true)
+    }
+
     // --- v4.0 Title-Unit-Event History Flows & Actions ---
     fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =
         repository.observeProviderRefsForMedia(mediaId)

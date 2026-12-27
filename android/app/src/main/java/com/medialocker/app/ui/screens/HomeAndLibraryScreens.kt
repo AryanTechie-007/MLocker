@@ -120,6 +120,8 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onGoToSearch: () -> Unit,
     onStopSession: (String) -> Unit,
+    showOnboarding: Boolean = false,
+    onDismissOnboarding: () -> Unit = {},
 ) {
     val inProgress = remember(allMedia) {
         allMedia.filter { it.status == MediaStatus.IN_PROGRESS.wire }
@@ -155,6 +157,57 @@ fun HomeScreen(
                 onSyncClick = onSyncNow,
                 onOpenSettings = onOpenSettings,
             )
+        }
+
+        if (showOnboarding) {
+            item {
+                SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "WELCOME TO MLOCKER",
+                                color = MLockerColors.Accent,
+                                fontFamily = MonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            TextButton(onClick = onDismissOnboarding) {
+                                Text("Skip", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                            }
+                        }
+                        Text(
+                            "Your personal local-first archive. Add your first title, pair Desktop over Wi-Fi for live SyncProtocol v2 event sync, or customize themes & GIF/video backgrounds in Settings.",
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    onDismissOnboarding()
+                                    onGoToSearch()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Add First Title", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    onDismissOnboarding()
+                                    onOpenSettings()
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Pair / Themes", color = MLockerColors.TextMain, fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (activeSession != null) {

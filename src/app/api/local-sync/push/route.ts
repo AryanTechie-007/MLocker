@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getMobileSyncAuth } from "@/lib/device-auth";
 import { PushBodySchema } from "@/lib/domain/sync";
 import { applyBatch } from "@/lib/db/sync";
+import { applyHistoryBundle } from "@/lib/db/sync-history";
 import {
   internalErrorResponse,
   unauthorizedResponse,
@@ -28,6 +29,10 @@ export async function POST(req: Request) {
       "lan"
     );
 
+    const historyResults = parsed.data.historyBundle
+      ? await applyHistoryBundle(auth.userId, auth.deviceId, parsed.data.historyBundle)
+      : undefined;
+
     await prisma.syncPeerCursor.upsert({
       where: { deviceId: auth.deviceId },
       create: {
@@ -44,6 +49,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       results,
+      ...(historyResults ? { historyResults } : {}),
       serverTimeMs: Date.now(),
     });
   } catch (error) {

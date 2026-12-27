@@ -276,7 +276,10 @@ data class SyncDeltaEnvelope(
 )
 
 @Serializable
-data class PushBody(val changes: List<WireChange>)
+data class PushBody(
+    val changes: List<WireChange>,
+    val historyBundle: SyncHistoryBundle? = null,
+)
 
 @Serializable
 data class PushResultItem(
@@ -299,6 +302,7 @@ data class PullResponse(
     val cursor: Int,
     val more: Boolean,
     val serverTimeMs: Long = 0L,
+    val historyBundle: SyncHistoryBundle? = null,
 )
 
 @Serializable

@@ -17,6 +17,7 @@ import {
 } from "./validation";
 import { SESSION_CLOSE_REASONS, SESSION_SOURCE_TYPES } from "./session-engine";
 import { isValidSourceUrl } from "./source-domain";
+import { SyncHistoryBundleSchema } from "./sync-v2";
 
 export const SYNC_PROTOCOL_VERSION = 1 as const;
 export const DELTA_PACKET_FORMAT = "mlocker-delta" as const;
@@ -138,6 +139,7 @@ export type WireChange = z.infer<typeof WireChangeSchema>;
 
 export const PushBodySchema = z.object({
   changes: z.array(WireChangeSchema).max(MAX_PUSH_CHANGES),
+  historyBundle: SyncHistoryBundleSchema.optional(),
 });
 
 export const PullQuerySchema = z.object({
