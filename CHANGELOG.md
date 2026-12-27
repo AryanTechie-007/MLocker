@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.5.0] — 2026-12-27 — *Shareable Collections, Stats & Friend Comparisons*
+- **Portable `.mlcollection.json` & `.mlstats.json` (TS + Kotlin):** Extended `src/lib/domain/collection-export.ts` and added `ShareableExport.kt` (`shared/fixtures/shareable-v55.json` verified identically in Vitest & JUnit) with Zod-validated portable collection & stats snapshot exporters/parsers.
+- **Offline Friend Library Comparison:** Added `compareStatsSnapshots` / `ShareableExport.compareStats` computing overlap %, shared titles, **shared backlog picks** to watch/read together, and biggest rating splits — 100% local, zero mandatory cloud.
+- **Desktop/Web & Android UI:** Added `.json` portable export on `/collections`, `.mlstats.json` export & comparison panel on `/taste`, **Share `.mlcollection.json`** in Android `CollectionsScreen`, and **Share `.mlstats.json` Snapshot** in Android `ExploreScreen`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.4.0] — 2026-12-27 — *Advanced Smart Collections*
 - **AND / OR Rule Engine (TS + Kotlin):** Upgraded `src/lib/domain/smart-collections.ts` and added `SmartCollectionsEngine.kt` (`shared/fixtures/smart-collections-v54.json` verified identically in Vitest & JUnit) supporting `logicMode: "all" | "any"`, `minRepeatCount`, `hasProviderRef`, and `inactiveDaysMin` alongside existing category/status/genre/rating/year/favorite rules.
 - **Desktop/Web & Android Rule Builder:** Enriched `GET /api/smart-collections` with `repeatCount`, `hasProviderRef`, and `lastActivityAt`, upgraded `SmartCollectionsPanel` with live match preview + AND/OR toggle, and added a matching **Smart** tab in Android `CollectionsScreen` persisted in `TrackingPrefsStore`. Schema stays Desktop SQLite **v11** & Android Room **v2**.

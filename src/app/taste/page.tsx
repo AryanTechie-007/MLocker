@@ -6,6 +6,12 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
 import { useToast } from "@/components/Toast";
+import {
+  compareStatsSnapshots,
+  parsePortableStats,
+  type FriendStatsComparison,
+  type PortableStatsFile,
+} from "@/lib/domain/collection-export";
 import type { TasteCompatibilityResult, TasteProfileResult } from "@/lib/domain/taste-profile";
 import type { UserMediaItem } from "@/lib/types";
 import {
@@ -17,8 +23,10 @@ import {
 export default function TastePage() {
   const { showToast } = useToast();
   const [compat, setCompat] = useState<TasteCompatibilityResult | null>(null);
+  const [statsCompat, setStatsCompat] = useState<FriendStatsComparison | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const statsFileRef = useRef<HTMLInputElement>(null);
 
   const { data: tasteRes, loading } = useApi<{ profile: TasteProfileResult }>(
     (signal) => apiFetch("/api/taste-profile", { signal }),
@@ -87,6 +95,62 @@ export default function TastePage() {
     }
   };
 
+  const buildLocalStatsSnapshot = async (): Promise<PortableStatsFile> => {
+    const res = await apiFetch<{ items: UserMediaItem[] }>("/api/media");
+    const list = res.items ?? [];
+    const rated = list.filter((i) => typeof i.rating === "number" && i.rating > 0);
+    const avg = rated.length ? Math.round((rated.reduce((s, i) => s + (i.rating ?? 0), 0) / rated.length) * 10) / 10 : null;
+    return {
+      format: "mlocker-stats",
+      version: 1,
+      displayName: username || "MLocker User",
+      totalTitles: list.length,
+      completedCount: list.filter((i) => i.status === "completed").length,
+      averageRating: avg,
+      activeHours: 0,
+      topGenres: profile?.genreDna.slice(0, 5).map((g) => g.label) ?? [],
+      titles: list.map((i) => ({
+        title: i.title,
+        mediaType: i.mediaType,
+        status: i.status,
+        rating: i.rating ?? null,
+      })),
+    };
+  };
+
+  const handleExportStatsSnapshot = async () => {
+    try {
+      const snap = await buildLocalStatsSnapshot();
+      const blob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mlocker-stats.mlstats.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Saved .mlstats.json snapshot", "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Could not export stats snapshot"), "error");
+    }
+  };
+
+  const handleCompareStatsFile = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const friendSnap = parsePortableStats(text);
+      if (!friendSnap) throw new Error("Invalid .mlstats.json file");
+      const mySnap = await buildLocalStatsSnapshot();
+      const result = compareStatsSnapshots(mySnap, friendSnap);
+      setStatsCompat(result);
+      showToast(`Compared library snapshot with ${result.friendName}`, "success");
+    } catch (err) {
+      showToast(getErrorMessage(err, "Select a valid .mlstats.json file"), "error");
+    } finally {
+      if (statsFileRef.current) statsFileRef.current.value = "";
+    }
+  };
+
   return (
     <div className="page-shell">
       <PageHeader
@@ -110,10 +174,17 @@ export default function TastePage() {
               <a href="/api/taste-profile?download=1" className="btn-secondary btn-sm" style={{ textDecoration: "none" }}>
                 <Download size={14} /> Export .mltaste.json
               </a>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => void handleExportStatsSnapshot()}>
+                <Download size={14} /> Export .mlstats.json
+              </button>
               <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
-                <Upload size={14} /> Compare Friend File (.zip / .json)
+                <Upload size={14} /> Compare Taste
+              </button>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => statsFileRef.current?.click()}>
+                <Upload size={14} /> Compare .mlstats.json
               </button>
               <input ref={fileRef} type="file" accept=".zip,.json,.mltaste.json" style={{ display: "none" }} onChange={(e) => handleCompareFile(e.target.files?.[0] ?? null)} />
+              <input ref={statsFileRef} type="file" accept=".json,.mlstats.json" style={{ display: "none" }} onChange={(e) => handleCompareStatsFile(e.target.files?.[0] ?? null)} />
             </div>
           </div>
 
@@ -181,6 +252,27 @@ export default function TastePage() {
               </button>
             </div>
           </div>
+
+          {statsCompat && (
+            <div style={{ marginTop: "14px", padding: "14px", borderRadius: "8px", background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)" }}>
+              <div style={{ fontSize: "0.75rem", color: "var(--accent)", fontWeight: 700 }}>
+                SHARED LIBRARY SNAPSHOT WITH {statsCompat.friendName.toUpperCase()}
+              </div>
+              <div style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--text-main)", margin: "4px 0" }}>
+                {statsCompat.overlapPercent}% overlap · {statsCompat.sharedCount} shared title(s)
+              </div>
+              {statsCompat.sharedBacklogPicks.length > 0 && (
+                <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "4px" }}>
+                  Watch / read together (shared backlog): {statsCompat.sharedBacklogPicks.join(", ")}
+                </div>
+              )}
+              {statsCompat.ratingSplits.length > 0 && (
+                <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginTop: "4px" }}>
+                  Biggest rating splits: {statsCompat.ratingSplits.map((d) => `${d.title} (${d.yourRating} vs ${d.friendRating})`).join(" · ")}
+                </div>
+              )}
+            </div>
+          )}
 
           {compat && (
             <div style={{ marginTop: "18px", padding: "14px", borderRadius: "8px", background: "var(--bg-subtle)", border: "1px solid var(--accent-border)" }}>

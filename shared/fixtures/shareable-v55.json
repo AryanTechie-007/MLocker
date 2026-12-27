@@ -1,0 +1,41 @@
+{
+  "mine": {
+    "format": "mlocker-stats",
+    "version": 1,
+    "displayName": "Aryan",
+    "totalTitles": 4,
+    "completedCount": 2,
+    "averageRating": 8.5,
+    "activeHours": 32.5,
+    "topGenres": ["Sci-Fi", "Anime"],
+    "titles": [
+      { "title": "Dune", "mediaType": "movie", "status": "completed", "rating": 9.5 },
+      { "title": "Attack on Titan", "mediaType": "anime", "status": "completed", "rating": 9.0 },
+      { "title": "Blade Runner 2049", "mediaType": "movie", "status": "plan_to_consume", "rating": null },
+      { "title": "Hades", "mediaType": "game", "status": "in_progress", "rating": 7.0 }
+    ]
+  },
+  "friend": {
+    "format": "mlocker-stats",
+    "version": 1,
+    "displayName": "Maya",
+    "totalTitles": 4,
+    "completedCount": 2,
+    "averageRating": 8.0,
+    "activeHours": 28.0,
+    "topGenres": ["Sci-Fi", "Drama"],
+    "titles": [
+      { "title": "Dune", "mediaType": "movie", "status": "completed", "rating": 9.0 },
+      { "title": "Attack on Titan", "mediaType": "anime", "status": "completed", "rating": 6.5 },
+      { "title": "Blade Runner 2049", "mediaType": "movie", "status": "plan_to_consume", "rating": null },
+      { "title": "Interstellar", "mediaType": "movie", "status": "completed", "rating": 9.5 }
+    ]
+  },
+  "expected": {
+    "overlapPercent": 60,
+    "sharedCount": 3,
+    "sharedBacklogPicks": ["Blade Runner 2049"],
+    "topSplitTitle": "Attack on Titan",
+    "topSplitDiff": 2.5
+  }
+}

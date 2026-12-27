@@ -1,5 +1,6 @@
 package com.medialocker.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -170,6 +172,7 @@ private fun TasteTabContent(
                     Text(profile.archetypeName, color = MLockerColors.TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text(profile.archetypeDescription, color = MLockerColors.TextSecondary, fontSize = 13.sp)
 
+                    val ctx = LocalContext.current
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onExportTaste, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Download, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
@@ -181,6 +184,32 @@ private fun TasteTabContent(
                             Spacer(Modifier.width(6.dp))
                             Text("Compare Friend", color = MLockerColors.TextMain, fontSize = 12.sp)
                         }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val snap = PortableStatsFile(
+                                displayName = "Android Library",
+                                totalTitles = allMedia.size,
+                                completedCount = allMedia.count { it.status == MediaStatus.COMPLETED.wire },
+                                averageRating = profile.ratingAverage,
+                                activeHours = 0.0,
+                                topGenres = profile.genreDna.take(5).map { it.label },
+                                titles = allMedia.map {
+                                    PortableStatsTitle(it.title, it.mediaType, it.status, it.rating)
+                                },
+                            )
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_SUBJECT, "mlocker-stats.mlstats.json")
+                                putExtra(Intent.EXTRA_TEXT, ShareableExport.encodeStats(snap))
+                            }
+                            ctx.startActivity(Intent.createChooser(shareIntent, "Share Stats Snapshot"))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Share .mlstats.json Snapshot", color = MLockerColors.TextMain, fontSize = 12.sp)
                     }
 
                     HorizontalDivider(color = MLockerColors.BorderSubtle)

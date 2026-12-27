@@ -35,6 +35,7 @@ import { useApi } from "@/lib/use-api";
 import { downloadCollectionCardPng, type ShareCardFormat } from "@/lib/share-cards";
 import {
   exportCollectionHtml,
+  exportCollectionJson,
   exportCollectionMarkdown,
   slugifyCollectionName,
 } from "@/lib/domain/collection-export";
@@ -262,6 +263,26 @@ export default function CollectionsPage() {
     });
     downloadBlob(html, `${slugifyCollectionName(selectedCollection.name)}.html`, "text/html;charset=utf-8");
     showToast("Exported HTML list", "success");
+  };
+
+  const handleExportJson = () => {
+    if (!selectedCollection) return;
+    const items = (selectedCollection.items ?? []).map((ci, idx) => ({
+      order: idx + 1,
+      title: ci.userMedia.title,
+      mediaType: ci.userMedia.mediaType,
+      year: ci.userMedia.year,
+      rating: ci.userMedia.rating,
+      status: ci.userMedia.status,
+      overview: ci.userMedia.overview,
+    }));
+    const raw = exportCollectionJson({
+      name: selectedCollection.name,
+      description: selectedCollection.description,
+      items,
+    });
+    downloadBlob(raw, `${slugifyCollectionName(selectedCollection.name)}.mlcollection.json`, "application/json;charset=utf-8");
+    showToast("Exported portable .mlcollection.json", "success");
   };
 
   const handleExportPng = async (format: ShareCardFormat) => {
@@ -543,6 +564,14 @@ export default function CollectionsPage() {
                         title="Export as standalone HTML list"
                       >
                         <FileCode2 size={13} /> .html
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportJson}
+                        className="btn-secondary btn-sm"
+                        title="Export portable .mlcollection.json"
+                      >
+                        <FileCode2 size={13} /> .json
                       </button>
                     </>
                   )}

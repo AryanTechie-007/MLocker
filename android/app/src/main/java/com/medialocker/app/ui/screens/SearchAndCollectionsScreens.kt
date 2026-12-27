@@ -1,5 +1,6 @@
 package com.medialocker.app.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -16,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -25,8 +27,11 @@ import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.FranchiseEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.core.domain.PortableCollectionFile
+import com.medialocker.app.core.domain.PortableCollectionItem
 import com.medialocker.app.core.domain.SavedFranchise
 import com.medialocker.app.core.domain.SavedSmartCollectionRule
+import com.medialocker.app.core.domain.ShareableExport
 import com.medialocker.app.core.domain.SmartCollectionsEngine
 import com.medialocker.app.core.domain.SmartFilterableItem
 import com.medialocker.app.data.db.CollectionEntity
@@ -537,7 +542,34 @@ fun CollectionsScreen(
                                     Text(it, color = MLockerColors.TextSecondary, fontSize = 12.sp)
                                 }
                             }
+                            val ctx = LocalContext.current
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                IconButton(onClick = {
+                                    val payload = ShareableExport.encodeCollection(
+                                        PortableCollectionFile(
+                                            name = activeCollection.name,
+                                            description = activeCollection.description,
+                                            items = members.mapIndexed { idx, m ->
+                                                PortableCollectionItem(
+                                                    order = idx,
+                                                    title = m.title,
+                                                    mediaType = m.mediaType,
+                                                    year = m.year,
+                                                    rating = m.rating,
+                                                    status = m.status,
+                                                )
+                                            },
+                                        )
+                                    )
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/json"
+                                        putExtra(Intent.EXTRA_SUBJECT, "${activeCollection.name}.mlcollection.json")
+                                        putExtra(Intent.EXTRA_TEXT, payload)
+                                    }
+                                    ctx.startActivity(Intent.createChooser(shareIntent, "Share ${activeCollection.name}"))
+                                }) {
+                                    Icon(Icons.Default.Share, contentDescription = "Share collection", tint = MLockerColors.Accent)
+                                }
                                 IconButton(onClick = { showAddItemDialog = true }) {
                                     Icon(Icons.Default.PlaylistAdd, contentDescription = "Add title", tint = MLockerColors.Accent)
                                 }

@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Advanced Smart Collections`;
+const releaseTitle = `Media Locker ${tagName} — Shareable Collections, Stats & Friend Comparisons`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,9 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.4.0 (Advanced Smart Collections):",
-  "- **AND / OR Rule Engine (TS + Kotlin):** Extended `src/lib/domain/smart-collections.ts` and added `SmartCollectionsEngine.kt` (`shared/fixtures/smart-collections-v54.json`) supporting `logicMode: \"all\" | \"any\"`, `minRepeatCount`, `hasProviderRef`, and `inactiveDaysMin`.",
-  "- **Live Rule Builder UI:** Enriched `GET /api/smart-collections` counts, upgraded Desktop `SmartCollectionsPanel` with live match preview, and added a matching **Smart** tab in Android `CollectionsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.5.0 (Shareable Collections, Stats & Friend Comparisons):",
+  "- **Portable `.mlcollection.json` & `.mlstats.json` (TS + Kotlin):** Export and share collections & stats snapshots 100% offline with Zod-validated parsers (`shared/fixtures/shareable-v55.json`).",
+  "- **Offline Friend Comparisons:** Compare `.mlstats.json` snapshots locally for overlap %, shared titles, shared backlog picks to watch/read together, and biggest rating splits.",
+  "- **Desktop & Android UI:** Added `.json` export on `/collections`, `.mlstats.json` export & compare on `/taste`, and native share intents in Android `CollectionsScreen` & `ExploreScreen`. Completes **v4.1.0–v5.5.0** while staying Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",
