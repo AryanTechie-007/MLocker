@@ -502,6 +502,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Recommendation feedback reset")
     }
 
+    fun addReleaseAlert(title: String, scheduledAtMs: Long, notes: String? = null) {
+        app.trackingPrefs.addReleaseAlert(title, scheduledAtMs, notes)
+        showToast("Release alert saved")
+    }
+
+    fun removeReleaseAlert(id: String) {
+        app.trackingPrefs.removeReleaseAlert(id)
+        showToast("Release alert removed")
+    }
+
+    fun snoozeReleaseAlert(id: String, preset: String) {
+        app.trackingPrefs.snoozeReleaseAlert(id, preset)
+        showToast("Snoozed alert for $preset")
+    }
+
+    fun dismissReleaseAlert(id: String) {
+        app.trackingPrefs.dismissReleaseAlert(id)
+        showToast("Alert dismissed")
+    }
+
+    fun resetReleaseAlertFilters() {
+        app.trackingPrefs.resetReleaseAlertFilters()
+        showToast("Snoozed and dismissed alerts restored")
+    }
+
+    fun setQuietHours(config: com.medialocker.app.core.domain.QuietHoursConfig) {
+        app.trackingPrefs.setQuietHours(config)
+    }
+
     // --- v4.0 Title-Unit-Event History Flows & Actions ---
     fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =
         repository.observeProviderRefsForMedia(mediaId)

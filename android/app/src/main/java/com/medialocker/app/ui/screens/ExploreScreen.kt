@@ -22,8 +22,10 @@ import androidx.compose.ui.unit.sp
 import com.medialocker.app.core.domain.*
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.UserMediaEntity
+import com.medialocker.app.data.tracking.LocalReleaseAlert
 import com.medialocker.app.ui.theme.*
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -40,6 +42,14 @@ fun ExploreScreen(
     sealedSessions: List<ActivitySessionEntity>,
     comparison: TasteCompatibilityResult?,
     feedback: List<RecommendationFeedbackEntry> = emptyList(),
+    releaseAlerts: List<LocalReleaseAlert> = emptyList(),
+    quietHours: QuietHoursConfig = QuietHoursConfig(),
+    onAddReleaseAlert: (String, Long) -> Unit = { _, _ -> },
+    onRemoveReleaseAlert: (String) -> Unit = {},
+    onSnoozeReleaseAlert: (String, String) -> Unit = { _, _ -> },
+    onDismissReleaseAlert: (String) -> Unit = {},
+    onResetAlertFilters: () -> Unit = {},
+    onUpdateQuietHours: (QuietHoursConfig) -> Unit = {},
     onSaveFeedback: (String?, String, String, String, List<String>) -> Unit = { _, _, _, _, _ -> },
     onRemoveFeedback: (String) -> Unit = {},
     onClearFeedback: () -> Unit = {},
@@ -69,7 +79,7 @@ fun ExploreScreen(
             }
             Column {
                 Text("Explore", color = MLockerColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Taste · Discovery · Backlog · Timeline", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                Text("Taste Â· Discovery Â· Backlog Â· Timeline", color = MLockerColors.TextMuted, fontSize = 11.sp)
             }
         }
 
@@ -105,6 +115,14 @@ fun ExploreScreen(
             ExploreTab.DISCOVER -> DiscoverTabContent(
                 allMedia = allMedia,
                 feedback = feedback,
+                releaseAlerts = releaseAlerts,
+                quietHours = quietHours,
+                onAddReleaseAlert = onAddReleaseAlert,
+                onRemoveReleaseAlert = onRemoveReleaseAlert,
+                onSnoozeReleaseAlert = onSnoozeReleaseAlert,
+                onDismissReleaseAlert = onDismissReleaseAlert,
+                onResetAlertFilters = onResetAlertFilters,
+                onUpdateQuietHours = onUpdateQuietHours,
                 onSaveFeedback = onSaveFeedback,
                 onRemoveFeedback = onRemoveFeedback,
                 onClearFeedback = onClearFeedback,
@@ -143,7 +161,7 @@ private fun TasteTabContent(
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "MEDIA PERSONALITY · ${profile.totalTitles} TITLES",
+                        "MEDIA PERSONALITY Â· ${profile.totalTitles} TITLES",
                         color = MLockerColors.Accent,
                         fontFamily = MonoFamily,
                         fontSize = 11.sp,
@@ -166,10 +184,10 @@ private fun TasteTabContent(
                     }
 
                     HorizontalDivider(color = MLockerColors.BorderSubtle)
-                    val favLabel = profile.favouriteMedium?.let { MediaType.fromWire(it).label } ?: "—"
+                    val favLabel = profile.favouriteMedium?.let { MediaType.fromWire(it).label } ?: "â€”"
                     val avgText = profile.ratingAverage?.let { " (avg $it/10)" } ?: ""
                     Text(
-                        "Rating style: ${profile.ratingLabel}$avgText · Favourite medium: $favLabel",
+                        "Rating style: ${profile.ratingLabel}$avgText Â· Favourite medium: $favLabel",
                         color = MLockerColors.TextSecondary,
                         fontSize = 12.sp,
                     )
@@ -189,7 +207,7 @@ private fun TasteTabContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("VS ${comparison.friendName.uppercase(Locale.US)}", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 10.sp)
                                 Text(
-                                    "${comparison.scorePercent}% · ${comparison.label}",
+                                    "${comparison.scorePercent}% Â· ${comparison.label}",
                                     color = MLockerColors.TextMain,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
@@ -254,6 +272,14 @@ private fun TasteTabContent(
 private fun DiscoverTabContent(
     allMedia: List<UserMediaEntity>,
     feedback: List<RecommendationFeedbackEntry>,
+    releaseAlerts: List<LocalReleaseAlert>,
+    quietHours: QuietHoursConfig,
+    onAddReleaseAlert: (String, Long) -> Unit,
+    onRemoveReleaseAlert: (String) -> Unit,
+    onSnoozeReleaseAlert: (String, String) -> Unit,
+    onDismissReleaseAlert: (String) -> Unit,
+    onResetAlertFilters: () -> Unit,
+    onUpdateQuietHours: (QuietHoursConfig) -> Unit,
     onSaveFeedback: (String?, String, String, String, List<String>) -> Unit,
     onRemoveFeedback: (String) -> Unit,
     onClearFeedback: () -> Unit,
@@ -376,7 +402,7 @@ private fun DiscoverTabContent(
                                 if (summary.preferShorter) add("shorter bias")
                             }
                             Text(
-                                parts.joinToString(" · "),
+                                parts.joinToString(" Â· "),
                                 color = MLockerColors.TextSecondary,
                                 fontSize = 11.sp,
                                 modifier = Modifier.weight(1f),
@@ -447,6 +473,20 @@ private fun DiscoverTabContent(
 
         item {
             HorizontalDivider(color = MLockerColors.BorderSubtle)
+            ReleaseAlertsCard(
+                alerts = releaseAlerts,
+                quietHours = quietHours,
+                onAdd = onAddReleaseAlert,
+                onRemove = onRemoveReleaseAlert,
+                onSnooze = onSnoozeReleaseAlert,
+                onDismiss = onDismissReleaseAlert,
+                onResetFilters = onResetAlertFilters,
+                onUpdateQuietHours = onUpdateQuietHours,
+            )
+        }
+
+        item {
+            HorizontalDivider(color = MLockerColors.BorderSubtle)
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -458,7 +498,7 @@ private fun DiscoverTabContent(
                         Text("DISABLED", color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 10.sp)
                     }
                     Text(
-                        "MLocker Assistant is disabled until a local Ollama interface is connected (configure it on Desktop in Settings → Optional Ecosystem Features).",
+                        "MLocker Assistant is disabled until a local Ollama interface is connected (configure it on Desktop in Settings â†’ Optional Ecosystem Features).",
                         color = MLockerColors.TextSecondary,
                         fontSize = 12.sp,
                     )
@@ -467,7 +507,7 @@ private fun DiscoverTabContent(
                             value = "",
                             onValueChange = {},
                             enabled = false,
-                            label = { Text("Connect local Ollama to enable…") },
+                            label = { Text("Connect local Ollama to enableâ€¦") },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -513,7 +553,7 @@ private fun DiscoveryCard(
                     Text(rec.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
                     if (reasons.isNotEmpty()) {
                         Text(
-                            reasons.joinToString(" · "),
+                            reasons.joinToString(" Â· "),
                             color = MLockerColors.Accent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Medium,
@@ -522,7 +562,7 @@ private fun DiscoveryCard(
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(MediaType.fromWire(rec.mediaType).label, color = categoryColor(rec.mediaType), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                    val meta = rec.rating?.let { "★ $it" } ?: "~${rec.estimatedHours}h"
+                    val meta = rec.rating?.let { "â˜… $it" } ?: "~${rec.estimatedHours}h"
                     Text(meta, color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp)
                 }
             }
@@ -601,7 +641,7 @@ private fun BacklogTabContent(
                 val paceSub = if (overview.monthlyPaceHours > 0.0) "~${overview.monthlyPaceHours}h/mo tracked" else "Track sessions to forecast"
                 MetricTile(
                     "At Current Pace",
-                    overview.estimatedMonthsToClear?.let { "$it mo" } ?: "—",
+                    overview.estimatedMonthsToClear?.let { "$it mo" } ?: "â€”",
                     paceSub,
                     Modifier.weight(1f),
                 )
@@ -650,7 +690,7 @@ private fun BacklogTabContent(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(pick.title, color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                                    Text("${MediaType.fromWire(pick.mediaType).label} · ${pick.reason}", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                                    Text("${MediaType.fromWire(pick.mediaType).label} Â· ${pick.reason}", color = MLockerColors.TextSecondary, fontSize = 12.sp)
                                 }
                                 Button(
                                     onClick = { onOpenMedia(pick.id) },
@@ -667,7 +707,7 @@ private fun BacklogTabContent(
                             fontSize = 12.sp,
                         )
                     } else {
-                        Text("Your backlog is empty — nice work!", color = MLockerColors.TextMuted, fontSize = 12.sp)
+                        Text("Your backlog is empty â€” nice work!", color = MLockerColors.TextMuted, fontSize = 12.sp)
                     }
                 }
             }
@@ -787,8 +827,193 @@ private fun TimelineTabContent(
                         Icon(icon, contentDescription = null, tint = badgeColor, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(ev.headline, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            val sub = listOfNotNull(fmt.format(Date(ev.timestampMs)), ev.detail?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                            val sub = listOfNotNull(fmt.format(Date(ev.timestampMs)), ev.detail?.takeIf { it.isNotBlank() }).joinToString(" Â· ")
                             Text(sub, color = MLockerColors.TextMuted, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseAlertsCard(
+    alerts: List<LocalReleaseAlert>,
+    quietHours: QuietHoursConfig,
+    onAdd: (String, Long) -> Unit,
+    onRemove: (String) -> Unit,
+    onSnooze: (String, String) -> Unit,
+    onDismiss: (String) -> Unit,
+    onResetFilters: () -> Unit,
+    onUpdateQuietHours: (QuietHoursConfig) -> Unit,
+) {
+    var title by remember { mutableStateOf("") }
+    var daysOffset by remember { mutableIntStateOf(7) }
+    val nowMs = System.currentTimeMillis()
+    val localHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+    val dismissedIds = remember(alerts) { alerts.filter { it.dismissed }.map { it.id }.toSet() }
+    val snoozeMap = remember(alerts) {
+        alerts.mapNotNull { a -> a.snoozedUntilMs?.let { a.id to it } }.toMap()
+    }
+    val evaluated = remember(alerts, quietHours, nowMs, localHour) {
+        ReleaseAlerts.findDueReleases(
+            items = alerts.map { ReleaseAlertInput(it.id, it.title, it.scheduledAtMs, it.notes) },
+            nowMs = nowMs,
+            dismissedIds = dismissedIds,
+            snoozeMap = snoozeMap,
+            quietHours = quietHours,
+            localHour = localHour,
+        )
+    }
+    val hiddenCount = (alerts.size - evaluated.upcomingSorted.size).coerceAtLeast(0)
+    val dateFmt = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
+
+    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "RELEASE ALERTS & QUIET HOURS",
+                    color = MLockerColors.Accent,
+                    fontFamily = MonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (quietHours.enabled) {
+                    val startStr = quietHours.startHour.toString().padStart(2, '0')
+                    val endStr = quietHours.endHour.toString().padStart(2, '0')
+                    Text(
+                        "Quiet $startStr:00â€“$endStr:00",
+                        color = MLockerColors.TextMuted,
+                        fontFamily = MonoFamily,
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Quiet Hours", color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Suppress due release alerts overnight", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                }
+                Switch(
+                    checked = quietHours.enabled,
+                    onCheckedChange = { onUpdateQuietHours(quietHours.copy(enabled = it)) },
+                )
+            }
+
+            if (quietHours.enabled) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Start ${quietHours.startHour.toString().padStart(2, '0')}:00", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    OutlinedButton(onClick = { onUpdateQuietHours(quietHours.copy(startHour = (quietHours.startHour + 23) % 24)) }) {
+                        Text("-", fontSize = 12.sp)
+                    }
+                    OutlinedButton(onClick = { onUpdateQuietHours(quietHours.copy(startHour = (quietHours.startHour + 1) % 24)) }) {
+                        Text("+", fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Text("End ${quietHours.endHour.toString().padStart(2, '0')}:00", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    OutlinedButton(onClick = { onUpdateQuietHours(quietHours.copy(endHour = (quietHours.endHour + 1) % 24)) }) {
+                        Text("+", fontSize = 12.sp)
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MLockerColors.BorderSubtle)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Upcoming release title") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    enabled = title.trim().isNotEmpty(),
+                    onClick = {
+                        val scheduled = nowMs + daysOffset * ReleaseAlerts.DAY_MS
+                        onAdd(title.trim(), scheduled)
+                        title = ""
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Add alert", tint = MLockerColors.AccentContrast, modifier = Modifier.size(16.dp))
+                }
+            }
+
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (d in listOf(0, 1, 3, 7, 14, 30)) {
+                    FilterChip(
+                        selected = daysOffset == d,
+                        onClick = { daysOffset = d },
+                        label = { Text(if (d == 0) "Today" else "+${d}d", fontSize = 11.sp) },
+                    )
+                }
+            }
+
+            if (hiddenCount > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("$hiddenCount snoozed or dismissed", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                    TextButton(onClick = onResetFilters) {
+                        Text("Show All", color = MLockerColors.Accent, fontSize = 11.sp)
+                    }
+                }
+            }
+
+            if (evaluated.upcomingSorted.isEmpty()) {
+                Text(
+                    "No upcoming local release alerts scheduled yet.",
+                    color = MLockerColors.TextMuted,
+                    fontSize = 12.sp,
+                )
+            } else {
+                for (alert in evaluated.upcomingSorted) {
+                    val badgeColor = when (alert.urgency) {
+                        "overdue" -> MLockerColors.StatusProgress
+                        "today" -> MLockerColors.StatusCompleted
+                        "soon" -> MLockerColors.Accent
+                        else -> MLockerColors.TextMuted
+                    }
+                    SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(alert.title, color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "${ReleaseAlerts.urgencyLabel(alert.urgency, alert.daysAway)} Â· ${dateFmt.format(Date(alert.scheduledAtMs))}",
+                                    color = badgeColor,
+                                    fontFamily = MonoFamily,
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            TextButton(onClick = { onSnooze(alert.id, "1d") }) {
+                                Text("+1d", fontSize = 11.sp, color = MLockerColors.TextSecondary)
+                            }
+                            IconButton(onClick = { onDismiss(alert.id) }) {
+                                Icon(Icons.Default.NotificationsOff, contentDescription = "Dismiss alert", tint = MLockerColors.TextMuted, modifier = Modifier.size(16.dp))
+                            }
+                            IconButton(onClick = { onRemove(alert.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = MLockerColors.TextMuted, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }

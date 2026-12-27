@@ -6,8 +6,11 @@ import android.provider.OpenableColumns
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.DecisionEngine
 import com.medialocker.app.core.domain.MAX_BACKDROP_BYTES
+import com.medialocker.app.core.domain.QuietHoursConfig
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.core.domain.RecommendationFeedbackEntry
+import com.medialocker.app.core.domain.ReleaseAlerts
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,6 +68,16 @@ data class AppearancePrefs(
     )
 }
 
+@Serializable
+data class LocalReleaseAlert(
+    val id: String,
+    val title: String,
+    val scheduledAtMs: Long,
+    val notes: String? = null,
+    val snoozedUntilMs: Long? = null,
+    val dismissed: Boolean = false,
+)
+
 data class TrackingSettingsState(
     val readerIdleCutoffSeconds: Int = ReaderTrackingRules.DEFAULT_IDLE_CUTOFF_SECONDS,
     val keepScreenOnInReader: Boolean = true,
@@ -76,6 +89,8 @@ data class TrackingSettingsState(
     val appearance: AppearancePrefs = AppearancePrefs(),
     val approvedApps: List<ApprovedAppLink> = emptyList(),
     val recommendationFeedback: List<RecommendationFeedbackEntry> = emptyList(),
+    val releaseAlerts: List<LocalReleaseAlert> = emptyList(),
+    val quietHours: QuietHoursConfig = QuietHoursConfig(),
 )
 
 /**
@@ -132,6 +147,15 @@ class TrackingPrefsStore(private val context: Context) {
         val feedback = if (!feedbackJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<List<RecommendationFeedbackEntry>>(feedbackJson) }.getOrDefault(emptyList())
         } else emptyList()
+        val alertsJson = prefs.getString(KEY_RELEASE_ALERTS, null)
+        val alerts = if (!alertsJson.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<LocalReleaseAlert>>(alertsJson) }.getOrDefault(emptyList())
+        } else emptyList()
+        val quietJson = prefs.getString(KEY_QUIET_HOURS, null)
+        val quietHours = if (!quietJson.isNullOrBlank()) {
+            runCatching { ReleaseAlerts.sanitizeQuietHours(json.decodeFromString<QuietHoursConfig>(quietJson)) }
+                .getOrDefault(QuietHoursConfig())
+        } else QuietHoursConfig()
         return TrackingSettingsState(
             readerIdleCutoffSeconds = cutoff,
             keepScreenOnInReader = keepScreenOn,
@@ -143,6 +167,8 @@ class TrackingPrefsStore(private val context: Context) {
             appearance = appearance,
             approvedApps = apps,
             recommendationFeedback = feedback,
+            releaseAlerts = alerts,
+            quietHours = quietHours,
         )
     }
 
@@ -361,6 +387,50 @@ class TrackingPrefsStore(private val context: Context) {
         _state.value = _state.value.copy(recommendationFeedback = emptyList())
     }
 
+    fun addReleaseAlert(title: String, scheduledAtMs: Long, notes: String? = null) {
+        val clean = title.trim().take(200)
+        if (clean.isEmpty()) return
+        val alert = LocalReleaseAlert(
+            id = UUID.randomUUID().toString(),
+            title = clean,
+            scheduledAtMs = scheduledAtMs,
+            notes = notes?.trim()?.takeIf { it.isNotEmpty() }?.take(300),
+        )
+        val updated = (_state.value.releaseAlerts + alert).sortedBy { it.scheduledAtMs }.take(100)
+        saveReleaseAlerts(updated)
+    }
+
+    fun removeReleaseAlert(id: String) {
+        saveReleaseAlerts(_state.value.releaseAlerts.filterNot { it.id == id })
+    }
+
+    fun snoozeReleaseAlert(id: String, preset: String) {
+        val until = ReleaseAlerts.computeSnoozeUntil(System.currentTimeMillis(), preset)
+        val updated = _state.value.releaseAlerts.map { if (it.id == id) it.copy(snoozedUntilMs = until) else it }
+        saveReleaseAlerts(updated)
+    }
+
+    fun dismissReleaseAlert(id: String) {
+        val updated = _state.value.releaseAlerts.map { if (it.id == id) it.copy(dismissed = true) else it }
+        saveReleaseAlerts(updated)
+    }
+
+    fun resetReleaseAlertFilters() {
+        val updated = _state.value.releaseAlerts.map { it.copy(dismissed = false, snoozedUntilMs = null) }
+        saveReleaseAlerts(updated)
+    }
+
+    fun setQuietHours(config: QuietHoursConfig) {
+        val safe = ReleaseAlerts.sanitizeQuietHours(config)
+        prefs.edit().putString(KEY_QUIET_HOURS, json.encodeToString(safe)).apply()
+        _state.value = _state.value.copy(quietHours = safe)
+    }
+
+    private fun saveReleaseAlerts(list: List<LocalReleaseAlert>) {
+        prefs.edit().putString(KEY_RELEASE_ALERTS, json.encodeToString(list)).apply()
+        _state.value = _state.value.copy(releaseAlerts = list)
+    }
+
     companion object {
         private const val KEY_IDLE_CUTOFF = "reader_idle_cutoff_seconds"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_in_reader"
@@ -372,6 +442,8 @@ class TrackingPrefsStore(private val context: Context) {
         private const val KEY_APPEARANCE = "appearance_prefs"
         private const val KEY_APPROVED_APPS = "approved_usage_apps"
         private const val KEY_DECISION_FEEDBACK = "decision_feedback"
+        private const val KEY_RELEASE_ALERTS = "release_alerts"
+        private const val KEY_QUIET_HOURS = "quiet_hours"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",
             "obsidian-blue",

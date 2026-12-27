@@ -384,6 +384,14 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     sealedSessions = sealedSessions,
                     comparison = tasteComparison,
                     feedback = trackingSettings.recommendationFeedback,
+                    releaseAlerts = trackingSettings.releaseAlerts,
+                    quietHours = trackingSettings.quietHours,
+                    onAddReleaseAlert = { title, scheduledAtMs -> viewModel.addReleaseAlert(title, scheduledAtMs) },
+                    onRemoveReleaseAlert = { id -> viewModel.removeReleaseAlert(id) },
+                    onSnoozeReleaseAlert = { id, preset -> viewModel.snoozeReleaseAlert(id, preset) },
+                    onDismissReleaseAlert = { id -> viewModel.dismissReleaseAlert(id) },
+                    onResetAlertFilters = { viewModel.resetReleaseAlertFilters() },
+                    onUpdateQuietHours = { cfg -> viewModel.setQuietHours(cfg) },
                     onSaveFeedback = { id, title, mediaType, kind, genres ->
                         viewModel.saveDecisionFeedback(id, title, mediaType, kind, genres)
                     },

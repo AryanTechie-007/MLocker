@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Metadata Refresh Manager`;
+const releaseTitle = `Media Locker ${tagName} — Notification & Release Alerts Polish`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.7.0 (Metadata Refresh Manager):",
-  "- **Selective Metadata Refresh Engine (TS + Kotlin):** Supports `missing_only` and `overwrite_selected` across `posterUrl`, `year`, `genres`, and `overview` (verified against `shared/fixtures/metadata-refresh-v47.json`). Never touches ratings, reviews, progress, status, notes, favorites, or history.",
-  "- **Upgraded `/api/media/enrich`:** Optional `mediaId` (tenant-isolated single-title refresh), `mode`, `fields`, and `includeAll` while staying backwards-compatible with legacy callers.",
-  "- **Desktop/Web & Android UI:** `MetadataRefreshPanel` (progress bar + Stop/Cancel + field toggles) in Settings, plus matching **Metadata Refresh Manager** card in Android `SettingsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v4.8.0 (Notification & Release Alerts Polish):",
+  "- **Quiet Hours, Snooze & Urgency Engine (TS + Kotlin):** Added `src/lib/domain/release-alerts.ts` and `ReleaseAlerts.kt` (`shared/fixtures/release-alerts-v48.json` verified in Vitest & JUnit) with overnight/same-day Quiet Hours, UTC-safe urgency buckets (`overdue`, `today`, `soon`, `upcoming`), snooze presets (`1d`, `3d`, `7d`), and dismissed-alert filters.",
+  "- **Desktop/Web Alerts Polish:** Added Quiet Hours start/end window selectors and snooze/dismiss reset in Settings (`ReminderSettings`), custom `/api/releases` polling in `ReleaseReminders`, and urgency badges + `+1d`/`+3d`/Dismiss controls on **What Next?** (`/discover`).",
+  "- **Android Parity:** Added local `LocalReleaseAlert` + `QuietHoursConfig` persistence in `TrackingPrefsStore` and a **Release Alerts & Quiet Hours** card in `ExploreScreen` (Discover tab). Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

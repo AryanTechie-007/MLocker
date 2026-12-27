@@ -1,0 +1,82 @@
+{
+  "nowMs": 1798372800000,
+  "quietHoursCases": [
+    {
+      "name": "overnight active late night",
+      "config": { "enabled": true, "startHour": 22, "endHour": 7 },
+      "hour": 23,
+      "expected": true
+    },
+    {
+      "name": "overnight active early morning",
+      "config": { "enabled": true, "startHour": 22, "endHour": 7 },
+      "hour": 6,
+      "expected": true
+    },
+    {
+      "name": "overnight end boundary exclusive",
+      "config": { "enabled": true, "startHour": 22, "endHour": 7 },
+      "hour": 7,
+      "expected": false
+    },
+    {
+      "name": "overnight inactive midday",
+      "config": { "enabled": true, "startHour": 22, "endHour": 7 },
+      "hour": 14,
+      "expected": false
+    },
+    {
+      "name": "same-day span inside",
+      "config": { "enabled": true, "startHour": 13, "endHour": 17 },
+      "hour": 15,
+      "expected": true
+    },
+    {
+      "name": "same-day span outside",
+      "config": { "enabled": true, "startHour": 13, "endHour": 17 },
+      "hour": 17,
+      "expected": false
+    },
+    {
+      "name": "disabled always false",
+      "config": { "enabled": false, "startHour": 22, "endHour": 7 },
+      "hour": 23,
+      "expected": false
+    },
+    {
+      "name": "equal start and end returns false",
+      "config": { "enabled": true, "startHour": 9, "endHour": 9 },
+      "hour": 9,
+      "expected": false
+    }
+  ],
+  "urgencyCases": [
+    { "scheduledAtMs": 1798200000000, "expectedBucket": "overdue", "expectedDaysAway": -2 },
+    { "scheduledAtMs": 1798333200000, "expectedBucket": "today", "expectedDaysAway": 0 },
+    { "scheduledAtMs": 1798632000000, "expectedBucket": "soon", "expectedDaysAway": 3 },
+    { "scheduledAtMs": 1798977600000, "expectedBucket": "soon", "expectedDaysAway": 7 },
+    { "scheduledAtMs": 1799064000000, "expectedBucket": "upcoming", "expectedDaysAway": 8 }
+  ],
+  "snoozePresets": [
+    { "preset": "1d", "expectedMs": 1798459200000 },
+    { "preset": "3d", "expectedMs": 1798632000000 },
+    { "preset": "7d", "expectedMs": 1798977600000 }
+  ],
+  "sampleItems": [
+    { "id": "r-overdue", "title": "Severance S2 Finale", "scheduledAtMs": 1798200000000 },
+    { "id": "r-today", "title": "Dune: Messiah", "scheduledAtMs": 1798333200000 },
+    { "id": "r-snoozed", "title": "Hollow Knight Silksong", "scheduledAtMs": 1798333200000 },
+    { "id": "r-expired-snooze", "title": "Andor S2", "scheduledAtMs": 1798333200000 },
+    { "id": "r-dismissed", "title": "Dismissed OVA", "scheduledAtMs": 1798200000000 },
+    { "id": "r-soon", "title": "Chainsaw Man Vol 18", "scheduledAtMs": 1798632000000 },
+    { "id": "r-upcoming", "title": "Beyond the Spider-Verse", "scheduledAtMs": 1799582400000 }
+  ],
+  "dismissedIds": ["r-dismissed"],
+  "snoozeMap": {
+    "r-snoozed": 1798459200000,
+    "r-expired-snooze": 1798286400000
+  },
+  "expectedActiveIds": ["r-overdue", "r-expired-snooze", "r-today", "r-soon", "r-upcoming"],
+  "expectedDueIdsNoQuiet": ["r-overdue", "r-expired-snooze", "r-today"],
+  "expectedDueIdsInQuiet": []
+}

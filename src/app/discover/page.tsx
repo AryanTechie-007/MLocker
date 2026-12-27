@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  BellOff,
   Calendar,
   Clock,
   Compass,
   EyeOff,
   Film,
+  Moon,
   Plus,
   RotateCcw,
   Send,
@@ -18,6 +20,23 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { findDueReleases, urgencyLabel, type SnoozePreset } from "@/lib/domain/release-alerts";
+import {
+  clearAlertFilters,
+  dismissAlert,
+  readDismissedRaw,
+  readQuietHours,
+  readQuietHoursRaw,
+  readSnoozes,
+  readSnoozesRaw,
+  REMINDERS_EVENT,
+  snoozeAlert,
+} from "@/lib/release-reminders";
+
+function subscribeAlerts(onChange: () => void) {
+  window.addEventListener(REMINDERS_EVENT, onChange);
+  return () => window.removeEventListener(REMINDERS_EVENT, onChange);
+}
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
@@ -166,6 +185,44 @@ export default function DiscoverPage() {
     (signal) => apiFetch("/api/releases", { signal }),
     []
   );
+
+  const quietRaw = useSyncExternalStore(subscribeAlerts, readQuietHoursRaw, () => "");
+  const snoozesRaw = useSyncExternalStore(subscribeAlerts, readSnoozesRaw, () => "{}");
+  const dismissedRaw = useSyncExternalStore(subscribeAlerts, readDismissedRaw, () => "[]");
+
+  const evaluatedReleases = useMemo(() => {
+    const rawItems = (releasesData?.releases ?? []).map((r) => ({
+      id: r.id,
+      title: r.title,
+      scheduledAtMs: new Date(r.scheduledAt).getTime(),
+      notes: r.notes,
+    }));
+    const nowMs = Date.now();
+    const quiet = quietRaw ? readQuietHours() : { enabled: false, startHour: 22, endHour: 7 };
+    const snoozes = snoozesRaw ? readSnoozes(nowMs) : {};
+    let dismissed: string[] = [];
+    try {
+      const parsed = JSON.parse(dismissedRaw || "[]");
+      dismissed = Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
+    } catch {
+      dismissed = [];
+    }
+    return {
+      quiet,
+      result: findDueReleases(rawItems, nowMs, dismissed, snoozes, quiet, new Date(nowMs).getHours()),
+      hiddenCount: Math.max(0, rawItems.length - rawItems.filter((i) => !dismissed.includes(i.id) && !(snoozes[i.id] > nowMs)).length),
+    };
+  }, [releasesData, quietRaw, snoozesRaw, dismissedRaw]);
+
+  const handleSnooze = (id: string, preset: SnoozePreset) => {
+    snoozeAlert(id, preset);
+    showToast(`Snoozed alert for ${preset}`, "info");
+  };
+
+  const handleDismiss = (id: string) => {
+    dismissAlert(id);
+    showToast("Alert dismissed on this device", "info");
+  };
 
   const { data: assistantStatus } = useApi<AssistantStatus>(
     (signal) => apiFetch("/api/assistant", { signal }),
@@ -469,6 +526,14 @@ export default function DiscoverPage() {
           <h2 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "var(--text-main)" }}>
             Release Calendar &amp; Reminders
           </h2>
+          {evaluatedReleases.quiet.enabled && (
+            <span
+              className="badge badge-plan"
+              style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "0.7rem" }}
+            >
+              <Moon size={11} /> Quiet {String(evaluatedReleases.quiet.startHour).padStart(2, "0")}:00–{String(evaluatedReleases.quiet.endHour).padStart(2, "0")}:00
+            </span>
+          )}
         </div>
         <form onSubmit={addReleaseReminder} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <input
@@ -489,42 +554,93 @@ export default function DiscoverPage() {
             <Plus size={14} /> Remind Me
           </button>
         </form>
-        {(releasesData?.releases.length ?? 0) === 0 ? (
+        {evaluatedReleases.hiddenCount > 0 && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--text-muted)" }}>
+            <span>{evaluatedReleases.hiddenCount} snoozed or dismissed on this device</span>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => clearAlertFilters()}>
+              Show All
+            </button>
+          </div>
+        )}
+        {evaluatedReleases.result.upcomingSorted.length === 0 ? (
           <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--text-muted)" }}>
             No upcoming release alerts scheduled yet.
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            {releasesData?.releases.map((r) => (
-              <div
-                key={r.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "10px",
-                  padding: "8px 10px",
-                  borderRadius: "6px",
-                  background: "var(--bg-subtle)",
-                  fontSize: "0.82rem",
-                }}
-              >
-                <span style={{ color: "var(--text-main)", fontWeight: 500 }}>{r.title}</span>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "var(--accent)" }}>
-                    {new Date(r.scheduledAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => void deleteRelease(r.id)}
-                    aria-label={`Remove reminder for ${r.title}`}
-                    style={{ all: "unset", cursor: "pointer", color: "var(--text-muted)", display: "inline-flex" }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
+            {evaluatedReleases.result.upcomingSorted.map((r) => {
+              const badgeCls =
+                r.urgency === "overdue"
+                  ? "badge badge-dropped"
+                  : r.urgency === "today"
+                    ? "badge badge-completed"
+                    : r.urgency === "soon"
+                      ? "badge badge-watching"
+                      : "badge badge-plan";
+              return (
+                <div
+                  key={r.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: "10px",
+                    padding: "8px 10px",
+                    borderRadius: "6px",
+                    background: "var(--bg-subtle)",
+                    fontSize: "0.82rem",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+                    <span className={badgeCls} style={{ fontSize: "0.68rem", fontFamily: "var(--font-mono)" }}>
+                      {urgencyLabel(r.urgency, r.daysAway)}
+                    </span>
+                    <span style={{ color: "var(--text-main)", fontWeight: 500 }}>{r.title}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "var(--accent)", marginRight: "4px" }}>
+                      {new Date(r.scheduledAtMs).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      style={{ padding: "2px 6px", fontSize: "0.68rem" }}
+                      title="Snooze 1 day"
+                      onClick={() => handleSnooze(r.id, "1d")}
+                    >
+                      +1d
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      style={{ padding: "2px 6px", fontSize: "0.68rem" }}
+                      title="Snooze 3 days"
+                      onClick={() => handleSnooze(r.id, "3d")}
+                    >
+                      +3d
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDismiss(r.id)}
+                      aria-label={`Dismiss alert for ${r.title}`}
+                      title="Dismiss on this device"
+                      style={{ all: "unset", cursor: "pointer", color: "var(--text-muted)", display: "inline-flex", padding: "2px" }}
+                    >
+                      <BellOff size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteRelease(r.id)}
+                      aria-label={`Remove reminder for ${r.title}`}
+                      style={{ all: "unset", cursor: "pointer", color: "var(--text-muted)", display: "inline-flex", padding: "2px" }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

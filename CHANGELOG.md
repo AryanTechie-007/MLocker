@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.8.0] — 2026-12-27 — *Notification & Release Alerts Polish*
+- **Shared Release Alerts Domain (TS + Kotlin):** Added `src/lib/domain/release-alerts.ts` and `ReleaseAlerts.kt` (`shared/fixtures/release-alerts-v48.json` verified identically in Vitest & JUnit) providing UTC-safe urgency buckets (`overdue`, `today`, `soon`, `upcoming`), overnight & same-day Quiet Hours suppression, snooze presets (`1d`, `3d`, `7d`), and dismissed-alert filtering.
+- **Desktop/Web Release Reminders Polish:** Upgraded `ReminderSettings` with Quiet Hours start/end selectors and snooze/dismiss reset, upgraded `ReleaseReminders` to check both `/api/up-next` and custom `/api/releases` reminders while honoring Quiet Hours/snoozes/dismissals, and added urgency badges plus `+1d`/`+3d`/Dismiss controls on `/discover`.
+- **Android Local Release Alerts & Quiet Hours:** Added persisted `LocalReleaseAlert` and `QuietHoursConfig` in `TrackingPrefsStore` and a full **Release Alerts & Quiet Hours** card in `ExploreScreen` (Discover tab) with quick date chips, urgency tags, snooze/dismiss, and quiet-hours steppers. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [4.7.0] — 2026-12-27 — *Metadata Refresh Manager*
 - **Selective Metadata Refresh Engine (TS + Kotlin):** Added `src/lib/domain/metadata-refresh.ts` and `MetadataRefresh.kt` (`shared/fixtures/metadata-refresh-v47.json` verified in Vitest & JUnit) supporting `missing_only` and `overwrite_selected` across `posterUrl`, `year`, `genres`, and `overview` — never touching ratings, reviews, progress, status, notes, favorites, or history.
 - **Upgraded `/api/media/enrich`:** Added optional `mediaId` (tenant-isolated single-title refresh), `mode`, `fields`, and `includeAll` parameters while staying 100% backwards-compatible with legacy cover enrichment callers.
