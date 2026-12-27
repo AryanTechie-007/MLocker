@@ -736,16 +736,18 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
-- **M6.1** *(Done — v3.10.0)*: Database migrations and stabilization.
-- **M6.2**: Shared media model (`MediaUnit` / `MediaEvent` + multi-provider IDs) and cross-platform TS/Kotlin test fixtures.
-- **M6.3**: Unit-level tracking (seasons/episodes, chapters/volumes, book progress, game milestones).
+- **M6.1** *(Done — stable `v3.10.0`)*: Database migrations and stabilization.
+- **M6.2** *(Done — pre-release `v4.0.0-alpha.1`)*: Shared media model (`MediaUnit` / `MediaEvent` + multi-provider IDs) and cross-platform TS/Kotlin test fixtures (`shared/fixtures/media-history-v4.json`).
+- **M6.3** *(Next — `v4.0.0-alpha.2`)*: Unit-level tracking (seasons/episodes, chapters/volumes, book progress, game milestones).
 - **M6.4**: Activity events and repeat history (rewatches, rereads, replays, per-unit ratings/dates).
 - **M6.5**: Existing data migration (`ProgressLog`, `RatingHistory`, and cached counters).
 - **M6.6**: Event-based sync, backups, and cross-version compatibility.
 - **M6.7**: Media detail page overhaul (preserving full custom theme & glassmorphism controls).
 - **M6.8**: Dashboard, 6-section navigation, and Up Next overhaul (preserving full customization).
 - **M6.9**: Performance and regression testing across large libraries.
-- **M6.10**: Release candidate and upgrade validation (`v3.10.0` → `v4.0.0`).
+- **M6.10**: Release candidate and upgrade validation (`v3.10.0` → stable `v4.0.0`).
+
+> **Sequential Shipping Strategy:** M6.2–M6.9 publish as GitHub **pre-releases** (`prerelease: true`, e.g. `v4.0.0-alpha.1`, `alpha.2`, …). Both Desktop (`electron-updater`) and Android (`AndroidUpdateChecker` via `/releases/latest`) ignore pre-releases, so public users stay safely on **v3.10.0** (and `docs/index.html` stays pinned to `v3.10.0`) until **M6.10** ships stable **`v4.0.0`**.
 
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.

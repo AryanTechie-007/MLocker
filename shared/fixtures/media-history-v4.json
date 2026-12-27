@@ -1,0 +1,117 @@
+{
+  "fixtureVersion": 1,
+  "description": "Shared cross-platform test fixtures for MLocker v4.0 Title-Unit-Event architecture (validated by both Vitest TS and JUnit Kotlin).",
+  "providerRefCases": [
+    {
+      "name": "deduplicates case-insensitive provider IDs and preserves first primary",
+      "existing": [
+        { "provider": "AniList", "externalId": "16498", "isPrimary": true },
+        { "provider": "mal", "externalId": "16498", "isPrimary": false }
+      ],
+      "incoming": [
+        { "provider": "anilist", "externalId": " 16498 ", "isPrimary": false },
+        { "provider": "Kitsu", "externalId": "7442", "isPrimary": false }
+      ],
+      "expectedCount": 3,
+      "expectedPrimaryKey": "anilist:16498"
+    }
+  ],
+  "unitKeyCases": [
+    {
+      "mediaType": "anime",
+      "unitKind": "episode",
+      "number": 8,
+      "parentNumber": 3,
+      "expected": "anime:s3:episode:8"
+    },
+    {
+      "mediaType": "manga",
+      "unitKind": "chapter",
+      "number": 105,
+      "parentNumber": null,
+      "expected": "manga:chapter:105"
+    },
+    {
+      "mediaType": "book",
+      "unitKind": "chapter",
+      "number": 4,
+      "parentNumber": 1,
+      "expected": "novel:s1:chapter:4"
+    },
+    {
+      "mediaType": "game",
+      "unitKind": "milestone",
+      "number": 2,
+      "parentNumber": null,
+      "expected": "game:milestone:2"
+    }
+  ],
+  "historyCases": [
+    {
+      "name": "anime rewatch, per-unit rating revision, and tombstoned event",
+      "mediaType": "anime",
+      "units": [
+        { "id": "s1", "titleId": "aot", "kind": "season", "number": 1, "parentUnitId": null, "name": "Season 1" },
+        { "id": "e1", "titleId": "aot", "kind": "episode", "number": 1, "parentUnitId": "s1", "name": "To You, in 2000 Years" },
+        { "id": "e2", "titleId": "aot", "kind": "episode", "number": 2, "parentUnitId": "s1", "name": "That Day" },
+        { "id": "e3", "titleId": "aot", "kind": "episode", "number": 3, "parentUnitId": "s1", "name": "A Dim Light" },
+        { "id": "e4", "titleId": "aot", "kind": "episode", "number": 4, "parentUnitId": "s1", "name": "The Night of the Closing Ceremony" }
+      ],
+      "events": [
+        { "id": "ev-3", "titleId": "aot", "unitId": "e1", "type": "completed", "cycle": 2, "rating": null, "occurredAtMs": 3000, "originDeviceId": "dev-android", "deletedAtMs": null },
+        { "id": "ev-1", "titleId": "aot", "unitId": "e1", "type": "completed", "cycle": 1, "rating": null, "occurredAtMs": 1000, "originDeviceId": "dev-desktop", "deletedAtMs": null },
+        { "id": "ev-2", "titleId": "aot", "unitId": "e2", "type": "completed", "cycle": 1, "rating": null, "occurredAtMs": 2000, "originDeviceId": "dev-desktop", "deletedAtMs": null },
+        { "id": "ev-4", "titleId": "aot", "unitId": "e2", "type": "rated", "cycle": 1, "rating": 9.5, "occurredAtMs": 2100, "originDeviceId": "dev-desktop", "deletedAtMs": null },
+        { "id": "ev-5", "titleId": "aot", "unitId": "e2", "type": "rated", "cycle": 1, "rating": 9.0, "occurredAtMs": 4000, "originDeviceId": "dev-android", "deletedAtMs": null },
+        { "id": "ev-6", "titleId": "aot", "unitId": "e1", "type": "rated", "cycle": 2, "rating": 10.0, "occurredAtMs": 4100, "originDeviceId": "dev-android", "deletedAtMs": null },
+        { "id": "ev-7", "titleId": "aot", "unitId": "e3", "type": "completed", "cycle": 1, "rating": null, "occurredAtMs": 4200, "originDeviceId": "dev-desktop", "deletedAtMs": 4500 }
+      ],
+      "expected": {
+        "trackableUnitCount": 4,
+        "completedUniqueCount": 2,
+        "totalCompletionEvents": 3,
+        "repeatCount": 1,
+        "latestCycle": 2,
+        "lastActivityAtMs": 4100,
+        "completionPercent": 50,
+        "averageUnitRating": 9.5,
+        "unitRatings": {
+          "e1": 10.0,
+          "e2": 9.0
+        },
+        "cachedWatchedEpisodes": 2,
+        "cachedTotalEpisodes": 4,
+        "cachedReadChapters": null,
+        "cachedTotalChapters": null
+      }
+    },
+    {
+      "name": "uncomplete event removes unique completion cleanly while preserving history",
+      "mediaType": "manga",
+      "units": [
+        { "id": "c1", "titleId": "berserk", "kind": "chapter", "number": 1, "parentUnitId": null, "name": "Chapter 1" },
+        { "id": "c2", "titleId": "berserk", "kind": "chapter", "number": 2, "parentUnitId": null, "name": "Chapter 2" }
+      ],
+      "events": [
+        { "id": "m-1", "titleId": "berserk", "unitId": "c1", "type": "completed", "cycle": 1, "rating": null, "occurredAtMs": 1000, "originDeviceId": "dev-a", "deletedAtMs": null },
+        { "id": "m-2", "titleId": "berserk", "unitId": "c2", "type": "completed", "cycle": 1, "rating": null, "occurredAtMs": 1500, "originDeviceId": "dev-a", "deletedAtMs": null },
+        { "id": "m-3", "titleId": "berserk", "unitId": "c2", "type": "uncompleted", "cycle": 1, "rating": null, "occurredAtMs": 2000, "originDeviceId": "dev-b", "deletedAtMs": null }
+      ],
+      "expected": {
+        "trackableUnitCount": 2,
+        "completedUniqueCount": 1,
+        "totalCompletionEvents": 2,
+        "repeatCount": 0,
+        "latestCycle": 1,
+        "lastActivityAtMs": 2000,
+        "completionPercent": 50,
+        "averageUnitRating": null,
+        "unitRatings": {},
+        "cachedWatchedEpisodes": null,
+        "cachedTotalEpisodes": null,
+        "cachedReadChapters": 1,
+        "cachedTotalChapters": 2
+      }
+    }
+  ]
+}

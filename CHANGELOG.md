@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.0.0-alpha.1] — 2026-12-27 *(Pre-release — Milestone 6.2)*
+- **Shared Title–Unit–Event Media History Model (TS + Kotlin):** Added pure-domain `src/lib/domain/media-history.ts` and `MediaHistoryModel.kt` defining `MediaProviderRef`, `MediaUnit`, `MediaEvent` (preserving existing `ActivityEvent` pulse auditing and cached counters on `UserMedia`), deterministic multi-provider deduplication, cross-device unit keys, rewatch/reread/replay tracking, per-unit rating revision history, tombstone-safe replay, and counter projections.
+- **Shared Cross-Platform Test Fixtures:** Added `shared/fixtures/media-history-v4.json`, verified identically by Vitest (`tests/unit/media-history.test.ts`) and JUnit (`MediaHistoryModelTest.kt`).
+- **Sequential Pre-release Shipping:** Updated extension packers (valid MV3 base versions with prerelease zip filenames) and `scripts/publish-release.mjs` (`prerelease: true`, `alpha.yml` support) so M6.2–M6.9 ship sequentially without triggering production **v3.10.0** auto-updaters.
+
 ## [3.10.0] — 2026-12-27
 - **Milestone 6.1 — Stabilization & Migration Readiness (Pre-v4.0 Foundation):**
   - **Android Room Migrations & Schema Export:** Enabled `exportSchema = true` in `MLockerDatabase`, configured KSP `room.schemaLocation` (`android/app/schemas/`), added an explicit `ALL_MIGRATIONS` registry (no `fallbackToDestructiveMigration()`), and verified & uploaded exported Room schema JSONs in GitHub Actions CI.

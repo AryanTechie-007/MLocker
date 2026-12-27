@@ -6,6 +6,8 @@ const repo = "AryanTechie-007/MLocker";
 const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
+const isPrerelease = version.includes("-");
+const releaseTitle = `Media Locker ${tagName} — Shared Media History Model (M6.2 Pre-release)`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -30,15 +32,19 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Stabilization & Migration Readiness (M6.1)`,
+  `## ${releaseTitle}`,
+  ...(isPrerelease
+    ? [
+        "",
+        "> **Pre-release (`prerelease: true`):** Published for sequential milestone testing. Production **v3.10.0** Desktop & Android auto-updaters ignore this build until **v4.0.0** (M6.10).",
+      ]
+    : []),
   "",
-  "### Highlights in v3.10.0:",
-  "- **Android Room Schema Export & Migrations:** Enabled `exportSchema = true` with KSP `room.schemaLocation` (`android/app/schemas/`), added an explicit `ALL_MIGRATIONS` registry (never destructive fallback), and verified/uploaded exported schema JSONs in CI.",
-  "- **Desktop Upgrade Verification:** Added `migrations-v10.test.ts` covering full seeded `v1 → v10` upgrades with FK integrity and safe downgrade refusal, plus exported `PROGRESS_LOG_MIGRATION_SQL` / checksum from `electron/database/migrations.js`.",
-  "- **Security Dependency Fixes:** Upgraded `next` & `eslint-config-next` (`16.3.4` → `16.5.3`) and `fflate` (`0.8.2` → `0.8.4`) to patch critical/moderate production advisories.",
-  "- **Library Pagination & Performance:** Added backwards-compatible `offset` / `includeTotal` pagination on `GET /api/media` and incremental 48-card paging (**Show more** / **Show all**) on the Library page for large collections.",
-  "- **Smarter Local AI Assistant Context:** Replaced blind `.slice(0, 80)` in `POST /api/assistant` with relevance scoring (`selectRelevantAssistantContext`) across titles, genres, tags, status, progress, favorites, and duration hints.",
-  "- **Docs & Roadmap:** Updated `docs/privacy.html`, refreshed `AGENTS.md`, and recorded the `v3.10.0 → v5.0` roadmap in `implementation-plan.md` (with full custom themes, GIF/video backgrounds, and glassmorphism preserved).",
+  "### Highlights in v4.0.0-alpha.1 (M6.2):",
+  "- **Shared Title–Unit–Event Contract:** Added canonical pure-domain models in TypeScript (`src/lib/domain/media-history.ts`) and Kotlin (`MediaHistoryModel.kt`) — zero framework imports, keeping cached progress counters as fast projections derived from event history (and leaving `ActivityEvent` pulse auditing intact).",
+  "- **Multi-Provider References & Unit Natural Keys:** Deterministic case-insensitive provider ID merging (`mergeProviderRefs`) and cross-device unit keys (`makeDefaultUnitKey`, e.g. `anime:s3:episode:8`, `manga:chapter:105`, `game:milestone:2`).",
+  "- **Cross-Platform Shared Fixture Tests:** Added `shared/fixtures/media-history-v4.json`, verified identically by both Vitest (`media-history.test.ts`) and JUnit (`MediaHistoryModelTest.kt`) covering rewatches, per-unit rating revisions, tombstoned events, and uncompleted events.",
+  "- **Sequential Pre-release Pipeline:** Updated extension packers and release publisher to support semver prereleases safely without breaking MV3 numeric versions or triggering production auto-updaters.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -94,24 +100,25 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Stabilization & Migration Readiness (M6.1)`,
+        name: releaseTitle,
         body: releaseNotes,
+        prerelease: isPrerelease,
       }),
     });
     if (!patchRes.ok) throw new Error(await patchRes.text());
     release = await patchRes.json();
   } else {
-    console.log(`Creating release ${tagName}...`);
+    console.log(`Creating release ${tagName} (prerelease=${isPrerelease})...`);
     const createRes = await fetch(`https://api.github.com/repos/${repo}/releases`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Stabilization & Migration Readiness (M6.1)`,
+        name: releaseTitle,
         body: releaseNotes,
         draft: false,
-        prerelease: false,
+        prerelease: isPrerelease,
       }),
     });
     if (!createRes.ok) throw new Error(await createRes.text());
@@ -119,9 +126,12 @@ async function main() {
     console.log(`Created release: ${release.html_url}`);
   }
 
+  const channelYml = isPrerelease && fs.existsSync(path.resolve("dist", "alpha.yml"))
+    ? "alpha.yml"
+    : "latest.yml";
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Setup-${version}.exe`), `Media-Locker-Setup-${version}.exe`, "application/octet-stream");
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Setup-${version}.exe.blockmap`), `Media-Locker-Setup-${version}.exe.blockmap`, "application/octet-stream");
-  await uploadAsset(release, path.resolve("dist", "latest.yml"), "latest.yml", "text/yaml");
+  await uploadAsset(release, path.resolve("dist", channelYml), channelYml, "text/yaml");
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Android-${version}.apk`), `Media-Locker-Android-${version}.apk`, "application/vnd.android.package-archive");
   await uploadAsset(release, path.resolve("dist", `media-locker-extension-${version}.zip`), `media-locker-extension-${version}.zip`, "application/zip");
   await uploadAsset(release, path.resolve("dist", `media-locker-extension-firefox-${version}.zip`), `media-locker-extension-firefox-${version}.zip`, "application/zip");
