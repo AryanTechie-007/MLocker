@@ -23,6 +23,30 @@ import {
 } from "../domain/data-export";
 import { extractNormalizedDomain } from "../domain/source-domain";
 import { TrackingPreferencesSchema } from "../domain/validation";
+import {
+  MAX_PREVIEW_CONFLICTS,
+  MAX_PREVIEW_NEW_ITEMS,
+  computeConflictDiffFields,
+  formatProgressLabel,
+  pickConflictAction,
+  resolveConflictingMedia,
+  type ImportComparableMedia,
+  type ImportConflictItem,
+  type ImportConflictStrategy,
+  type ImportItemAction,
+  type ImportNewItemPreview,
+} from "../domain/import-conflicts";
+
+function parseStringListSafe(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.map((v) => String(v)).filter(Boolean);
+  } catch {
+    return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
 
 type Db = Pick<
   PrismaClient,
@@ -191,7 +215,9 @@ export async function buildExportFiles(
 export interface ImportSummary {
   dryRun: boolean;
   mediaAdded: number;
+  mediaUpdated: number;
   mediaAlreadyPresent: number;
+  mediaSkippedByUser: number;
   sourcesAdded: number;
   collectionsAdded: number;
   collectionItemsAdded: number;
@@ -202,6 +228,10 @@ export interface ImportSummary {
   problems: string[];
   /** A few titles that will be / were added, for the preview. */
   sampleTitles: string[];
+  conflicts: ImportConflictItem[];
+  conflictsTruncated: number;
+  newItems: ImportNewItemPreview[];
+  newItemsTruncated: number;
 }
 
 class DryRunRollback extends Error {
@@ -210,24 +240,36 @@ class DryRunRollback extends Error {
   }
 }
 
+export interface ImportOptions {
+  dryRun?: boolean;
+  defaultConflict?: ImportConflictStrategy;
+  resolutions?: Record<string, ImportItemAction>;
+}
+
 /**
  * Merges a validated import into the user's library inside one transaction.
- * Existing items are never modified or deleted. With dryRun, all writes are
- * performed and then rolled back, so the preview counts are exact.
+ * By default existing items are left untouched ("skip"). Callers may supply
+ * `defaultConflict` ("skip" | "merge" | "overwrite") and per-ref `resolutions`
+ * overrides. With dryRun, all writes are performed and then rolled back, so
+ * preview counts and diffs are exact.
  */
 export async function importUserData(
   db: Db,
   userId: string,
   data: ParsedImport,
-  options: { dryRun?: boolean } = {}
+  options: ImportOptions = {}
 ): Promise<ImportSummary> {
   const dryRun = options.dryRun === true;
+  const defaultConflict: ImportConflictStrategy = options.defaultConflict ?? "skip";
+  const resolutions: Record<string, ImportItemAction> = options.resolutions ?? {};
 
   const run = async (tx: Db): Promise<ImportSummary> => {
     const summary: ImportSummary = {
       dryRun,
       mediaAdded: 0,
+      mediaUpdated: 0,
       mediaAlreadyPresent: 0,
+      mediaSkippedByUser: 0,
       sourcesAdded: 0,
       collectionsAdded: 0,
       collectionItemsAdded: 0,
@@ -237,18 +279,60 @@ export async function importUserData(
       skippedRecords: data.skippedRecords,
       problems: [...data.problems],
       sampleTitles: [],
+      conflicts: [],
+      conflictsTruncated: 0,
+      newItems: [],
+      newItemsTruncated: 0,
     };
 
     // --- Library items -----------------------------------------------------
     const existing = await tx.userMedia.findMany({
       where: { userId },
-      select: { id: true, mediaType: true, externalId: true, title: true, year: true },
+      select: {
+        id: true,
+        mediaType: true,
+        externalId: true,
+        title: true,
+        year: true,
+        status: true,
+        rating: true,
+        review: true,
+        isFavorite: true,
+        posterUrl: true,
+        overview: true,
+        genres: true,
+        tags: true,
+        totalEpisodes: true,
+        watchedEpisodes: true,
+        totalChapters: true,
+        readChapters: true,
+        hoursPlayed: true,
+      },
     });
+    const existingById = new Map<string, ImportComparableMedia>();
     const byExternal = new Map<string, string>();
     const byTitle = new Map<string, string>();
     /** type + title regardless of year, for records that don't know the year. */
     const byTitleAnyYear = new Map<string, string>();
     for (const m of existing) {
+      existingById.set(m.id, {
+        title: m.title,
+        mediaType: m.mediaType,
+        year: m.year,
+        status: m.status,
+        rating: m.rating,
+        review: m.review,
+        isFavorite: m.isFavorite,
+        posterUrl: m.posterUrl,
+        overview: m.overview,
+        genres: parseStringListSafe(m.genres),
+        tags: parseStringListSafe(m.tags),
+        totalEpisodes: m.totalEpisodes,
+        watchedEpisodes: m.watchedEpisodes ?? 0,
+        totalChapters: m.totalChapters,
+        readChapters: m.readChapters ?? 0,
+        hoursPlayed: m.hoursPlayed ?? 0,
+      });
       if (m.externalId) byExternal.set(mediaMatchKey(m), m.id);
       byTitle.set(
         mediaMatchKey({ mediaType: m.mediaType, externalId: null, title: m.title, year: m.year }),
@@ -274,9 +358,88 @@ export async function importUserData(
         // a record with a year also matches a library title saved without one.
         (item.year === null ? byTitleAnyYear.get(noYearKey) : byTitle.get(noYearKey));
 
+      const incomingComp: ImportComparableMedia = {
+        title: item.title,
+        mediaType: item.mediaType,
+        year: item.year,
+        status: item.status,
+        rating: item.rating,
+        review: item.review,
+        isFavorite: item.isFavorite,
+        posterUrl: item.posterUrl,
+        overview: item.overview,
+        genres: item.genres,
+        tags: item.tags,
+        totalEpisodes: item.totalEpisodes,
+        watchedEpisodes: item.watchedEpisodes ?? 0,
+        totalChapters: item.totalChapters,
+        readChapters: item.readChapters ?? 0,
+        hoursPlayed: item.hoursPlayed ?? 0,
+      };
+
       if (mediaId) {
         summary.mediaAlreadyPresent += 1;
+        const existingComp = existingById.get(mediaId);
+        if (existingComp) {
+          const diffFields = computeConflictDiffFields(existingComp, incomingComp);
+          if (diffFields.length > 0) {
+            if (summary.conflicts.length < MAX_PREVIEW_CONFLICTS) {
+              summary.conflicts.push({
+                ref: item.ref,
+                title: item.title,
+                mediaType: item.mediaType,
+                existingId: mediaId,
+                existingTitle: existingComp.title,
+                existingYear: existingComp.year,
+                existingStatus: existingComp.status,
+                existingRating: existingComp.rating,
+                existingProgress: formatProgressLabel(existingComp),
+                incomingYear: incomingComp.year,
+                incomingStatus: incomingComp.status,
+                incomingRating: incomingComp.rating,
+                incomingProgress: formatProgressLabel(incomingComp),
+                diffFields,
+              });
+            } else {
+              summary.conflictsTruncated += 1;
+            }
+
+            const action = pickConflictAction(item.ref, resolutions, defaultConflict);
+            if (action === "skip") {
+              if (resolutions[item.ref] === "skip") summary.mediaSkippedByUser += 1;
+            } else {
+              const resolved = resolveConflictingMedia(existingComp, incomingComp, action);
+              if (resolved) {
+                await tx.userMedia.updateMany({
+                  where: { id: mediaId, userId },
+                  data: {
+                    year: resolved.year,
+                    status: resolved.status,
+                    rating: resolved.rating,
+                    review: resolved.review,
+                    isFavorite: resolved.isFavorite,
+                    posterUrl: resolved.posterUrl,
+                    overview: resolved.overview,
+                    genres: serializeStringList(resolved.genres),
+                    tags: serializeStringList(resolved.tags),
+                    totalEpisodes: resolved.totalEpisodes,
+                    watchedEpisodes: resolved.watchedEpisodes,
+                    totalChapters: resolved.totalChapters,
+                    readChapters: resolved.readChapters,
+                    hoursPlayed: resolved.hoursPlayed,
+                  },
+                });
+                existingById.set(mediaId, resolved);
+                summary.mediaUpdated += 1;
+              }
+            }
+          }
+        }
       } else {
+        if (resolutions[item.ref] === "skip") {
+          summary.mediaSkippedByUser += 1;
+          continue;
+        }
         const created = await tx.userMedia.create({
           data: {
             userId,
@@ -305,8 +468,21 @@ export async function importUserData(
           select: { id: true },
         });
         mediaId = created.id;
+        existingById.set(mediaId, incomingComp);
         summary.mediaAdded += 1;
         if (summary.sampleTitles.length < 8) summary.sampleTitles.push(item.title);
+        if (summary.newItems.length < MAX_PREVIEW_NEW_ITEMS) {
+          summary.newItems.push({
+            ref: item.ref,
+            title: item.title,
+            mediaType: item.mediaType,
+            year: item.year,
+            status: item.status,
+            rating: item.rating,
+          });
+        } else {
+          summary.newItemsTruncated += 1;
+        }
         if (extKey) byExternal.set(extKey, mediaId);
         byTitle.set(titleKey, mediaId);
         if (!byTitleAnyYear.has(noYearKey)) byTitleAnyYear.set(noYearKey, mediaId);

@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — The Decision Engine`;
+const releaseTitle = `Media Locker ${tagName} — Import Preview & Conflict Resolution UI`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.1.0 (The Decision Engine):",
-  "- **Unified \"What Next?\" Decision Engine (Desktop/Web & Android):** Mood presets (`Cozy`, `Adrenaline`, `Cerebral`, `Epic`, `Dark`, `Uplifting`, `Atmospheric`, `Quick Win`), available-time budgets (`Any` through `≤ 12h`), global **Prefer Shorter** toggle, transparent explanation tags, and shared pure-domain TS/Kotlin ranking verified against `shared/fixtures/decision-engine-v41.json`.",
-  "- **Recommendation Feedback Loop:** `More like this`, `Not in mood` (7-day auto-expiring snooze), `Already seen elsewhere`, and `Not interested` controls with live summary counts and one-click Reset. Zero DB migration required — stays Desktop SQLite **v11** and Android Room **v2**.",
-  "- **Release Calendar & Reminders + Action-First Dashboard:** Tenant-isolated `GET`/`POST`/`DELETE /api/releases` backed by `PlannedEntry` (`kind: \"release\"`), integrated on the **What Next?** page alongside the gated loopback Ollama assistant, plus a **What Next?** action button in the Dashboard header.",
+  "### Highlights in v4.2.0 (Import Preview & Conflict Resolution UI):",
+  "- **Interactive Import Preview & Conflict Resolution (Desktop/Web & Android):** Dry-run previews now show side-by-side **Now vs. File** conflict diffs (`year`, `status`, `rating`, `review`, `favorite`, `progress`, `genres`, `tags`, `poster`), bulk conflict strategies (`Keep existing / Skip`, `Smart merge`, `Overwrite existing`), per-row action overrides, and checkable **New titles** selection before anything is written.",
+  "- **Shared Pure-Domain Merge Rules (TS + Kotlin):** `src/lib/domain/import-conflicts.ts` and `ImportConflicts.kt`, verified identically against `shared/fixtures/import-conflicts-v42.json`. Smart merge preserves higher progress, unions genres/tags, keeps favorites, and promotes status without erasing existing metadata.",
+  "- **Backwards-Compatible Multipart Import API:** `POST /api/data/import` accepts both raw binary bytes and `multipart/form-data` (`file`, `defaultConflict`, Zod-validated `resolutions` map) with tenant-isolated `userId`-scoped updates. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, Frost/Tint/Saturation/Surface wash sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

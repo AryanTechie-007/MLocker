@@ -5,12 +5,20 @@ import { FileArchive, Upload } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useToast } from "@/components/Toast";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
+import type {
+  ImportConflictItem,
+  ImportConflictStrategy,
+  ImportItemAction,
+  ImportNewItemPreview,
+} from "@/lib/domain/import-conflicts";
 
 /** Mirrors ImportSummary in src/lib/db/data-transfer.ts (the API response shape). */
 export interface ImportSummary {
   dryRun: boolean;
   mediaAdded: number;
+  mediaUpdated?: number;
   mediaAlreadyPresent: number;
+  mediaSkippedByUser?: number;
   sourcesAdded: number;
   collectionsAdded: number;
   collectionItemsAdded: number;
@@ -20,6 +28,10 @@ export interface ImportSummary {
   skippedRecords: number;
   problems: string[];
   sampleTitles: string[];
+  conflicts?: ImportConflictItem[];
+  conflictsTruncated?: number;
+  newItems?: ImportNewItemPreview[];
+  newItemsTruncated?: number;
 }
 
 export const MAX_IMPORT_MB = 25;
@@ -43,12 +55,16 @@ function hasAnythingToImport(s: ImportSummary) {
 
 function summaryLines(s: ImportSummary): string[] {
   const lines: string[] = [];
+  const updated = s.mediaUpdated ?? 0;
+  const skippedByUser = s.mediaSkippedByUser ?? 0;
   lines.push(
     `${plural(s.mediaAdded, "library item")} ${s.dryRun ? "will be" : "were"} added` +
+      (updated > 0 ? `, ${plural(updated, "existing item")} updated` : "") +
       (s.mediaAlreadyPresent > 0
-        ? ` (${s.mediaAlreadyPresent} already in your library, left unchanged)`
+        ? ` (${s.mediaAlreadyPresent} matched existing)`
         : "")
   );
+  if (skippedByUser > 0) lines.push(`${plural(skippedByUser, "item")} skipped by your selection`);
   if (s.sourcesAdded) lines.push(plural(s.sourcesAdded, "link"));
   if (s.collectionsAdded || s.collectionItemsAdded) {
     lines.push(
@@ -104,8 +120,30 @@ export const FORMAT_LABELS: Record<ImportSourceFormat, string> = {
 /** File types the importer understands (see src/lib/import-file.ts). */
 export const IMPORT_ACCEPT = ".zip,.csv,.xml,.gz,.json,.txt,application/zip,text/csv,text/xml,application/xml,application/gzip,application/json,text/plain";
 
-const sendImport = (file: File, dryRun: boolean) =>
-  apiFetch<{ summary: ImportSummary; format?: ImportSourceFormat }>(
+const sendImport = (
+  file: File,
+  dryRun: boolean,
+  options?: {
+    defaultConflict?: ImportConflictStrategy;
+    resolutions?: Record<string, ImportItemAction>;
+  }
+) => {
+  if (!dryRun && options && (options.defaultConflict !== "skip" || (options.resolutions && Object.keys(options.resolutions).length > 0))) {
+    const form = new FormData();
+    form.set("file", file);
+    form.set("defaultConflict", options.defaultConflict ?? "skip");
+    if (options.resolutions && Object.keys(options.resolutions).length > 0) {
+      form.set("resolutions", JSON.stringify(options.resolutions));
+    }
+    return apiFetch<{ summary: ImportSummary; format?: ImportSourceFormat }>(
+      `/api/data/import`,
+      {
+        method: "POST",
+        body: form,
+      }
+    );
+  }
+  return apiFetch<{ summary: ImportSummary; format?: ImportSourceFormat }>(
     `/api/data/import${dryRun ? "?dryRun=1" : ""}`,
     {
       method: "POST",
@@ -117,6 +155,7 @@ const sendImport = (file: File, dryRun: boolean) =>
       },
     }
   );
+};
 
 /**
  * State machine for importing an MLocker export: pick file → dry-run preview →
@@ -133,6 +172,8 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
   const [result, setResult] = useState<ImportSummary | null>(null);
   const [error, setError] = useState("");
   const [format, setFormat] = useState<ImportSourceFormat | null>(null);
+  const [defaultConflict, setDefaultConflict] = useState<ImportConflictStrategy>("skip");
+  const [resolutions, setResolutions] = useState<Record<string, ImportItemAction>>({});
   const [enrich, setEnrich] = useState<{ running: boolean; found: number } | null>(null);
   const enrichingRef = useRef(false);
   const onImportedRef = useRef(onImported);
@@ -181,6 +222,8 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     setResult(null);
     setError("");
     setFormat(null);
+    setDefaultConflict("skip");
+    setResolutions({});
     setEnrich((prev) => (prev?.running ? prev : null));
     if (inputRef.current) inputRef.current.value = "";
   }, []);
@@ -198,6 +241,8 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     setResult(null);
     setPreview(null);
     setError("");
+    setDefaultConflict("skip");
+    setResolutions({});
     setFile(chosen);
 
     if (chosen.size > MAX_IMPORT_MB * 1024 * 1024) {
@@ -217,15 +262,37 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     setPhase("preview");
   };
 
+  const setItemResolution = useCallback((ref: string, action: ImportItemAction) => {
+    setResolutions((prev) => ({ ...prev, [ref]: action }));
+  }, []);
+
+  const applyConflictStrategyToAll = useCallback((strategy: ImportConflictStrategy) => {
+    setDefaultConflict(strategy);
+    setResolutions((prev) => {
+      const next: Record<string, ImportItemAction> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        if (v === "add" || v === "skip") {
+          next[k] = v;
+        }
+      }
+      return next;
+    });
+  }, []);
+
   const confirm = async () => {
     if (!file || !preview) return;
     setPhase("importing");
     setError("");
     try {
-      const data = await sendImport(file, false);
+      const data = await sendImport(file, false, { defaultConflict, resolutions });
       setResult(data.summary);
       setPhase("done");
-      showToast(`Imported ${plural(data.summary.mediaAdded, "item")}`, "success");
+      const updatedCount = data.summary.mediaUpdated ?? 0;
+      const parts = [
+        data.summary.mediaAdded > 0 ? `${plural(data.summary.mediaAdded, "item")} added` : null,
+        updatedCount > 0 ? `${plural(updatedCount, "item")} updated` : null,
+      ].filter(Boolean);
+      showToast(parts.length > 0 ? `Import complete: ${parts.join(", ")}` : "Import complete", "success");
       onImported?.(data.summary);
       if (data.format && data.format !== "mlocker" && data.summary.mediaAdded > 0) {
         void findCovers(data.summary);
@@ -247,7 +314,23 @@ export function useLibraryImport(options: { onImported?: (summary: ImportSummary
     />
   );
 
-  return { phase, file, preview, result, error, format, enrich, openPicker, confirm, reset, fileInput };
+  return {
+    phase,
+    file,
+    preview,
+    result,
+    error,
+    format,
+    enrich,
+    defaultConflict,
+    resolutions,
+    setItemResolution,
+    applyConflictStrategyToAll,
+    openPicker,
+    confirm,
+    reset,
+    fileInput,
+  };
 }
 
 export type LibraryImportState = ReturnType<typeof useLibraryImport>;
@@ -307,26 +390,205 @@ export function LibraryImportBody({
         </p>
       )}
 
-      {(phase === "preview" || phase === "importing") && preview && (
-        <>
-          <ul style={listStyle}>
-            {summaryLines(preview).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          {preview.sampleTitles.length > 0 && (
-            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-              Includes: {preview.sampleTitles.join(", ")}
-              {preview.mediaAdded > preview.sampleTitles.length ? "…" : ""}
+      {(phase === "preview" || phase === "importing") && preview && (() => {
+        const conflicts = preview.conflicts ?? [];
+        const newItems = preview.newItems ?? [];
+        const conflictUpdatesCount = conflicts.filter((c) => {
+          const eff = state.resolutions[c.ref] ?? state.defaultConflict;
+          return eff === "merge" || eff === "overwrite";
+        }).length;
+        const skippedNewCount = newItems.filter((n) => state.resolutions[n.ref] === "skip").length;
+        const plannedAdds = Math.max(0, preview.mediaAdded - skippedNewCount);
+        const canConfirm =
+          hasAnythingToImport(preview) ||
+          conflictUpdatesCount > 0 ||
+          (state.defaultConflict !== "skip" && (preview.conflictsTruncated ?? 0) > 0);
+        const strategyOptions: Array<{ id: ImportConflictStrategy; label: string }> = [
+          { id: "skip", label: "Keep existing (Skip)" },
+          { id: "merge", label: "Smart merge" },
+          { id: "overwrite", label: "Overwrite existing" },
+        ];
+        const statusLabel = (s: string) => s.replace(/_/g, " ");
+
+        return (
+          <>
+            <ul style={listStyle}>
+              {summaryLines(preview).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "8px",
+                padding: "8px 10px",
+                borderRadius: "8px",
+                border: "1px solid var(--border-subtle)",
+                background: "var(--bg-elevated)",
+                fontSize: "0.76rem",
+                color: "var(--text-secondary)",
+              }}
+            >
+              <strong style={{ color: "var(--status-completed)" }}>+{plannedAdds} new</strong>
+              <span>·</span>
+              <strong style={{ color: "var(--accent)" }}>~{conflictUpdatesCount} update/merge</strong>
+              <span>·</span>
+              <span>{skippedNewCount} new skipped</span>
             </div>
-          )}
-          {!hasAnythingToImport(preview) && (
-            <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: 0 }}>
-              Everything in this file is already in your library.
-            </p>
-          )}
-        </>
-      )}
+
+            {conflicts.length > 0 && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-main)" }}>
+                    Conflicts ({conflicts.length}{(preview.conflictsTruncated ?? 0) > 0 ? `+${preview.conflictsTruncated}` : ""})
+                  </span>
+                  <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                    {strategyOptions.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => state.applyConflictStrategyToAll(opt.id)}
+                        className="btn-secondary btn-sm"
+                        style={{
+                          fontSize: "0.7rem",
+                          padding: "3px 8px",
+                          borderColor: state.defaultConflict === opt.id ? "var(--accent)" : undefined,
+                          color: state.defaultConflict === opt.id ? "var(--accent)" : undefined,
+                        }}
+                      >
+                        All: {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div
+                  style={{
+                    maxHeight: "230px",
+                    overflowY: "auto",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "8px",
+                  }}
+                >
+                  {conflicts.map((c) => {
+                    const currentAction =
+                      state.resolutions[c.ref] === "skip" ||
+                      state.resolutions[c.ref] === "merge" ||
+                      state.resolutions[c.ref] === "overwrite"
+                        ? state.resolutions[c.ref]
+                        : state.defaultConflict;
+                    return (
+                      <div
+                        key={c.ref}
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "1fr auto",
+                          gap: "8px",
+                          padding: "8px 10px",
+                          borderBottom: "1px solid var(--border-subtle)",
+                          alignItems: "center",
+                          fontSize: "0.76rem",
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, color: "var(--text-main)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {c.title} <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>({c.mediaType})</span>
+                          </div>
+                          <div style={{ color: "var(--text-secondary)", fontSize: "0.71rem" }}>
+                            Now: {statusLabel(c.existingStatus)} · {c.existingRating ? `★${c.existingRating}` : "—"} · {c.existingProgress}
+                          </div>
+                          <div style={{ color: "var(--accent)", fontSize: "0.71rem" }}>
+                            File: {statusLabel(c.incomingStatus)} · {c.incomingRating ? `★${c.incomingRating}` : "—"} · {c.incomingProgress}
+                          </div>
+                          <div style={{ color: "var(--text-muted)", fontSize: "0.68rem", marginTop: "2px" }}>
+                            Differs: {c.diffFields.join(", ")}
+                          </div>
+                        </div>
+                        <select
+                          aria-label={`Conflict action for ${c.title}`}
+                          value={currentAction}
+                          disabled={busy}
+                          onChange={(e) => state.setItemResolution(c.ref, e.target.value as ImportItemAction)}
+                          style={{
+                            fontSize: "0.74rem",
+                            padding: "4px 6px",
+                            borderRadius: "6px",
+                            border: "1px solid var(--border-subtle)",
+                            background: "var(--bg-card)",
+                            color: "var(--text-main)",
+                          }}
+                        >
+                          <option value="skip">Skip</option>
+                          <option value="merge">Merge</option>
+                          <option value="overwrite">Overwrite</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {newItems.length > 0 && (
+              <details open={conflicts.length === 0 && newItems.length <= 12} style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+                <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--text-main)" }}>
+                  New titles ({newItems.length}{(preview.newItemsTruncated ?? 0) > 0 ? `+${preview.newItemsTruncated}` : ""})
+                </summary>
+                <div
+                  style={{
+                    maxHeight: "170px",
+                    overflowY: "auto",
+                    marginTop: "6px",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "8px",
+                    padding: "4px 8px",
+                  }}
+                >
+                  {newItems.map((n) => {
+                    const checked = state.resolutions[n.ref] !== "skip";
+                    return (
+                      <label
+                        key={n.ref}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          padding: "4px 0",
+                          fontSize: "0.75rem",
+                          cursor: busy ? "default" : "pointer",
+                          borderBottom: "1px solid color-mix(in srgb, var(--border-subtle) 50%, transparent)",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={busy}
+                          onChange={(e) => state.setItemResolution(n.ref, e.target.checked ? "add" : "skip")}
+                        />
+                        <span style={{ color: "var(--text-main)", fontWeight: 500, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {n.title}
+                        </span>
+                        <span style={{ color: "var(--text-muted)", fontSize: "0.7rem", whiteSpace: "nowrap" }}>
+                          {n.mediaType}{n.year ? ` · ${n.year}` : ""}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
+
+            {!canConfirm && (
+              <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: 0 }}>
+                Everything in this file is already in your library with no changes selected.
+              </p>
+            )}
+          </>
+        );
+      })()}
 
       {error && (
         <p role="alert" style={{ fontSize: "0.8rem", color: "var(--status-dropped)", margin: 0 }}>
@@ -379,10 +641,18 @@ export function LibraryImportBody({
               <button
                 type="button"
                 onClick={confirm}
-                disabled={busy || !hasAnythingToImport(preview)}
+                disabled={
+                  busy ||
+                  (!hasAnythingToImport(preview) &&
+                    !(preview.conflicts ?? []).some((c) => {
+                      const eff = state.resolutions[c.ref] ?? state.defaultConflict;
+                      return eff === "merge" || eff === "overwrite";
+                    }) &&
+                    !(state.defaultConflict !== "skip" && (preview.conflictsTruncated ?? 0) > 0))
+                }
                 className="btn-primary btn-sm"
               >
-                {phase === "importing" ? "Importing…" : "Import"}
+                {phase === "importing" ? "Importing…" : "Apply Import"}
               </button>
             )}
             {!preview && !busy && (
@@ -416,7 +686,7 @@ export function LibraryImportButton({
       type="button"
       onClick={state.openPicker}
       className={className}
-      title="Import a backup (.zip) or a Letterboxd, Goodreads or MyAnimeList export"
+      title="Import an MLocker backup (.zip) or Letterboxd, Goodreads, MyAnimeList, AniList, Trakt, Simkl, Steam, StoryGraph, Hardcover, Backloggd, Netflix, Kindle, CSV/JSON"
     >
       <Upload size={16} />
       {label}
@@ -442,9 +712,9 @@ export function LibraryImportDialog({ state }: { state: LibraryImportState }) {
         subtitle={
           state.phase === "done"
             ? undefined
-            : "Nothing you already have is changed or deleted, and nothing is saved until you click Import."
+            : "Preview new titles, resolve conflicts (Skip / Merge / Overwrite), and confirm before anything is saved."
         }
-        maxWidth="460px"
+        maxWidth={state.phase === "preview" && ((state.preview?.conflicts?.length ?? 0) > 0 || (state.preview?.newItems?.length ?? 0) > 0) ? "680px" : "480px"}
       >
         <LibraryImportBody state={state} />
       </Dialog>

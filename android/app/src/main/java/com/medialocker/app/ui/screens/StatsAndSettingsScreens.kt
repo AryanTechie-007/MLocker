@@ -50,6 +50,7 @@ import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
+import com.medialocker.app.data.backup.ImportPreviewResult
 import com.medialocker.app.data.update.AndroidReleaseInfo
 import com.medialocker.app.data.update.AndroidUpdateChecker
 import com.medialocker.app.data.update.UpdateCheckResult
@@ -251,6 +252,9 @@ fun SettingsScreen(
     onDisconnect: () -> Unit,
     onExportZip: () -> Unit,
     onImportZip: () -> Unit,
+    importPreview: ImportPreviewResult? = null,
+    onApplyImport: (String, Map<String, String>) -> Unit = { _, _ -> },
+    onDismissImportPreview: () -> Unit = {},
     onSetIdleCutoff: (Int) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetBlockOffDomain: (Boolean) -> Unit,
@@ -1263,6 +1267,14 @@ fun SettingsScreen(
         )
     }
 
+    if (importPreview != null) {
+        ImportPreviewDialog(
+            preview = importPreview,
+            onDismiss = onDismissImportPreview,
+            onApply = onApplyImport,
+        )
+    }
+
     startUsageTarget?.let { targetApp ->
         AlertDialog(
             onDismissRequest = { startUsageTarget = null },
@@ -1558,4 +1570,163 @@ private fun CustomHexField(
             modifier = Modifier.weight(1f),
         )
     }
+}
+
+@Composable
+private fun ImportPreviewDialog(
+    preview: ImportPreviewResult,
+    onDismiss: () -> Unit,
+    onApply: (String, Map<String, String>) -> Unit,
+) {
+    var defaultStrategy by remember(preview) { mutableStateOf("skip") }
+    var resolutions by remember(preview) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val conflictUpdates = preview.conflicts.count {
+        val eff = resolutions[it.ref] ?: defaultStrategy
+        eff == "merge" || eff == "overwrite"
+    }
+    val skippedNew = preview.newItems.count { resolutions[it.ref] == "skip" }
+    val plannedNew = (preview.newItems.size - skippedNew).coerceAtLeast(0)
+    val canApply = plannedNew > 0 || conflictUpdates > 0 || (defaultStrategy != "skip" && preview.conflictsTruncated > 0)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MLockerColors.BgCard,
+        title = {
+            Text("Import Preview & Conflicts", color = MLockerColors.TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    "+$plannedNew new · ~$conflictUpdates update/merge · ${preview.alreadyPresentCount} matched existing",
+                    color = MLockerColors.Accent,
+                    fontFamily = MonoFamily,
+                    fontSize = 11.sp,
+                )
+
+                if (preview.conflicts.isNotEmpty()) {
+                    Text("Default conflict action", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for ((id, label) in listOf("skip" to "Keep existing", "merge" to "Smart merge", "overwrite" to "Overwrite")) {
+                            FilterChip(
+                                selected = defaultStrategy == id,
+                                onClick = {
+                                    defaultStrategy = id
+                                    resolutions = resolutions.filterValues { it == "add" || it == "skip" }
+                                },
+                                label = { Text(label, fontSize = 11.sp) },
+                            )
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (preview.conflicts.isNotEmpty()) {
+                        item {
+                            Text(
+                                "Conflicts (${preview.conflicts.size}${if (preview.conflictsTruncated > 0) "+${preview.conflictsTruncated}" else ""})",
+                                color = MLockerColors.TextMain,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        items(preview.conflicts, key = { "c-${it.ref}" }) { c ->
+                            val active = resolutions[c.ref]?.takeIf { it in setOf("skip", "merge", "overwrite") } ?: defaultStrategy
+                            SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("${c.title} (${c.mediaType})", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Now: ${c.existingStatus.replace("_", " ")} · ${c.existingRating?.let { "★$it" } ?: "—"} · ${c.existingProgress}",
+                                        color = MLockerColors.TextSecondary,
+                                        fontSize = 10.sp,
+                                    )
+                                    Text(
+                                        "File: ${c.incomingStatus.replace("_", " ")} · ${c.incomingRating?.let { "★$it" } ?: "—"} · ${c.incomingProgress}",
+                                        color = MLockerColors.Accent,
+                                        fontSize = 10.sp,
+                                    )
+                                    Text("Differs: ${c.diffFields.joinToString(", ")}", color = MLockerColors.TextMuted, fontSize = 10.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        for ((id, label) in listOf("skip" to "Skip", "merge" to "Merge", "overwrite" to "Overwrite")) {
+                                            FilterChip(
+                                                selected = active == id,
+                                                onClick = { resolutions = resolutions + (c.ref to id) },
+                                                label = { Text(label, fontSize = 10.sp) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (preview.newItems.isNotEmpty()) {
+                        item {
+                            Text(
+                                "New titles (${preview.newItems.size}${if (preview.newItemsTruncated > 0) "+${preview.newItemsTruncated}" else ""})",
+                                color = MLockerColors.TextMain,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        items(preview.newItems, key = { "n-${it.ref}" }) { n ->
+                            val checked = resolutions[n.ref] != "skip"
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { resolutions = resolutions + (n.ref to if (checked) "skip" else "add") }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { isOn -> resolutions = resolutions + (n.ref to if (isOn) "add" else "skip") },
+                                    modifier = Modifier.size(28.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "${n.title} (${n.mediaType}${n.year?.let { " · $it" } ?: ""})",
+                                    color = MLockerColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+
+                    if (preview.conflicts.isEmpty() && preview.newItems.isEmpty()) {
+                        item {
+                            Text(
+                                "Everything in this backup is already in your library with no differences.",
+                                color = MLockerColors.TextMuted,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onApply(defaultStrategy, resolutions) },
+                enabled = canApply,
+                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+            ) {
+                Text("Apply Import", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = MLockerColors.TextSecondary)
+            }
+        },
+    )
 }

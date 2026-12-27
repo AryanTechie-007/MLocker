@@ -20,6 +20,7 @@ import com.medialocker.app.core.domain.TasteProfileResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.medialocker.app.data.db.*
+import com.medialocker.app.data.backup.ImportPreviewResult
 import com.medialocker.app.data.search.MediaSearchResult
 import com.medialocker.app.data.sync.SyncUiState
 import com.medialocker.app.data.tracking.AppearancePrefs
@@ -80,6 +81,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _tasteComparison = MutableStateFlow<TasteCompatibilityResult?>(null)
     val tasteComparison: StateFlow<TasteCompatibilityResult?> = _tasteComparison.asStateFlow()
+
+    private val _importPreview = MutableStateFlow<ImportPreviewResult?>(null)
+    val importPreview: StateFlow<ImportPreviewResult?> = _importPreview.asStateFlow()
 
     private val _appInForeground = MutableStateFlow(true)
     private var readerOwnsSession: Boolean = false
@@ -664,11 +668,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun importBackup(uri: Uri) {
+    fun previewBackupImport(uri: Uri) {
         viewModelScope.launch {
-            runCatching { app.backupManager.importFromUri(uri) }
-                .onSuccess { showToast("Imported $it new title(s)") }
+            runCatching { app.backupManager.previewFromUri(uri) }
+                .onSuccess { _importPreview.value = it }
+                .onFailure { showToast(it.message ?: "Could not preview backup archive") }
+        }
+    }
+
+    fun clearImportPreview() {
+        _importPreview.value = null
+    }
+
+    fun confirmBackupImport(defaultConflict: String, resolutions: Map<String, String>) {
+        val pending = _importPreview.value ?: return
+        _importPreview.value = null
+        viewModelScope.launch {
+            runCatching { app.backupManager.importFromUri(pending.sourceUri, defaultConflict, resolutions) }
+                .onSuccess { res ->
+                    val parts = buildList {
+                        if (res.added > 0) add("${res.added} added")
+                        if (res.updated > 0) add("${res.updated} updated")
+                        if (res.skipped > 0) add("${res.skipped} skipped")
+                    }
+                    showToast(if (parts.isEmpty()) "Everything was already up to date" else "Import: ${parts.joinToString(", ")}")
+                }
                 .onFailure { showToast(it.message ?: "Import failed") }
         }
+    }
+
+    fun importBackup(uri: Uri) {
+        previewBackupImport(uri)
     }
 }

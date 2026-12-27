@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v4.1.0 (The Decision Engine)  
+**Status:** Active — v4.2.0 (Import Preview & Conflict Resolution UI)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -731,8 +731,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 |---|---|---|
 | **v3.10.0** | **Stabilization (M6.1)** | Room migrations/schema export, Desktop v1→v10 upgrade safety, security dependency patches, pagination, assistant context relevance, updated privacy docs & `AGENTS.md`. *Exit: existing installs upgrade with zero data loss.* |
 | **v4.0.0** | **Media Intelligence** | **Title–Unit–Event** architecture (`MediaUnit` + `MediaEvent`, keeping cached counters on `UserMedia` and avoiding collision with existing `ActivityEvent` pulse audit table), seasons/episodes/chapters/volumes/milestones, rewatches/rereads/replays, per-unit ratings & dates, stable internal IDs + multi-provider references, event-based sync, redesigned detail pages, timeline/stats/Up Next, 6-section navigation consolidation. *Exit: every activity is recorded, retrieved, and synced without losing history.* |
-| **v4.1.0** *(current)* | **The Decision Engine** | Unified *What Next?* page, personalized recommendations with user feedback (*not interested*, *watched elsewhere*, *shorter*, *not in mood*, *more like this*), mood/time filters, release calendar & alerts, smart backlog prioritization, explanations, action-first dashboard, improved onboarding. |
-| **v4.2.0** | **Connected Library** | Trakt, AniList, Steam, and StoryGraph importers, browser quick-add, expanded Android share-to-MLocker, duplicate detection/merging, cross-provider matching, import preview & conflict resolution. |
+| **v4.1.0** | **The Decision Engine** | Unified *What Next?* page, personalized recommendations with user feedback (*not interested*, *watched elsewhere*, *shorter*, *not in mood*, *more like this*), mood/time filters, release calendar & alerts, smart backlog prioritization, explanations, action-first dashboard, improved onboarding. |
+| **v4.2.0** *(current)* | **Import Preview & Conflict Resolution UI** | Interactive dry-run preview table with **Now vs. File** conflict diffs, bulk & per-row `Skip` / `Merge` / `Overwrite` actions, checkable new-title selection, shared TS/Kotlin conflict-resolution domain (`import-conflicts-v42.json`), and Android ZIP preview parity. |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -752,4 +752,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v4.1.0):** Shipped **The Decision Engine** across Desktop/Web and Android — unified **What Next?** page with mood presets, available-time budgets, `Prefer Shorter` bias, transparent explanation tags, feedback loop (`More like this`, `Not in mood` 7-day snooze, `Already seen elsewhere`, `Not interested`), live feedback summary + Reset, Release Calendar & Reminders (`PlannedEntry` `kind: "release"`), and action-first Dashboard shortcut. Schema remains Desktop SQLite **v11** & Android Room **v2**. Next release cycle: **v4.2.0 — Connected Library**.
+**Current position (v4.2.0):** Shipped **Import Preview & Conflict Resolution UI** across Desktop/Web and Android (`ImportConflicts` shared TS/Kotlin domain + fixtures, multipart `POST /api/data/import` with bulk & per-row `Skip`/`Merge`/`Overwrite`, checkable new items, Android `ImportPreviewDialog`). Schema remains Desktop SQLite **v11** & Android Room **v2**. Next sequential version: **v4.3.0 — Connected Importers (Trakt, AniList, Steam & StoryGraph)**.

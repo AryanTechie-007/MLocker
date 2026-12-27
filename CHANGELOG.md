@@ -2,6 +2,12 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.2.0] — 2026-12-27 — *Import Preview & Conflict Resolution UI*
+- **Interactive Import Preview & Conflict Resolution (Desktop/Web & Android):** Upgraded library imports so dry-run previews surface side-by-side **Now vs. File** conflict diffs (`year`, `status`, `rating`, `review`, `favorite`, `progress`, `genres`, `tags`, `poster`), bulk conflict strategies (`Keep existing / Skip`, `Smart merge`, `Overwrite existing`), per-row action overrides, and checkable **New titles** selection before anything is written.
+- **Shared Pure-Domain Merge Rules (TS + Kotlin):** Added `src/lib/domain/import-conflicts.ts` and `ImportConflicts.kt`, verified identically against `shared/fixtures/import-conflicts-v42.json`. Smart merge keeps higher progress, unions genres/tags, preserves favorites, and promotes status without erasing existing metadata.
+- **Backwards-Compatible Multipart Import API:** Extended `POST /api/data/import` to accept both raw binary bytes (legacy callers) and `multipart/form-data` (`file`, `defaultConflict`, Zod-validated `resolutions` map) with strict `userId`-scoped `updateMany`. Zero DB migration — stays Desktop SQLite **v11** & Android Room **v2**.
+- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.
+
 ## [4.1.0] — 2026-12-27 — *The Decision Engine*
 - **Unified "What Next?" Decision Engine (Desktop/Web & Android):** Upgraded discovery with mood presets (`Cozy`, `Adrenaline`, `Cerebral`, `Epic`, `Dark`, `Uplifting`, `Atmospheric`, `Quick Win`), available-time budgets (`Any`, `≤ 30m` to `≤ 12h`), a global **Prefer Shorter** toggle, transparent explanation tags (`Matches <Mood> mood`, `Similar to your likes`, `Short commitment`, `Fits within <Time>`), and shared TS/Kotlin pure-domain ranking verified against `shared/fixtures/decision-engine-v41.json`.
 - **Recommendation Feedback Loop:** Added `More like this`, `Not in mood` (7-day snooze with automatic expiry), `Already seen elsewhere`, and `Not interested` controls with live active feedback summary and one-click Reset. Persisted in `User.ecosystemPreferences` on Desktop/Web (zero DB migration — stays SQLite **v11**) and `TrackingPrefsStore` on Android (stays Room **v2**).

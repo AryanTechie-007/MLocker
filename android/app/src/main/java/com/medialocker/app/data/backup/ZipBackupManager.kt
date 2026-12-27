@@ -108,6 +108,28 @@ private data class ExportSessionDoc(
 @Serializable
 private data class ExportSessionsDoc(val sessions: List<ExportSessionDoc>)
 
+data class ImportPreviewResult(
+    val sourceUri: Uri,
+    val totalIncoming: Int,
+    val newItems: List<ImportNewItemPreview>,
+    val newItemsTruncated: Int,
+    val conflicts: List<ImportConflictItem>,
+    val conflictsTruncated: Int,
+    val alreadyPresentCount: Int,
+)
+
+data class ImportResultSummary(
+    val added: Int,
+    val updated: Int,
+    val skipped: Int,
+)
+
+private data class ParsedZipArchive(
+    val libDoc: ExportLibraryDoc,
+    val colDoc: ExportCollectionsDoc,
+    val sesDoc: ExportSessionsDoc,
+)
+
 /**
  * Exports and imports portable `mlocker-export` v1 `.zip` archives matching
  * Desktop's src/lib/domain/data-export.ts format.
@@ -220,7 +242,7 @@ class ZipBackupManager(
         counts
     }
 
-    suspend fun importFromUri(sourceUri: Uri): Int = withContext(Dispatchers.IO) {
+    private fun readAndValidateArchive(sourceUri: Uri): ParsedZipArchive {
         val docs = mutableMapOf<String, String>()
         val maxEntryBytes = 32 * 1024 * 1024
         val allowedNames = setOf("manifest.json", "library.json", "collections.json", "sessions.json")
@@ -264,25 +286,187 @@ class ZipBackupManager(
             ?: ExportCollectionsDoc(emptyList())
         val sesDoc = docs["sessions.json"]?.let { json.decodeFromString<ExportSessionsDoc>(it) }
             ?: ExportSessionsDoc(emptyList())
+        return ParsedZipArchive(libDoc, colDoc, sesDoc)
+    }
+
+    private fun ExportMediaDoc.toComparable(): ImportComparableMedia = ImportComparableMedia(
+        title = title,
+        mediaType = MediaType.fromWire(mediaType).wire,
+        year = year,
+        status = status,
+        rating = rating,
+        review = review,
+        isFavorite = isFavorite,
+        posterUrl = posterUrl,
+        overview = overview,
+        genres = genres,
+        tags = tags,
+        totalEpisodes = totalEpisodes,
+        watchedEpisodes = watchedEpisodes ?: 0,
+        totalChapters = totalChapters,
+        readChapters = readChapters ?: 0,
+        hoursPlayed = hoursPlayed ?: 0.0,
+    )
+
+    private fun com.medialocker.app.data.db.UserMediaEntity.toComparable(): ImportComparableMedia = ImportComparableMedia(
+        title = title,
+        mediaType = mediaType,
+        year = year,
+        status = status,
+        rating = rating,
+        review = review,
+        isFavorite = isFavorite,
+        posterUrl = posterUrl,
+        overview = overview,
+        genres = parseStringList(genres),
+        tags = parseStringList(tags),
+        totalEpisodes = totalEpisodes,
+        watchedEpisodes = watchedEpisodes ?: 0,
+        totalChapters = totalChapters,
+        readChapters = readChapters ?: 0,
+        hoursPlayed = hoursPlayed ?: 0.0,
+    )
+
+    suspend fun previewFromUri(sourceUri: Uri): ImportPreviewResult = withContext(Dispatchers.IO) {
+        val archive = readAndValidateArchive(sourceUri)
+        val existingList = db.dao().getAllMediaOnce()
+        val byExternal = existingList
+            .filter { !it.externalId.isNullOrBlank() }
+            .associateBy { "${it.mediaType}|${it.externalId}" }
+        val newItems = mutableListOf<ImportNewItemPreview>()
+        var newTruncated = 0
+        val conflicts = mutableListOf<ImportConflictItem>()
+        var conflictsTruncated = 0
+        var alreadyPresent = 0
+
+        for (item in archive.libDoc.items) {
+            val type = MediaType.fromWire(item.mediaType)
+            val byExt = if (!item.externalId.isNullOrBlank()) byExternal["${type.wire}|${item.externalId}"] else null
+            val existing = byExt ?: existingList.firstOrNull {
+                it.mediaType == type.wire &&
+                    DomainValidators.normalizeTitle(it.title) == DomainValidators.normalizeTitle(item.title) &&
+                    (item.year == null || it.year == null || it.year == item.year)
+            }
+
+            if (existing != null) {
+                alreadyPresent++
+                val existingComp = existing.toComparable()
+                val incomingComp = item.toComparable()
+                val diffs = ImportConflicts.computeDiffFields(existingComp, incomingComp)
+                if (diffs.isNotEmpty()) {
+                    if (conflicts.size < 200) {
+                        conflicts.add(
+                            ImportConflictItem(
+                                ref = item.ref,
+                                title = item.title,
+                                mediaType = type.wire,
+                                existingId = existing.id,
+                                existingTitle = existing.title,
+                                existingYear = existing.year,
+                                existingStatus = existing.status,
+                                existingRating = existing.rating,
+                                existingProgress = ImportConflicts.formatProgressLabel(existingComp),
+                                incomingYear = item.year,
+                                incomingStatus = item.status,
+                                incomingRating = item.rating,
+                                incomingProgress = ImportConflicts.formatProgressLabel(incomingComp),
+                                diffFields = diffs,
+                            )
+                        )
+                    } else {
+                        conflictsTruncated++
+                    }
+                }
+            } else {
+                if (newItems.size < 200) {
+                    newItems.add(
+                        ImportNewItemPreview(
+                            ref = item.ref,
+                            title = item.title,
+                            mediaType = type.wire,
+                            year = item.year,
+                            status = item.status,
+                            rating = item.rating,
+                        )
+                    )
+                } else {
+                    newTruncated++
+                }
+            }
+        }
+
+        ImportPreviewResult(
+            sourceUri = sourceUri,
+            totalIncoming = archive.libDoc.items.size,
+            newItems = newItems,
+            newItemsTruncated = newTruncated,
+            conflicts = conflicts,
+            conflictsTruncated = conflictsTruncated,
+            alreadyPresentCount = alreadyPresent,
+        )
+    }
+
+    suspend fun importFromUri(
+        sourceUri: Uri,
+        defaultConflict: String = "skip",
+        resolutions: Map<String, String> = emptyMap(),
+    ): ImportResultSummary = withContext(Dispatchers.IO) {
+        val archive = readAndValidateArchive(sourceUri)
+        val libDoc = archive.libDoc
+        val colDoc = archive.colDoc
+        val sesDoc = archive.sesDoc
 
         val dao = db.dao()
         var addedCount = 0
+        var updatedCount = 0
+        var skippedCount = 0
         val refToId = mutableMapOf<String, String>()
 
         for (item in libDoc.items) {
             val type = MediaType.fromWire(item.mediaType)
-            val existing = if (!item.externalId.isNullOrBlank()) {
-                dao.getMediaByExternal(type.wire, item.externalId)
-            } else {
-                dao.getAllMediaOnce().firstOrNull {
-                    it.mediaType == type.wire &&
-                        DomainValidators.normalizeTitle(it.title) == DomainValidators.normalizeTitle(item.title) &&
-                        (item.year == null || it.year == null || it.year == item.year)
-                }
+            val byExt = if (!item.externalId.isNullOrBlank()) dao.getMediaByExternal(type.wire, item.externalId) else null
+            val existing = byExt ?: dao.getAllMediaOnce().firstOrNull {
+                it.mediaType == type.wire &&
+                    DomainValidators.normalizeTitle(it.title) == DomainValidators.normalizeTitle(item.title) &&
+                    (item.year == null || it.year == null || it.year == item.year)
             }
             val realId = if (existing != null) {
+                val action = ImportConflicts.pickConflictAction(item.ref, resolutions, defaultConflict)
+                val existingComp = existing.toComparable()
+                val incomingComp = item.toComparable()
+                val diffs = ImportConflicts.computeDiffFields(existingComp, incomingComp)
+                if (action == "skip") {
+                    if (resolutions[item.ref] == "skip") skippedCount++
+                } else if (diffs.isNotEmpty()) {
+                    val resolved = ImportConflicts.resolveConflict(existingComp, incomingComp, action)
+                    if (resolved != null) {
+                        repository.updateMedia(
+                            existing.copy(
+                                year = resolved.year,
+                                status = resolved.status,
+                                rating = resolved.rating,
+                                review = resolved.review,
+                                isFavorite = resolved.isFavorite,
+                                posterUrl = resolved.posterUrl,
+                                overview = resolved.overview,
+                                genres = json.encodeToString(resolved.genres),
+                                tags = json.encodeToString(resolved.tags),
+                                totalEpisodes = resolved.totalEpisodes,
+                                watchedEpisodes = resolved.watchedEpisodes,
+                                totalChapters = resolved.totalChapters,
+                                readChapters = resolved.readChapters,
+                                hoursPlayed = resolved.hoursPlayed,
+                            )
+                        )
+                        updatedCount++
+                    }
+                }
                 existing.id
             } else {
+                if (resolutions[item.ref] == "skip") {
+                    skippedCount++
+                    continue
+                }
                 val created = repository.addOrUpdateMedia(
                     mediaType = type,
                     title = item.title,
@@ -340,7 +524,7 @@ class ZipBackupManager(
             }
         }
 
-        addedCount
+        ImportResultSummary(addedCount, updatedCount, skippedCount)
     }
 
     private fun parseStringList(raw: String?): List<String> {

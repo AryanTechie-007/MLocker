@@ -146,6 +146,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val searching by viewModel.searching.collectAsState()
     val toastMsg by viewModel.toastMessage.collectAsState()
     val tasteComparison by viewModel.tasteComparison.collectAsState()
+    val importPreview by viewModel.importPreview.collectAsState()
     val appScope = rememberCoroutineScope()
     var availableUpdate by remember { mutableStateOf<AndroidReleaseInfo?>(null) }
     var updatingApk by remember { mutableStateOf(false) }
@@ -499,6 +500,9 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onDisconnect = { viewModel.disconnectAccount() },
                     onExportZip = { exportLauncher.launch("mlocker-export.zip") },
                     onImportZip = { importLauncher.launch(arrayOf("application/zip", "*/*")) },
+                    importPreview = importPreview,
+                    onApplyImport = { strategy, res -> viewModel.confirmBackupImport(strategy, res) },
+                    onDismissImportPreview = { viewModel.clearImportPreview() },
                     onSetIdleCutoff = { secs -> viewModel.setIdleCutoffSeconds(secs) },
                     onSetKeepScreenOn = { enabled -> viewModel.setKeepScreenOnInReader(enabled) },
                     onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },
