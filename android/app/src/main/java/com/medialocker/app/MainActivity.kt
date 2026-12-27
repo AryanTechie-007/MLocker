@@ -154,6 +154,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val toastMsg by viewModel.toastMessage.collectAsState()
     val tasteComparison by viewModel.tasteComparison.collectAsState()
     val importPreview by viewModel.importPreview.collectAsState()
+    val duplicateGroups by viewModel.duplicateGroups.collectAsState()
     val appScope = rememberCoroutineScope()
     var availableUpdate by remember { mutableStateOf<AndroidReleaseInfo?>(null) }
     var updatingApk by remember { mutableStateOf(false) }
@@ -514,6 +515,9 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     importPreview = importPreview,
                     onApplyImport = { strategy, res -> viewModel.confirmBackupImport(strategy, res) },
                     onDismissImportPreview = { viewModel.clearImportPreview() },
+                    duplicateGroups = duplicateGroups,
+                    onScanDuplicates = { viewModel.scanDuplicates() },
+                    onMergeDuplicates = { primaryId, dupIds -> viewModel.mergeDuplicateGroup(primaryId, dupIds) },
                     onSetIdleCutoff = { secs -> viewModel.setIdleCutoffSeconds(secs) },
                     onSetKeepScreenOn = { enabled -> viewModel.setKeepScreenOnInReader(enabled) },
                     onSetBlockOffDomain = { enabled -> viewModel.setBlockOffDomainRedirects(enabled) },

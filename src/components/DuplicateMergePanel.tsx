@@ -19,6 +19,9 @@ interface MergePreview {
     sessions: number;
     journalEntries: number;
     ratingHistory: number;
+    providerRefs?: number;
+    units?: number;
+    mediaEvents?: number;
   };
 }
 
@@ -122,8 +125,27 @@ export default function DuplicateMergePanel() {
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>
-                    {getMediaTypeLabel(group.mediaType)} · {group.items.length} matching entries
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                      {getMediaTypeLabel(group.mediaType)} · {group.items.length} matching entries
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: "var(--font-mono)",
+                        fontSize: "0.66rem",
+                        padding: "2px 6px",
+                        borderRadius: "999px",
+                        background: "var(--bg-elevated)",
+                        color: group.matchReason === "title" ? "var(--text-muted)" : "var(--accent)",
+                        border: "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      {group.matchReason === "both"
+                        ? "Title + Provider ID"
+                        : group.matchReason === "provider_ref"
+                          ? `Shared ID: ${group.sharedProviderKeys.slice(0, 2).join(", ")}`
+                          : "Matching title"}
+                    </span>
                   </div>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                     <button
@@ -166,7 +188,13 @@ export default function DuplicateMergePanel() {
                       {preview.reassignedCounts.collections} list(s),{" "}
                       {preview.reassignedCounts.sessions} session(s),{" "}
                       {preview.reassignedCounts.journalEntries} note(s),{" "}
-                      {preview.reassignedCounts.ratingHistory} rating record(s).
+                      {preview.reassignedCounts.ratingHistory} rating record(s)
+                      {(preview.reassignedCounts.providerRefs ?? 0) > 0 ||
+                      (preview.reassignedCounts.units ?? 0) > 0 ||
+                      (preview.reassignedCounts.mediaEvents ?? 0) > 0
+                        ? `, ${preview.reassignedCounts.providerRefs ?? 0} provider ref(s), ${preview.reassignedCounts.units ?? 0} unit(s), ${preview.reassignedCounts.mediaEvents ?? 0} history event(s)`
+                        : ""}
+                      .
                     </div>
                     <div>
                       Resulting status:{" "}

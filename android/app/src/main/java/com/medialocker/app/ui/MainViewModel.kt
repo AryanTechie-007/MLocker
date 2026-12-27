@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.medialocker.app.MLockerApp
 import com.medialocker.app.core.domain.DomainValidators
+import com.medialocker.app.core.domain.DuplicateMatchGroup
 import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
@@ -90,6 +91,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _importPreview = MutableStateFlow<ImportPreviewResult?>(null)
     val importPreview: StateFlow<ImportPreviewResult?> = _importPreview.asStateFlow()
+
+    private val _duplicateGroups = MutableStateFlow<List<DuplicateMatchGroup>>(emptyList())
+    val duplicateGroups: StateFlow<List<DuplicateMatchGroup>> = _duplicateGroups.asStateFlow()
 
     private val _appInForeground = MutableStateFlow(true)
     private var readerOwnsSession: Boolean = false
@@ -585,6 +589,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteProviderRef(refId: String) {
         viewModelScope.launch {
             runCatching { repository.deleteProviderRef(refId) }
+        }
+    }
+
+    // --- v4.6 Duplicate Detection & Merge ---
+    fun scanDuplicates() {
+        viewModelScope.launch {
+            runCatching { repository.findDuplicateGroups() }
+                .onSuccess { groups ->
+                    _duplicateGroups.value = groups
+                    showToast(if (groups.isEmpty()) "No duplicate titles found" else "Found ${groups.size} duplicate group(s)")
+                }
+                .onFailure { showToast(it.message ?: "Could not scan duplicates") }
+        }
+    }
+
+    fun mergeDuplicateGroup(primaryId: String, duplicateIds: List<String>) {
+        viewModelScope.launch {
+            runCatching {
+                var merged = 0
+                for (dupId in duplicateIds) {
+                    if (repository.mergeDuplicates(primaryId, dupId)) merged++
+                }
+                merged
+            }.onSuccess { count ->
+                showToast("Merged $count duplicate title(s)")
+                _duplicateGroups.value = repository.findDuplicateGroups()
+            }.onFailure {
+                showToast(it.message ?: "Merge failed")
+            }
         }
     }
 

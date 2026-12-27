@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Expanded Android Share-to-MLocker`;
+const releaseTitle = `Media Locker ${tagName} — Duplicate Detection, Merging & Cross-Provider Matching`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.5.0 (Expanded Android Share-to-MLocker):",
-  "- **Share-to-MLocker Quick-Add & Quick Progress (Android):** Extracts `Intent.EXTRA_SUBJECT` + shared text, auto-guesses a clean title & category (`ReaderTrackingRules.guessSharedTitle` / `guessSharedMediaType`), and provides a toggle between **Quick-Add New** (editable title, category & status chips, deduplication, link attach) and **Link Existing** (searchable list + `+1` quick progress button on matched sources).",
-  "- **Honest Completed/Dropped Handling:** Completed titles saved via Share-to-MLocker open their Detail screen instead of launching automatic tracking.",
-  "- **Cross-Platform Capture Parity:** Pairs directly with `v4.4.0`'s Browser Extension Quick-Add. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v4.6.0 (Duplicate Detection, Merging & Cross-Provider Matching):",
+  "- **Cross-Provider Matching (TS + Kotlin):** Union-Find clustering across both normalized titles and shared `MediaProviderRef` IDs (verified identically against `shared/fixtures/duplicates-v46.json`). Keeps separate media categories distinct.",
+  "- **History-Safe Merge Transactions:** `POST /api/media/merge` and Android `MediaRepository.mergeDuplicates` now preserve and deduplicate `MediaProviderRef`, `MediaUnit` (with parent remapping), and `MediaEvent` records alongside sources, collections, sessions, ratings, journal entries, `repeatCount`, and `lastActivityAt`.",
+  "- **Desktop/Web & Android Merge UI:** Updated `DuplicateMergePanel` with match-reason badges and dry-run counts for provider refs/units/events, and added a **Duplicates & Cross-Provider Merge** card to Android `SettingsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

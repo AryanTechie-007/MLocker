@@ -46,6 +46,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.medialocker.app.BuildConfig
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.BACKGROUND_TINT_SWATCHES
+import com.medialocker.app.core.domain.DuplicateMatchGroup
 import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
@@ -255,6 +256,9 @@ fun SettingsScreen(
     importPreview: ImportPreviewResult? = null,
     onApplyImport: (String, Map<String, String>) -> Unit = { _, _ -> },
     onDismissImportPreview: () -> Unit = {},
+    duplicateGroups: List<DuplicateMatchGroup> = emptyList(),
+    onScanDuplicates: () -> Unit = {},
+    onMergeDuplicates: (String, List<String>) -> Unit = { _, _ -> },
     onSetIdleCutoff: (Int) -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onSetBlockOffDomain: (Boolean) -> Unit,
@@ -1004,6 +1008,71 @@ fun SettingsScreen(
                                 },
                             ) {
                                 Text("Install ${rel.tagName}", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Portable Zip Backup
+        item {
+            SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("DUPLICATES & CROSS-PROVIDER MERGE", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Scan for duplicate titles by name or shared provider ID, then merge while keeping progress, links, collections, units, and history.",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    OutlinedButton(onClick = onScanDuplicates) {
+                        Icon(Icons.Default.FindReplace, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Scan Library", color = MLockerColors.TextMain, fontSize = 12.sp)
+                    }
+                    if (duplicateGroups.isNotEmpty()) {
+                        for (group in duplicateGroups.take(10)) {
+                            var keepId by remember(group.key) { mutableStateOf(group.suggestedPrimaryId) }
+                            SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    val reasonText = when (group.matchReason) {
+                                        "both" -> "Title + Provider ID"
+                                        "provider_ref" -> "Shared ID: ${group.sharedProviderKeys.take(2).joinToString(", ")}"
+                                        else -> "Matching title"
+                                    }
+                                    Text(
+                                        "${MediaType.fromWire(group.mediaType).label} · ${group.items.size} matches · $reasonText",
+                                        color = MLockerColors.Accent,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    for (entry in group.items) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().clickable { keepId = entry.id },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            RadioButton(selected = keepId == entry.id, onClick = { keepId = entry.id })
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(entry.title, color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                                Text(
+                                                    "${entry.status.replace("_", " ")}${entry.rating?.let { " · ★$it" } ?: ""}${entry.year?.let { " · $it" } ?: ""}",
+                                                    color = MLockerColors.TextMuted,
+                                                    fontSize = 10.sp,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val dupIds = group.items.map { it.id }.filter { it != keepId }
+                                            onMergeDuplicates(keepId, dupIds)
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text("Merge into Selected", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
                             }
                         }
                     }

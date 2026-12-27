@@ -1,0 +1,66 @@
+{
+  "fixtureVersion": 1,
+  "description": "Shared cross-platform test fixtures for MLocker v4.6 Duplicate Detection & Cross-Provider Matching.",
+  "items": [
+    {
+      "id": "aot-en",
+      "mediaType": "anime",
+      "title": "Attack on Titan",
+      "year": 2013,
+      "status": "completed",
+      "rating": 9.5,
+      "externalSource": "anilist",
+      "externalId": "16498",
+      "providerRefs": [{ "provider": "anilist", "externalId": "16498" }]
+    },
+    {
+      "id": "aot-jp",
+      "mediaType": "anime",
+      "title": "Shingeki no Kyojin",
+      "year": 2013,
+      "status": "in_progress",
+      "rating": 9.0,
+      "externalSource": "manual",
+      "externalId": null,
+      "providerRefs": [{ "provider": "anilist", "externalId": "16498" }, { "provider": "mal", "externalId": "16498" }]
+    },
+    {
+      "id": "matrix-1",
+      "mediaType": "movie",
+      "title": "The Matrix",
+      "year": 1999,
+      "status": "completed",
+      "rating": 10.0,
+      "externalSource": "itunes",
+      "externalId": "m-1",
+      "providerRefs": []
+    },
+    {
+      "id": "matrix-2",
+      "mediaType": "movie",
+      "title": "Matrix!",
+      "year": 1999,
+      "status": "plan_to_consume",
+      "rating": null,
+      "externalSource": "manual",
+      "externalId": null,
+      "providerRefs": []
+    },
+    {
+      "id": "matrix-game",
+      "mediaType": "game",
+      "title": "The Matrix",
+      "year": 2003,
+      "status": "plan_to_consume",
+      "rating": null,
+      "externalSource": "manual",
+      "externalId": null,
+      "providerRefs": []
+    }
+  ],
+  "expectedGroupCount": 2,
+  "expectedProviderGroupIds": ["aot-en", "aot-jp"],
+  "expectedProviderReason": "provider_ref",
+  "expectedTitleGroupIds": ["matrix-1", "matrix-2"],
+  "expectedTitleReason": "title"
+}

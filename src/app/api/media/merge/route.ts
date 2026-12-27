@@ -47,14 +47,25 @@ export async function POST(req: Request) {
     const mergedData = computeMergedFields(primary, duplicate);
 
     if (dryRun) {
-      const [sourcesCount, collectionsCount, sessionsCount, journalCount, ratingHistoryCount] =
-        await Promise.all([
-          prisma.mediaSource.count({ where: { userMediaId: duplicateId } }),
-          prisma.collectionItem.count({ where: { userMediaId: duplicateId } }),
-          prisma.activitySession.count({ where: { userId, userMediaId: duplicateId } }),
-          prisma.journalEntry.count({ where: { userId, userMediaId: duplicateId } }),
-          prisma.ratingHistory.count({ where: { userId, userMediaId: duplicateId } }),
-        ]);
+      const [
+        sourcesCount,
+        collectionsCount,
+        sessionsCount,
+        journalCount,
+        ratingHistoryCount,
+        providerRefsCount,
+        unitsCount,
+        mediaEventsCount,
+      ] = await Promise.all([
+        prisma.mediaSource.count({ where: { userMediaId: duplicateId } }),
+        prisma.collectionItem.count({ where: { userMediaId: duplicateId } }),
+        prisma.activitySession.count({ where: { userId, userMediaId: duplicateId } }),
+        prisma.journalEntry.count({ where: { userId, userMediaId: duplicateId } }),
+        prisma.ratingHistory.count({ where: { userId, userMediaId: duplicateId } }),
+        prisma.mediaProviderRef.count({ where: { userId, userMediaId: duplicateId } }),
+        prisma.mediaUnit.count({ where: { userId, userMediaId: duplicateId, deletedAt: null } }),
+        prisma.mediaEvent.count({ where: { userId, userMediaId: duplicateId, deletedAt: null } }),
+      ]);
       return NextResponse.json({
         dryRun: true,
         primaryTitle: primary.title,
@@ -66,6 +77,9 @@ export async function POST(req: Request) {
           sessions: sessionsCount,
           journalEntries: journalCount,
           ratingHistory: ratingHistoryCount,
+          providerRefs: providerRefsCount,
+          units: unitsCount,
+          mediaEvents: mediaEventsCount,
         },
       });
     }
@@ -145,6 +159,70 @@ export async function POST(req: Request) {
         where: { userId, userMediaId: duplicateId },
         data: { userMediaId: primaryId },
       });
+
+      // 4b. Reassign v4.0 MediaProviderRef, MediaUnit, and MediaEvent safely
+      const [primaryRefs, dupRefs] = await Promise.all([
+        tx.mediaProviderRef.findMany({ where: { userId, userMediaId: primaryId } }),
+        tx.mediaProviderRef.findMany({ where: { userId, userMediaId: duplicateId } }),
+      ]);
+      const primaryRefKeys = new Set(primaryRefs.map((r) => `${r.provider}:${r.externalId}`));
+      for (const ref of dupRefs) {
+        if (!primaryRefKeys.has(`${ref.provider}:${ref.externalId}`)) {
+          await tx.mediaProviderRef.update({
+            where: { id: ref.id },
+            data: { userMediaId: primaryId },
+          });
+        }
+      }
+      await tx.mediaProviderRef.deleteMany({ where: { userId, userMediaId: duplicateId } });
+
+      const [primaryUnits, dupUnits, dupMediaEvents] = await Promise.all([
+        tx.mediaUnit.findMany({ where: { userId, userMediaId: primaryId } }),
+        tx.mediaUnit.findMany({ where: { userId, userMediaId: duplicateId } }),
+        tx.mediaEvent.findMany({ where: { userId, userMediaId: duplicateId } }),
+      ]);
+      const primaryUnitByKey = new Map(primaryUnits.map((u) => [u.unitKey, u.id]));
+      const unitIdMap = new Map<string, string>();
+      const unitsToCreate: typeof dupUnits = [];
+      for (const u of dupUnits) {
+        const hit = primaryUnitByKey.get(u.unitKey);
+        if (hit) {
+          unitIdMap.set(u.id, hit);
+        } else {
+          unitIdMap.set(u.id, u.id);
+          unitsToCreate.push(u);
+        }
+      }
+      // Move events temporarily cleared of unitId only if duplicate units are deleted
+      if (dupMediaEvents.length > 0) {
+        await tx.mediaEvent.deleteMany({ where: { userId, userMediaId: duplicateId } });
+      }
+      for (const u of unitsToCreate) {
+        await tx.mediaUnit.update({
+          where: { id: u.id },
+          data: { userMediaId: primaryId, parentUnitId: u.parentUnitId ? unitIdMap.get(u.parentUnitId) ?? null : null },
+        });
+      }
+      await tx.mediaUnit.deleteMany({ where: { userId, userMediaId: duplicateId } });
+      for (const me of dupMediaEvents) {
+        await tx.mediaEvent.create({
+          data: {
+            id: me.id,
+            userId: me.userId,
+            userMediaId: primaryId,
+            unitId: me.unitId ? unitIdMap.get(me.unitId) ?? null : null,
+            type: me.type,
+            cycle: me.cycle,
+            rating: me.rating,
+            progressValue: me.progressValue,
+            note: me.note,
+            occurredAt: me.occurredAt,
+            originDeviceId: me.originDeviceId,
+            createdAt: me.createdAt,
+            deletedAt: me.deletedAt,
+          },
+        });
+      }
 
       // 5. Update primary with merged fields
       const merged = await tx.userMedia.update({

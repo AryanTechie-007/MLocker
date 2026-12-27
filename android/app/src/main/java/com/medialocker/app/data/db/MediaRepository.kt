@@ -1455,4 +1455,139 @@ class MediaRepository(
     suspend fun deleteProviderRef(refId: String) {
         dao.deleteProviderRefById(refId)
     }
+
+    // --- v4.6 Duplicate Detection & Safe Cross-Provider Merge ---
+    suspend fun findDuplicateGroups(): List<DuplicateMatchGroup> {
+        val all = dao.getAllMediaOnce()
+        val refsByMedia = dao.getAllProviderRefsOnce().groupBy { it.userMediaId }
+        val candidates = all.map { m ->
+            DuplicateCandidate(
+                id = m.id,
+                mediaType = m.mediaType,
+                title = m.title,
+                year = m.year,
+                status = m.status,
+                rating = m.rating,
+                externalSource = m.externalSource,
+                externalId = m.externalId,
+                providerRefs = refsByMedia[m.id].orEmpty().map { DuplicateProviderRefKey(it.provider, it.externalId) },
+            )
+        }
+        return DuplicateMatcher.findDuplicateGroups(candidates)
+    }
+
+    suspend fun mergeDuplicates(primaryId: String, duplicateId: String): Boolean {
+        if (primaryId == duplicateId) return false
+        val primary = dao.getMediaById(primaryId) ?: return false
+        val dup = dao.getMediaById(duplicateId) ?: return false
+        val now = System.currentTimeMillis()
+        val statusRank = mapOf(
+            "completed" to 5,
+            "in_progress" to 4,
+            "on_hold" to 3,
+            "plan_to_consume" to 2,
+            "dropped" to 1,
+        )
+        val bestStatus = if ((statusRank[primary.status] ?: 0) >= (statusRank[dup.status] ?: 0)) primary.status else dup.status
+        val pRev = primary.review?.trim().orEmpty()
+        val dRev = dup.review?.trim().orEmpty()
+        val mergedReview = when {
+            pRev.isNotEmpty() && dRev.isNotEmpty() && pRev != dRev -> "$pRev\n\n---\n\n$dRev"
+            pRev.isNotEmpty() -> pRev
+            dRev.isNotEmpty() -> dRev
+            else -> null
+        }
+
+        fun unionJsonList(a: String?, b: String?): String? {
+            val out = linkedMapOf<String, String>()
+            for (raw in listOf(a, b)) {
+                if (raw.isNullOrBlank()) continue
+                val items = runCatching { json.decodeFromString<List<String>>(raw) }
+                    .getOrElse { raw.split(",") }
+                for (s in items) {
+                    val clean = s.trim()
+                    if (clean.isNotEmpty()) out.putIfAbsent(clean.lowercase(), clean)
+                }
+            }
+            return if (out.isEmpty()) null else json.encodeToString(out.values.toList())
+        }
+
+        db.withTransaction {
+            // Reassign sources
+            for (src in dao.getSourcesForMedia(duplicateId)) {
+                if (dao.getSourceByMediaAndUrl(primaryId, src.url) == null) {
+                    dao.upsertSource(src.copy(userMediaId = primaryId, updatedAtMs = now))
+                } else {
+                    dao.deleteSourceById(src.id)
+                }
+            }
+            // Reassign collections
+            for (ci in dao.getCollectionItemsForMedia(duplicateId)) {
+                if (dao.getCollectionItemByPair(ci.collectionId, primaryId) == null) {
+                    dao.upsertCollectionItem(ci.copy(userMediaId = primaryId))
+                } else {
+                    dao.deleteCollectionItemById(ci.id)
+                }
+            }
+            // Reassign sessions
+            for (sess in dao.getAllSessionsForMediaOnce(duplicateId)) {
+                dao.upsertSession(sess.copy(userMediaId = primaryId, updatedAtMs = now))
+            }
+            // Reassign provider refs
+            val primaryRefKeys = dao.getProviderRefsForMedia(primaryId).map { "${it.provider}:${it.externalId}" }.toSet()
+            for (ref in dao.getProviderRefsForMedia(duplicateId)) {
+                if ("${ref.provider}:${ref.externalId}" !in primaryRefKeys) {
+                    dao.upsertProviderRef(ref.copy(userMediaId = primaryId, updatedAtMs = now))
+                } else {
+                    dao.deleteProviderRefById(ref.id)
+                }
+            }
+            // Reassign units & events (two-pass so child parentUnitId resolves cleanly)
+            val primaryUnitByKey = dao.getAllUnitsForMediaOnce(primaryId).associateBy { it.unitKey }
+            val dupUnits = dao.getAllUnitsForMediaOnce(duplicateId)
+            val unitMap = mutableMapOf<String, String>()
+            val unitsToMove = mutableListOf<MediaUnitEntity>()
+            for (u in dupUnits) {
+                val hit = primaryUnitByKey[u.unitKey]
+                if (hit != null) {
+                    unitMap[u.id] = hit.id
+                } else {
+                    unitMap[u.id] = u.id
+                    unitsToMove.add(u)
+                }
+            }
+            for (u in unitsToMove) {
+                dao.upsertUnit(u.copy(userMediaId = primaryId, parentUnitId = u.parentUnitId?.let { unitMap[it] }, updatedAtMs = now))
+            }
+            for (ev in dao.getAllEventsForMedia(duplicateId)) {
+                dao.upsertMediaEvent(ev.copy(userMediaId = primaryId, unitId = ev.unitId?.let { unitMap[it] }))
+            }
+            // Save merged primary
+            val merged = primary.copy(
+                posterUrl = primary.posterUrl ?: dup.posterUrl,
+                overview = if ((primary.overview?.length ?: 0) >= (dup.overview?.length ?: 0)) primary.overview ?: dup.overview else dup.overview ?: primary.overview,
+                year = primary.year ?: dup.year,
+                genres = unionJsonList(primary.genres, dup.genres),
+                tags = unionJsonList(primary.tags, dup.tags),
+                status = bestStatus,
+                rating = primary.rating ?: dup.rating,
+                review = mergedReview,
+                isFavorite = primary.isFavorite || dup.isFavorite,
+                totalEpisodes = maxOfNullable(primary.totalEpisodes, dup.totalEpisodes),
+                watchedEpisodes = maxOfNullable(primary.watchedEpisodes, dup.watchedEpisodes),
+                totalChapters = maxOfNullable(primary.totalChapters, dup.totalChapters),
+                readChapters = maxOfNullable(primary.readChapters, dup.readChapters),
+                hoursPlayed = listOfNotNull(primary.hoursPlayed, dup.hoursPlayed).maxOrNull() ?: 0.0,
+                repeatCount = maxOf(primary.repeatCount, dup.repeatCount),
+                lastActivityAtMs = listOfNotNull(primary.lastActivityAtMs, dup.lastActivityAtMs).maxOrNull(),
+                updatedAtMs = now,
+            )
+            dao.upsertMedia(merged)
+        }
+        deleteMedia(duplicateId)
+        return true
+    }
+
+    private fun maxOfNullable(a: Int?, b: Int?): Int? =
+        if (a == null && b == null) null else maxOf(a ?: 0, b ?: 0)
 }

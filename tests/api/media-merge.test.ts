@@ -142,4 +142,67 @@ describe("Duplicate detection & merge API", () => {
     expect(await prisma.activitySession.count({ where: { userMediaId: p.id } })).toBe(1);
     expect(await prisma.activityEvent.count({ where: { userMediaId: p.id, sessionId: sess.id } })).toBe(1);
   });
+
+  it("preserves v4.0 MediaProviderRef, MediaUnit, and MediaEvent across merges", async () => {
+    const p = await prisma.userMedia.create({
+      data: { userId: userA, mediaType: "anime", title: "Attack on Titan", status: "in_progress", repeatCount: 1 },
+    });
+    const d = await prisma.userMedia.create({
+      data: { userId: userA, mediaType: "anime", title: "Shingeki no Kyojin", status: "completed", repeatCount: 2 },
+    });
+
+    await prisma.mediaProviderRef.create({
+      data: { userId: userA, userMediaId: p.id, provider: "anilist", externalId: "16498", isPrimary: true },
+    });
+    await prisma.mediaProviderRef.create({
+      data: { userId: userA, userMediaId: d.id, provider: "mal", externalId: "16498" },
+    });
+
+    const pUnit = await prisma.mediaUnit.create({
+      data: { userId: userA, userMediaId: p.id, unitKey: "anime:s1:episode:1", kind: "episode", number: 1 },
+    });
+    const dSharedUnit = await prisma.mediaUnit.create({
+      data: { userId: userA, userMediaId: d.id, unitKey: "anime:s1:episode:1", kind: "episode", number: 1 },
+    });
+    const dUniqueUnit = await prisma.mediaUnit.create({
+      data: { userId: userA, userMediaId: d.id, unitKey: "anime:s1:episode:2", kind: "episode", number: 2 },
+    });
+    await prisma.mediaEvent.create({
+      data: { userId: userA, userMediaId: d.id, unitId: dSharedUnit.id, type: "completed", cycle: 2 },
+    });
+    await prisma.mediaEvent.create({
+      data: { userId: userA, userMediaId: d.id, unitId: dUniqueUnit.id, type: "rated", cycle: 1, rating: 9.5 },
+    });
+
+    const previewRes = await mergeMedia(
+      new Request("http://localhost/api/media/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ primaryId: p.id, duplicateId: d.id, dryRun: true }),
+      })
+    );
+    const preview = (await previewRes.json()) as {
+      reassignedCounts: { providerRefs: number; units: number; mediaEvents: number };
+    };
+    expect(preview.reassignedCounts.providerRefs).toBe(1);
+    expect(preview.reassignedCounts.units).toBe(2);
+    expect(preview.reassignedCounts.mediaEvents).toBe(2);
+
+    const okRes = await mergeMedia(
+      new Request("http://localhost/api/media/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ primaryId: p.id, duplicateId: d.id }),
+      })
+    );
+    expect(okRes.status).toBe(200);
+    const merged = (await okRes.json()) as { item: { repeatCount: number } };
+    expect(merged.item.repeatCount).toBe(2);
+    expect(await prisma.mediaProviderRef.count({ where: { userId: userA, userMediaId: p.id } })).toBe(2);
+    expect(await prisma.mediaUnit.count({ where: { userId: userA, userMediaId: p.id } })).toBe(2);
+    const events = await prisma.mediaEvent.findMany({ where: { userId: userA, userMediaId: p.id } });
+    expect(events).toHaveLength(2);
+    expect(events.some((e) => e.unitId === pUnit.id && e.type === "completed")).toBe(true);
+    expect(events.some((e) => e.unitId === dUniqueUnit.id && e.rating === 9.5)).toBe(true);
+  });
 });

@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v4.5.0 (Expanded Android Share-to-MLocker)  
+**Status:** Active — v4.6.0 (Duplicate Detection, Merging & Cross-Provider Matching)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -735,7 +735,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v4.2.0** | **Import Preview & Conflict Resolution UI** | Interactive dry-run preview table with **Now vs. File** conflict diffs, bulk & per-row `Skip` / `Merge` / `Overwrite` actions, checkable new-title selection, shared TS/Kotlin conflict-resolution domain (`import-conflicts-v42.json`), and Android ZIP preview parity. |
 | **v4.3.0** | **Connected Importers (Trakt, AniList, Steam & StoryGraph)** | Upgraded parsers (covers, sanitized descriptions, dates, repeat tags, Trakt object exports + dedupe, Steam `appid`/hours, StoryGraph `currently-reading`/reread, canonical links), pure Kotlin `ExternalImporters.kt` parity feeding Android's conflict preview dialog, and guided local-first importer cards. |
 | **v4.4.0** | **Browser Extension Quick-Add** | One-click Quick-Add from the active browser tab (Chromium & Firefox MV3) via privacy-safe `tab.title`/`tab.url` heuristics and scoped `POST /api/extension/quick-add` with best-effort metadata enrichment, deduplication, and opt-in host permission. |
-| **v4.5.0** *(current)* | **Expanded Android Share-to-MLocker** | Share-to-MLocker Quick-Add New (title/category/status chips + dedupe + link), searchable Link Existing, `+1` progress increment on matched sources, `EXTRA_SUBJECT` title cleanup, and honest completed/dropped handling. |
+| **v4.5.0** | **Expanded Android Share-to-MLocker** | Share-to-MLocker Quick-Add New (title/category/status chips + dedupe + link), searchable Link Existing, `+1` progress increment on matched sources, `EXTRA_SUBJECT` title cleanup, and honest completed/dropped handling. |
+| **v4.6.0** *(current)* | **Duplicate Detection, Merging & Cross-Provider Matching** | Union-Find cross-provider matching (`MediaProviderRef` + normalized title, `duplicates-v46.json` TS/Kotlin), history-safe merge migrating units/events/refs/repeatCount, updated `DuplicateMergePanel`, and Android Duplicate Manager card. |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -755,4 +756,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v4.5.0):** Shipped **Expanded Android Share-to-MLocker** (`ReaderTrackingRules` title/type heuristics + JUnit tests, `MainViewModel.quickAddFromShare`, Quick-Add New / Link Existing / `+1` dialog). Schema remains Desktop SQLite **v11** & Android Room **v2**. Next sequential version: **v4.6.0 — Duplicate Detection, Merging & Cross-Provider Matching**.
+**Current position (v4.6.0):** Shipped **Duplicate Detection, Merging & Cross-Provider Matching** across Desktop/Web and Android. Schema remains Desktop SQLite **v11** & Android Room **v2**. Next sequential version: **v4.7.0 — Metadata Refresh Manager**.

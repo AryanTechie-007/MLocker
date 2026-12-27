@@ -12,6 +12,11 @@ export async function GET() {
     const items = await prisma.userMedia.findMany({
       where: { userId },
       orderBy: { updatedAt: "desc" },
+      include: {
+        providerRefs: {
+          select: { provider: true, externalId: true },
+        },
+      },
     });
 
     const groups = findDuplicateGroups(items);

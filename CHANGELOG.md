@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.6.0] — 2026-12-27 — *Duplicate Detection, Merging & Cross-Provider Matching*
+- **Cross-Provider Duplicate Matching (TS + Kotlin):** Upgraded [duplicates.ts](src/lib/domain/duplicates.ts) and added pure Kotlin `DuplicateMatcher.kt` (`shared/fixtures/duplicates-v46.json` verified identically in Vitest & JUnit) using Union-Find clustering across both normalized titles and shared `MediaProviderRef` IDs (e.g. matching `"Attack on Titan"` with `"Shingeki no Kyojin"` via `anilist:16498`) while keeping separate categories distinct.
+- **History-Safe Merge Transaction:** Fixed `POST /api/media/merge` (and Android `MediaRepository.mergeDuplicates`) to safely reassign and deduplicate `MediaProviderRef`, `MediaUnit` (with parent hierarchy remapping), and `MediaEvent` records alongside sources, collections, sessions, ratings, and journal entries, while preserving `repeatCount` and `lastActivityAt`.
+- **Desktop/Web & Android Merge UI:** Updated `DuplicateMergePanel` with `Title + Provider ID` / `Shared ID` badges and reassigned unit/event/provider dry-run counts, and added a full **Duplicates & Cross-Provider Merge** card to Android `SettingsScreen`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [4.5.0] — 2026-12-27 — *Expanded Android Share-to-MLocker*
 - **Share-to-MLocker Quick-Add & Quick Progress (Android):** Sharing a URL/text from any Android app now extracts `Intent.EXTRA_SUBJECT` + text, auto-guesses a clean title & category (`ReaderTrackingRules.guessSharedTitle` / `guessSharedMediaType`), and lets you toggle **Quick-Add New** (editable title, category chips, status chips, dedupe + link) or **Link Existing** (with live search filter and `+1` progress increment right next to matched sources).
 - **Honest Completed/Dropped Handling:** Adding a `completed` title via Share-to-MLocker saves and opens its Detail screen instead of launching automatic tracking.

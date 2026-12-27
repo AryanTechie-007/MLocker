@@ -3,6 +3,11 @@
  * Zero framework or database imports.
  */
 
+export interface DuplicateProviderRef {
+  provider: string;
+  externalId: string;
+}
+
 export interface DuplicateCandidateItem {
   id: string;
   mediaType: string;
@@ -25,11 +30,16 @@ export interface DuplicateCandidateItem {
   totalChapters: number | null;
   readChapters: number | null;
   hoursPlayed: number | null;
+  repeatCount?: number;
+  lastActivityAt?: Date | string | null;
+  providerRefs?: DuplicateProviderRef[];
   startDate: Date | string | null;
   endDate: Date | string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }
+
+export type DuplicateMatchReason = "title" | "provider_ref" | "both";
 
 export interface DuplicateGroup {
   key: string;
@@ -37,6 +47,8 @@ export interface DuplicateGroup {
   normalizedTitle: string;
   items: DuplicateCandidateItem[];
   suggestedPrimaryId: string;
+  matchReason: DuplicateMatchReason;
+  sharedProviderKeys: string[];
 }
 
 const STATUS_RANK: Record<string, number> = {
@@ -102,30 +114,107 @@ function toTimestamp(v: Date | string | null): number | null {
   return Number.isNaN(d.getTime()) ? null : d.getTime();
 }
 
+function providerRefKeys(item: DuplicateCandidateItem): string[] {
+  const keys = new Set<string>();
+  const typeKey = item.mediaType === "book" ? "novel" : item.mediaType;
+  if (item.externalSource && item.externalSource !== "manual" && item.externalId && item.externalId.trim()) {
+    keys.add(`${typeKey}|${item.externalSource.trim().toLowerCase()}:${item.externalId.trim()}`);
+  }
+  for (const ref of item.providerRefs ?? []) {
+    const prov = ref.provider.trim().toLowerCase();
+    const ext = ref.externalId.trim();
+    if (prov && prov !== "manual" && ext) {
+      keys.add(`${typeKey}|${prov}:${ext}`);
+    }
+  }
+  return [...keys];
+}
+
 export function findDuplicateGroups(items: DuplicateCandidateItem[]): DuplicateGroup[] {
-  const buckets = new Map<string, DuplicateCandidateItem[]>();
+  if (items.length < 2) return [];
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    let cur = id;
+    while (parent.get(cur) !== cur) {
+      const p = parent.get(cur)!;
+      parent.set(cur, parent.get(p)!);
+      cur = p;
+    }
+    return cur;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
+
+  for (const item of items) parent.set(item.id, item.id);
+
+  const byTitle = new Map<string, string>();
+  const byProvider = new Map<string, string>();
 
   for (const item of items) {
-    const norm = normalizeDuplicateTitle(item.title);
-    if (!norm || norm.length < 2) continue;
     const typeKey = item.mediaType === "book" ? "novel" : item.mediaType;
-    const key = `${typeKey}|${norm}`;
-    const list = buckets.get(key);
+    const norm = normalizeDuplicateTitle(item.title);
+    if (norm && norm.length >= 2) {
+      const tk = `${typeKey}|${norm}`;
+      const prev = byTitle.get(tk);
+      if (prev) union(prev, item.id);
+      else byTitle.set(tk, item.id);
+    }
+    for (const pk of providerRefKeys(item)) {
+      const prev = byProvider.get(pk);
+      if (prev) union(prev, item.id);
+      else byProvider.set(pk, item.id);
+    }
+  }
+
+  const clusters = new Map<string, DuplicateCandidateItem[]>();
+  for (const item of items) {
+    const root = find(item.id);
+    const list = clusters.get(root);
     if (list) list.push(item);
-    else buckets.set(key, [item]);
+    else clusters.set(root, [item]);
   }
 
   const groups: DuplicateGroup[] = [];
-  for (const [key, list] of buckets.entries()) {
+  for (const list of clusters.values()) {
     if (list.length < 2) continue;
     const sorted = [...list].sort((a, b) => richnessScore(b) - richnessScore(a));
-    const [mediaType, normalizedTitle] = key.split("|");
+    const primary = sorted[0];
+    const mediaType = primary.mediaType === "book" ? "novel" : primary.mediaType;
+    const normalizedTitle = normalizeDuplicateTitle(primary.title);
+
+    // Determine why items matched
+    const titleSet = new Set(list.map((i) => normalizeDuplicateTitle(i.title)));
+    const titleMatched = titleSet.size < list.length;
+
+    const refCounts = new Map<string, number>();
+    for (const item of list) {
+      for (const pk of providerRefKeys(item)) {
+        refCounts.set(pk, (refCounts.get(pk) ?? 0) + 1);
+      }
+    }
+    const sharedProviderKeys = [...refCounts.entries()]
+      .filter(([, count]) => count >= 2)
+      .map(([k]) => k.split("|")[1] ?? k)
+      .sort();
+    const providerMatched = sharedProviderKeys.length > 0;
+    const matchReason: DuplicateMatchReason =
+      titleMatched && providerMatched ? "both" : providerMatched ? "provider_ref" : "title";
+
+    const key = providerMatched
+      ? `${mediaType}|ref:${sharedProviderKeys[0]}`
+      : `${mediaType}|${normalizedTitle}`;
+
     groups.push({
       key,
       mediaType,
       normalizedTitle,
       items: sorted,
-      suggestedPrimaryId: sorted[0].id,
+      suggestedPrimaryId: primary.id,
+      matchReason,
+      sharedProviderKeys,
     });
   }
 
@@ -176,6 +265,17 @@ export function computeMergedFields(primary: DuplicateCandidateItem, duplicate: 
           ? new Date(dEnd)
           : null;
 
+  const pLast = toTimestamp(primary.lastActivityAt ?? null);
+  const dLast = toTimestamp(duplicate.lastActivityAt ?? null);
+  const lastActivityAt =
+    pLast !== null && dLast !== null
+      ? new Date(Math.max(pLast, dLast))
+      : pLast !== null
+        ? new Date(pLast)
+        : dLast !== null
+          ? new Date(dLast)
+          : null;
+
   return {
     title: primary.title.trim() || duplicate.title.trim(),
     posterUrl: primary.posterUrl || duplicate.posterUrl || null,
@@ -197,6 +297,8 @@ export function computeMergedFields(primary: DuplicateCandidateItem, duplicate: 
     totalChapters: maxNullableInt(primary.totalChapters, duplicate.totalChapters),
     readChapters: maxNullableInt(primary.readChapters, duplicate.readChapters),
     hoursPlayed: maxNullableFloat(primary.hoursPlayed, duplicate.hoursPlayed),
+    repeatCount: Math.max(primary.repeatCount ?? 0, duplicate.repeatCount ?? 0),
+    lastActivityAt,
     startDate,
     endDate,
   };

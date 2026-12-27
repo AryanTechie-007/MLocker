@@ -179,6 +179,15 @@ interface MLockerDao {
     @Query("SELECT * FROM media_provider_refs WHERE userMediaId = :mediaId ORDER BY isPrimary DESC, provider ASC")
     fun observeProviderRefsForMedia(mediaId: String): Flow<List<MediaProviderRefEntity>>
 
+    @Query("SELECT * FROM activity_sessions WHERE userMediaId = :mediaId")
+    suspend fun getAllSessionsForMediaOnce(mediaId: String): List<ActivitySessionEntity>
+
+    @Query("SELECT * FROM media_provider_refs")
+    suspend fun getAllProviderRefsOnce(): List<MediaProviderRefEntity>
+
+    @Query("SELECT * FROM media_units WHERE userMediaId = :mediaId")
+    suspend fun getAllUnitsForMediaOnce(mediaId: String): List<MediaUnitEntity>
+
     @Query("SELECT * FROM media_provider_refs WHERE userMediaId = :mediaId ORDER BY isPrimary DESC, provider ASC")
     suspend fun getProviderRefsForMedia(mediaId: String): List<MediaProviderRefEntity>
 
