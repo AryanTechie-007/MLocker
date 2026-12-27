@@ -293,7 +293,7 @@ fun SettingsScreen(
     }
 
     val wallpaperPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
+        ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             val displayName = runCatching {
@@ -450,8 +450,8 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Background Image & Glass Tint", color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Local wallpaper, frost blur, tint, glassmorphism & readable text.", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                            Text("Background Media & Glass Tint", color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Local image, animated GIF, or MP4/WebM video (up to 150 MB), frost blur, tint & glassmorphism.", color = MLockerColors.TextMuted, fontSize = 11.sp)
                         }
                         TextButton(onClick = onResetAppearance) {
                             Text("Reset", color = MLockerColors.TextSecondary, fontSize = 12.sp)
@@ -464,28 +464,70 @@ fun SettingsScreen(
                         border = BorderStroke(1.dp, MLockerColors.BorderSubtle),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Default.Image, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(18.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Background image", color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                Text(
-                                    if (!ap.backgroundImagePath.isNullOrBlank()) ap.backgroundImageName ?: "Saved wallpaper"
-                                    else "None selected (stored locally)",
-                                    color = MLockerColors.TextMuted,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    if (!ap.backgroundImagePath.isNullOrBlank() && ap.mediaKind == "video") Icons.Default.Movie else Icons.Default.Image,
+                                    contentDescription = null,
+                                    tint = MLockerColors.Accent,
+                                    modifier = Modifier.size(18.dp),
                                 )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Text("Background media", color = MLockerColors.TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        if (!ap.backgroundImagePath.isNullOrBlank() && ap.mediaKind != "image") {
+                                            Text(
+                                                ap.mediaKind.uppercase(),
+                                                color = MLockerColors.Accent,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier
+                                                    .background(MLockerColors.Accent.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        if (!ap.backgroundImagePath.isNullOrBlank()) ap.backgroundImageName ?: "Saved background"
+                                        else "Images, GIFs, or MP4/WebM up to 150 MB",
+                                        color = MLockerColors.TextMuted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { wallpaperPicker.launch(arrayOf("image/*", "video/mp4", "video/webm")) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                ) {
+                                    Text("Browse", color = MLockerColors.TextMain, fontSize = 12.sp)
+                                }
+                                if (!ap.backgroundImagePath.isNullOrBlank()) {
+                                    TextButton(onClick = onClearBackgroundImage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
+                                        Text("Clear", color = MLockerColors.StatusDropped, fontSize = 12.sp)
+                                    }
+                                }
                             }
-                            OutlinedButton(onClick = { wallpaperPicker.launch("image/*") }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                                Text("Browse", color = MLockerColors.TextMain, fontSize = 12.sp)
-                            }
-                            if (!ap.backgroundImagePath.isNullOrBlank()) {
-                                TextButton(onClick = onClearBackgroundImage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                                    Text("Clear", color = MLockerColors.StatusDropped, fontSize = 12.sp)
+                            if (!ap.backgroundImagePath.isNullOrBlank() && ap.mediaKind == "video") {
+                                HorizontalDivider(color = MLockerColors.BorderSubtle)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Pause background video", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        Text("Muted loop · pauses automatically when app is in background.", color = MLockerColors.TextMuted, fontSize = 10.sp)
+                                    }
+                                    Switch(
+                                        checked = ap.videoPaused,
+                                        onCheckedChange = { checked -> onUpdateAppearance { it.copy(videoPaused = checked) } },
+                                    )
                                 }
                             }
                         }

@@ -30,13 +30,12 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Stop Tracking Completed Titles (All Platforms)`,
+  `## Media Locker ${tagName} — Animated GIF & Video Backgrounds (All Platforms)`,
   "",
-  "### Highlights in v3.8.1:",
-  "- **No More Tracking Completed Titles:** Exiting a title on a shared site (such as `netflix.com`) can no longer fall back to tracking a previously completed title saved on that domain.",
-  "- **Desktop / Web:** `GET /api/extension/sources` now excludes both `completed` and `dropped` titles/sources. `POST /api/sessions` (timed sessions only — manual logging remains available) and `POST /api/sessions/offline` return `403 TITLE_COMPLETED`. `POST /api/sessions/heartbeat` and `PATCH /api/media/[id]` immediately seal open sessions without crediting extra time when a title is marked `completed`.",
-  "- **Chromium & Firefox Extensions:** `match.js` excludes `completed` and `dropped` titles in matching and origin permissions; `background.js` handles `TITLE_COMPLETED` cleanly and stops any active/paused session whose title disappears from freshly synced sources.",
-  "- **Android Companion:** Blocks automatic/timed tracking on `completed` titles across Share-to-MLocker, the App Usage picker, the in-app Reader, Detail timer, and `MediaRepository`, and auto-seals open sessions when a title becomes `completed`.",
+  "### Highlights in v3.9.0:",
+  "- **GIF & Video Backgrounds (Up to 150 MB):** Background Media & Glass Tint now supports static images, animated GIFs / animated WebP, and muted looping **MP4 / WebM** videos up to **150 MB** alongside full frost, tint, saturation, glassmorphism, and readable-text controls.",
+  "- **Desktop / Web:** Stores background media as raw IndexedDB `Blob`s (no base64 bloat, legacy wallpapers remain compatible) with clean object-URL revocation, split media-change events so sliders never reload the video, a **Pause background video** toggle, and automatic pause when hidden or when reduced motion is enabled.",
+  "- **Android Companion:** Adds `coil-gif` (`ImageDecoderDecoder` / `GifDecoder`) so animated GIFs and WebP actually animate, plus a muted looping `TextureView` + `MediaPlayer` video backdrop with center-crop scaling, Android 12+ `RenderEffect` blur & saturation, lifecycle pause/resume, `OpenDocument` multi-type picker, and a **Pause background video** switch.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -92,7 +91,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Stop Tracking Completed Titles (All Platforms)`,
+        name: `Media Locker ${tagName} — Animated GIF & Video Backgrounds (All Platforms)`,
         body: releaseNotes,
       }),
     });
@@ -106,7 +105,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Stop Tracking Completed Titles (All Platforms)`,
+        name: `Media Locker ${tagName} — Animated GIF & Video Backgrounds (All Platforms)`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

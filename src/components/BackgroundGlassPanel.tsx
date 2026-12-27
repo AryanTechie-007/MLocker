@@ -1,19 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { Image as ImageIcon, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Film, Image as ImageIcon, RotateCcw, Trash2 } from "lucide-react";
 import {
   APPEARANCE_CHANGED_EVENT,
   APPEARANCE_STORAGE_KEY,
+  BACKDROP_FILE_ACCEPT,
   BACKGROUND_TINT_SWATCHES,
   DEFAULT_APPEARANCE,
   applyAppearanceToDocument,
-  clearBackdropImageDataUrl,
+  clearBackdropMedia,
+  formatBackdropSize,
   loadAppearanceSettings,
-  readImageFileAsDataUrl,
   resolveAppearanceTextColors,
   saveAppearanceSettings,
-  saveBackdropImageDataUrl,
+  saveBackdropMediaBlob,
+  validateBackdropFile,
   type AppearanceSettings,
   type AppearanceTextColorMode,
 } from "@/lib/appearance";
@@ -39,6 +41,7 @@ function readAppearanceSnapshot(): string {
 export default function BackgroundGlassPanel() {
   const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [savingMedia, setSavingMedia] = useState(false);
   const rawSnapshot = useSyncExternalStore(
     subscribeAppearance,
     readAppearanceSnapshot,
@@ -58,32 +61,50 @@ export default function BackgroundGlassPanel() {
 
   const handlePickFile = async (file: File | undefined) => {
     if (!file) return;
+    const validation = validateBackdropFile({
+      type: file.type,
+      name: file.name,
+      size: file.size,
+    });
+    if ("error" in validation) {
+      showToast(validation.error, "error");
+      return;
+    }
+    setSavingMedia(true);
     try {
-      const dataUrl = await readImageFileAsDataUrl(file);
-      await saveBackdropImageDataUrl(dataUrl);
-      const enableGlass = true;
+      await saveBackdropMediaBlob(file, validation);
       const nextTextMode: AppearanceTextColorMode =
         settings.textColorMode === "theme" ? "light" : settings.textColorMode;
       update({
         hasImage: true,
         imageName: file.name,
-        glassmorphism: enableGlass,
+        mediaKind: validation.kind,
+        videoPaused: false,
+        glassmorphism: true,
         textColorMode: nextTextMode,
       });
-      showToast("Background updated — Glassmorphism & readable text enabled", "success");
+      const label =
+        validation.kind === "video"
+          ? `Video background saved (${formatBackdropSize(file.size)})`
+          : validation.kind === "gif"
+            ? `GIF background saved (${formatBackdropSize(file.size)})`
+            : "Background updated";
+      showToast(`${label} — Glassmorphism & readable text enabled`, "success");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Could not load image", "error");
+      showToast(err instanceof Error ? err.message : "Could not load background media", "error");
+    } finally {
+      setSavingMedia(false);
     }
   };
 
   const handleClearImage = async () => {
-    await clearBackdropImageDataUrl();
-    update({ hasImage: false, imageName: null });
-    showToast("Background image removed", "info");
+    await clearBackdropMedia();
+    update({ hasImage: false, imageName: null, mediaKind: "image", videoPaused: false });
+    showToast("Background media removed", "info");
   };
 
   const handleReset = async () => {
-    await clearBackdropImageDataUrl();
+    await clearBackdropMedia();
     const fresh = { ...DEFAULT_APPEARANCE };
     saveAppearanceSettings(fresh);
     applyAppearanceToDocument(fresh);
@@ -119,10 +140,10 @@ export default function BackgroundGlassPanel() {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
         <div>
           <h4 style={{ margin: 0, fontSize: "0.92rem", fontWeight: 600, color: "var(--text-primary)" }}>
-            Background Image &amp; Glass Tint
+            Background Media &amp; Glass Tint
           </h4>
           <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-            Personalize MLocker with a local wallpaper, tint color, frost blur, and translucent card wash.
+            Personalize MLocker with a local image, animated GIF, or MP4/WebM video (up to 150 MB), tint color, frost blur, and translucent card wash.
           </p>
         </div>
         <button type="button" onClick={() => void handleReset()} className="btn-secondary btn-sm">
@@ -130,49 +151,123 @@ export default function BackgroundGlassPanel() {
         </button>
       </div>
 
-      {/* Wallpaper picker */}
+      {/* Wallpaper / GIF / Video picker */}
       <div
         style={{
           display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "12px",
-          flexWrap: "wrap",
+          flexDirection: "column",
+          gap: "10px",
           padding: "12px",
           borderRadius: "var(--radius-control)",
           background: "var(--bg-card)",
           border: "1px solid var(--border-subtle)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-          <ImageIcon size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--text-primary)" }}>Background image</div>
-            <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {settings.hasImage ? settings.imageName || "Saved wallpaper" : "None selected (stored locally on device)"}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "12px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+            {settings.hasImage && settings.mediaKind === "video" ? (
+              <Film size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
+            ) : (
+              <ImageIcon size={17} style={{ color: "var(--accent)", flexShrink: 0 }} />
+            )}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.84rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                <span>Background media</span>
+                {settings.hasImage && settings.mediaKind !== "image" && (
+                  <span
+                    style={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "0.64rem",
+                      textTransform: "uppercase",
+                      letterSpacing: "0.04em",
+                      padding: "1px 6px",
+                      borderRadius: "999px",
+                      background: "var(--accent-soft)",
+                      color: "var(--accent)",
+                      border: "1px solid var(--accent-border)",
+                    }}
+                  >
+                    {settings.mediaKind}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {settings.hasImage
+                  ? settings.imageName || "Saved background"
+                  : "Images, GIFs, or MP4/WebM videos up to 150 MB (stored locally)"}
+              </div>
             </div>
           </div>
-        </div>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              void handlePickFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <button type="button" onClick={() => fileRef.current?.click()} className="btn-secondary btn-sm">
-            Browse
-          </button>
-          {settings.hasImage && (
-            <button type="button" onClick={() => void handleClearImage()} className="btn-ghost btn-sm" style={{ color: "var(--status-dropped)" }}>
-              <Trash2 size={13} /> Clear
+          <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <input
+              ref={fileRef}
+              type="file"
+              accept={BACKDROP_FILE_ACCEPT}
+              hidden
+              onChange={(e) => {
+                void handlePickFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="btn-secondary btn-sm"
+              disabled={savingMedia}
+            >
+              {savingMedia ? "Saving…" : "Browse"}
             </button>
-          )}
+            {settings.hasImage && (
+              <button
+                type="button"
+                onClick={() => void handleClearImage()}
+                className="btn-ghost btn-sm"
+                style={{ color: "var(--status-dropped)" }}
+                disabled={savingMedia}
+              >
+                <Trash2 size={13} /> Clear
+              </button>
+            )}
+          </div>
         </div>
+
+        {settings.hasImage && settings.mediaKind === "video" && (
+          <label
+            style={{
+              display: "flex",
+              alignItems: "flex-start",
+              justifyContent: "space-between",
+              gap: "12px",
+              cursor: "pointer",
+              borderTop: "1px solid var(--border-subtle)",
+              paddingTop: "10px",
+            }}
+          >
+            <div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                Pause background video
+              </div>
+              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: "2px" }}>
+                Videos loop muted and auto-pause when the window is hidden or reduced motion is enabled.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.videoPaused}
+              onChange={(e) => update({ videoPaused: e.target.checked })}
+              aria-label="Pause background video"
+              style={{ width: "16px", height: "16px", accentColor: "var(--accent)", marginTop: "2px", flexShrink: 0 }}
+            />
+          </label>
+        )}
       </div>
 
       {/* Glassmorphism Mode & Readable Text Color */}

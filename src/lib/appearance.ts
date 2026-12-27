@@ -33,10 +33,16 @@ export const BACKGROUND_TINT_SWATCHES: BackgroundTintSwatch[] = [
 ];
 
 export type AppearanceTextColorMode = "theme" | "light" | "dark" | "custom";
+export type BackdropMediaKind = "image" | "gif" | "video";
+
+export const MAX_BACKDROP_BYTES = 150 * 1024 * 1024; // 150 MB
+export const BACKDROP_FILE_ACCEPT = "image/*,video/mp4,video/webm";
 
 export interface AppearanceSettings {
   hasImage: boolean;
   imageName: string | null;
+  mediaKind: BackdropMediaKind;
+  videoPaused: boolean;
   tintId: string;
   customTintHex: string;
   frost: number;       // 0..100
@@ -50,10 +56,13 @@ export interface AppearanceSettings {
 
 export const APPEARANCE_STORAGE_KEY = "mlocker-appearance";
 export const APPEARANCE_CHANGED_EVENT = "mlocker-appearance-changed";
+export const APPEARANCE_MEDIA_CHANGED_EVENT = "mlocker-appearance-media-changed";
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   hasImage: false,
   imageName: null,
+  mediaKind: "image",
+  videoPaused: false,
   tintId: "default",
   customTintHex: "#6F217B",
   frost: 52,
@@ -72,6 +81,81 @@ function clamp100(val: unknown, fallback: number): number {
 }
 
 const VALID_TEXT_MODES: ReadonlySet<string> = new Set(["theme", "light", "dark", "custom"]);
+const VALID_MEDIA_KINDS: ReadonlySet<string> = new Set(["image", "gif", "video"]);
+const SUPPORTED_VIDEO_MIMES: ReadonlySet<string> = new Set(["video/mp4", "video/webm"]);
+const IMAGE_EXTENSIONS: ReadonlySet<string> = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "avif",
+  "bmp",
+  "apng",
+]);
+
+function fileExtension(fileName?: string | null): string {
+  if (!fileName) return "";
+  const clean = fileName.trim().toLowerCase();
+  const dot = clean.lastIndexOf(".");
+  return dot >= 0 && dot < clean.length - 1 ? clean.slice(dot + 1) : "";
+}
+
+export function inferBackdropMediaKind(
+  mimeType?: string | null,
+  fileName?: string | null
+): BackdropMediaKind | null {
+  const mime = (mimeType ?? "").trim().toLowerCase();
+  const ext = fileExtension(fileName);
+
+  if (SUPPORTED_VIDEO_MIMES.has(mime)) return "video";
+  if (mime === "image/gif") return "gif";
+  if (mime.startsWith("image/")) return "image";
+
+  // Fall back to file extension when MIME is empty or generic binary.
+  if (!mime || mime === "application/octet-stream") {
+    if (ext === "mp4" || ext === "webm") return "video";
+    if (ext === "gif") return "gif";
+    if (IMAGE_EXTENSIONS.has(ext)) return "image";
+  }
+
+  return null;
+}
+
+export function validateBackdropFile(meta: {
+  type?: string | null;
+  name?: string | null;
+  size: number;
+}): { kind: BackdropMediaKind; mimeType: string } | { error: string } {
+  const kind = inferBackdropMediaKind(meta.type, meta.name);
+  if (!kind) {
+    return {
+      error: "Please pick an image, animated GIF, or MP4/WebM video file.",
+    };
+  }
+  if (!Number.isFinite(meta.size) || meta.size <= 0) {
+    return { error: "Selected file is empty." };
+  }
+  if (meta.size > MAX_BACKDROP_BYTES) {
+    return { error: "Background file must be 150 MB or smaller." };
+  }
+  const rawMime = (meta.type ?? "").trim().toLowerCase();
+  const ext = fileExtension(meta.name);
+  const mimeType =
+    rawMime && rawMime !== "application/octet-stream"
+      ? rawMime
+      : kind === "video"
+        ? ext === "webm"
+          ? "video/webm"
+          : "video/mp4"
+        : kind === "gif"
+          ? "image/gif"
+          : ext === "png"
+            ? "image/png"
+            : ext === "webp"
+              ? "image/webp"
+              : "image/jpeg";
+  return { kind, mimeType };
+}
 
 function normalizeHex(raw: unknown, fallback: string): string {
   return typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.trim())
@@ -90,9 +174,16 @@ export function sanitizeAppearance(raw: unknown): AppearanceSettings {
     typeof r.textColorMode === "string" && VALID_TEXT_MODES.has(r.textColorMode)
       ? (r.textColorMode as AppearanceTextColorMode)
       : "theme";
+  const imageName = typeof r.imageName === "string" ? r.imageName.slice(0, 120) : null;
+  const mediaKind: BackdropMediaKind =
+    typeof r.mediaKind === "string" && VALID_MEDIA_KINDS.has(r.mediaKind)
+      ? (r.mediaKind as BackdropMediaKind)
+      : inferBackdropMediaKind(null, imageName) ?? "image";
   return {
     hasImage: Boolean(r.hasImage),
-    imageName: typeof r.imageName === "string" ? r.imageName.slice(0, 120) : null,
+    imageName,
+    mediaKind,
+    videoPaused: Boolean(r.videoPaused),
     tintId: validTint,
     customTintHex: normalizeHex(r.customTintHex, DEFAULT_APPEARANCE.customTintHex),
     frost: clamp100(r.frost, DEFAULT_APPEARANCE.frost),
@@ -226,10 +317,16 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
   }
 }
 
-// IndexedDB storage for the wallpaper Blob / data URL
+// IndexedDB storage for the wallpaper/GIF/video Blob (or legacy data URL string)
 const IDB_NAME = "mlocker_appearance";
 const IDB_STORE = "assets";
 const IDB_KEY = "bg_image";
+
+export interface LoadedBackdropMedia {
+  url: string;
+  kind: BackdropMediaKind | null;
+  revoke: boolean;
+}
 
 function openAppearanceDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -244,37 +341,69 @@ function openAppearanceDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function saveBackdropImageDataUrl(dataUrl: string): Promise<void> {
-  if (typeof indexedDB === "undefined") return;
+export async function saveBackdropMediaBlob(
+  file: Blob,
+  meta?: { kind: BackdropMediaKind; mimeType: string }
+): Promise<void> {
+  if (typeof indexedDB === "undefined") {
+    throw new Error("Local storage is unavailable in this browser context.");
+  }
+  const blobToStore =
+    meta && file.type !== meta.mimeType
+      ? new Blob([file], { type: meta.mimeType })
+      : file;
   const db = await openAppearanceDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(IDB_STORE, "readwrite");
-    tx.objectStore(IDB_STORE).put(dataUrl, IDB_KEY);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
-  db.close();
-  window.dispatchEvent(new Event(APPEARANCE_CHANGED_EVENT));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put(blobToStore, IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("Failed to save background file."));
+      tx.onabort = () => reject(tx.error ?? new Error("Not enough disk quota to save background file."));
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "QuotaExceededError") {
+      throw new Error("Not enough local browser storage space for this file.");
+    }
+    throw err;
+  } finally {
+    db.close();
+  }
+  window.dispatchEvent(new Event(APPEARANCE_MEDIA_CHANGED_EVENT));
 }
 
-export async function loadBackdropImageDataUrl(): Promise<string | null> {
+export async function loadBackdropMedia(): Promise<LoadedBackdropMedia | null> {
   if (typeof indexedDB === "undefined") return null;
   try {
     const db = await openAppearanceDb();
-    const res = await new Promise<string | null>((resolve, reject) => {
+    const res = await new Promise<unknown>((resolve, reject) => {
       const tx = db.transaction(IDB_STORE, "readonly");
       const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
-      req.onsuccess = () => resolve(typeof req.result === "string" ? req.result : null);
+      req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return res;
+    if (res instanceof Blob) {
+      return {
+        url: URL.createObjectURL(res),
+        kind: inferBackdropMediaKind(res.type, null),
+        revoke: true,
+      };
+    }
+    if (typeof res === "string" && res.length > 0) {
+      return {
+        url: res,
+        kind: null,
+        revoke: false,
+      };
+    }
+    return null;
   } catch {
     return null;
   }
 }
 
-export async function clearBackdropImageDataUrl(): Promise<void> {
+export async function clearBackdropMedia(): Promise<void> {
   if (typeof indexedDB === "undefined") return;
   try {
     const db = await openAppearanceDb();
@@ -288,17 +417,50 @@ export async function clearBackdropImageDataUrl(): Promise<void> {
   } catch {
     // Ignore cleanup errors.
   }
-  window.dispatchEvent(new Event(APPEARANCE_CHANGED_EVENT));
+  window.dispatchEvent(new Event(APPEARANCE_MEDIA_CHANGED_EVENT));
+}
+
+export async function saveBackdropImageDataUrl(dataUrl: string): Promise<void> {
+  if (typeof indexedDB === "undefined") return;
+  const db = await openAppearanceDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(dataUrl, IDB_KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+  window.dispatchEvent(new Event(APPEARANCE_MEDIA_CHANGED_EVENT));
+}
+
+export async function loadBackdropImageDataUrl(): Promise<string | null> {
+  const loaded = await loadBackdropMedia();
+  if (!loaded) return null;
+  if (loaded.revoke) {
+    URL.revokeObjectURL(loaded.url);
+    return null;
+  }
+  return loaded.url;
+}
+
+export async function clearBackdropImageDataUrl(): Promise<void> {
+  await clearBackdropMedia();
+}
+
+export function formatBackdropSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function readImageFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) {
-      reject(new Error("Please pick an image file (PNG, JPG, WebP, etc.)"));
+    const check = validateBackdropFile({ type: file.type, name: file.name, size: file.size });
+    if ("error" in check) {
+      reject(new Error(check.error));
       return;
     }
-    if (file.size > 15 * 1024 * 1024) {
-      reject(new Error("Image must be 15 MB or smaller."));
+    if (check.kind === "video") {
+      reject(new Error("Video backgrounds are stored directly as blobs, not data URLs."));
       return;
     }
     const reader = new FileReader();

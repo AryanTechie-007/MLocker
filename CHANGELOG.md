@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.9.0] — 2026-12-27
+- **Animated GIF & Video Backgrounds (Desktop/Web & Android, up to 150 MB):** Expanded **Background Media & Glass Tint** to support static images, animated GIFs / animated WebP, and muted looping **MP4 / WebM** video backgrounds up to **150 MB** with full frost, tint, saturation, glassmorphism, and readable-text controls.
+  - **Desktop / Web:** Switched IndexedDB wallpaper storage from base64 data URLs to raw `Blob`s with `URL.createObjectURL` lifecycle cleanup and race protection (legacy saved data URLs still load seamlessly). Split media-change events from slider events so dragging Frost/Tint/Saturation never reloads the video. Added a **Pause background video** toggle plus automatic pause when the window is hidden or `prefers-reduced-motion` is enabled.
+  - **Android Companion:** Added `coil-gif` (`ImageDecoderDecoder` on Android 9+ / `GifDecoder` on Android 8) so animated GIFs and animated WebP now animate properly. Added `LoopingBackdropVideo` (`TextureView` + `MediaPlayer` with center-crop transform, Android 12+ `RenderEffect` blur & saturation, lifecycle pause/resume, and a **Pause background video** switch). Switched the picker to `OpenDocument` (`image/*`, `video/mp4`, `video/webm`), raised the cap to **150 MB** with a pre-copy size check, and added pure Kotlin media classification tests.
+
 ## [3.8.1] — 2026-12-27
 - **Completed Titles Never Tracked (Desktop/Web, Extension & Android):** Fixed a bug where exiting a title on a shared streaming/reading site (e.g. `netflix.com`) could fall back to tracking a previously completed title saved on that domain.
   - **Backend / Desktop:** `GET /api/extension/sources` now excludes both `completed` and `dropped` titles/sources; `POST /api/sessions` (timed sessions only — manual logging remains allowed) and `POST /api/sessions/offline` return `403 TITLE_COMPLETED`; `POST /api/sessions/heartbeat` and `PATCH /api/media/[id]` immediately seal open sessions without crediting extra time when a title becomes `completed`; `ActiveSessionTracker` disables starting a timer on completed titles.

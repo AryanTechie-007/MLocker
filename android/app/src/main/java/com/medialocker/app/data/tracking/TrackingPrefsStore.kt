@@ -2,6 +2,7 @@ package com.medialocker.app.data.tracking
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +37,8 @@ data class CustomThemeSpec(
 data class AppearancePrefs(
     val backgroundImagePath: String? = null,
     val backgroundImageName: String? = null,
+    val mediaKind: String = "image",
+    val videoPaused: Boolean = false,
     val tintId: String = "default",
     val customTintHex: String = "#6F217B",
     val frost: Int = 52,
@@ -47,6 +50,7 @@ data class AppearancePrefs(
     val customTextHex: String = "#F8FAFC",
 ) {
     fun sanitized(): AppearancePrefs = copy(
+        mediaKind = AppearanceLogic.sanitizeBackdropMediaKind(mediaKind),
         customTintHex = AppearanceLogic.normalizeHex(customTintHex, "#6F217B"),
         frost = AppearanceLogic.clamp100(frost),
         tint = AppearanceLogic.clamp100(tint),
@@ -104,9 +108,16 @@ class TrackingPrefsStore(private val context: Context) {
             runCatching { json.decodeFromString<AppearancePrefs>(appearanceJson) }.getOrDefault(AppearancePrefs())
         } else AppearancePrefs()
         val validBgPath = rawAppearance.backgroundImagePath?.takeIf { File(it).exists() }
+        val resolvedKind = if (validBgPath != null) {
+            val fromPath = AppearanceLogic.inferBackdropMediaKind(null, validBgPath)
+            if (rawAppearance.mediaKind != "image") rawAppearance.mediaKind else fromPath ?: "image"
+        } else {
+            "image"
+        }
         val appearance = rawAppearance.copy(
             backgroundImagePath = validBgPath,
             backgroundImageName = if (validBgPath != null) rawAppearance.backgroundImageName else null,
+            mediaKind = resolvedKind,
         ).sanitized()
 
         val appsJson = prefs.getString(KEY_APPROVED_APPS, null)
@@ -203,45 +214,56 @@ class TrackingPrefsStore(private val context: Context) {
 
     suspend fun saveBackgroundImage(uri: Uri, displayName: String?): String = withContext(Dispatchers.IO) {
         val mime = context.contentResolver.getType(uri).orEmpty()
-        require(mime.isEmpty() || mime.startsWith("image/")) { "Please pick an image file (PNG, JPG, WebP)." }
+        val kind = AppearanceLogic.inferBackdropMediaKind(mime, displayName)
+            ?: throw IllegalArgumentException("Please pick an image, animated GIF, or MP4/WebM video file.")
+        val maxBytes = AppearanceLogic.MAX_BACKDROP_BYTES
+        val reportedSize = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
+            }
+        }.getOrNull()
+        require(reportedSize == null || reportedSize <= maxBytes) {
+            "Background file must be 150 MB or smaller."
+        }
         val dir = File(context.filesDir, "appearance")
         dir.mkdirs()
-        val ext = when {
-            mime.contains("png") -> "png"
-            mime.contains("webp") -> "webp"
-            mime.contains("gif") -> "gif"
-            else -> "jpg"
-        }
+        val ext = AppearanceLogic.backdropExtension(mime, displayName)
         val dest = File(dir, "backdrop.$ext")
-        val maxBytes = 15L * 1024L * 1024L
         var total = 0L
         val temp = File(dir, "backdrop.tmp")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            temp.outputStream().use { output ->
-                val buf = ByteArray(16 * 1024)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    total += n
-                    if (total > maxBytes) {
-                        temp.delete()
-                        error("Image must be 15 MB or smaller.")
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                temp.outputStream().use { output ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > maxBytes) {
+                            error("Background file must be 150 MB or smaller.")
+                        }
+                        output.write(buf, 0, n)
                     }
-                    output.write(buf, 0, n)
                 }
+            } ?: error("Could not read selected file.")
+            require(total > 0L) { "Selected file is empty." }
+            // Delete any old backdrop with a different extension only after the new copy succeeds.
+            dir.listFiles()?.filter { it.name.startsWith("backdrop.") && it != temp }?.forEach { it.delete() }
+            if (!temp.renameTo(dest)) {
+                temp.copyTo(dest, overwrite = true)
+                temp.delete()
             }
-        } ?: error("Could not read selected image.")
-        // Delete any old backdrop with a different extension
-        dir.listFiles()?.filter { it.name.startsWith("backdrop.") && it != temp }?.forEach { it.delete() }
-        if (!temp.renameTo(dest)) {
-            temp.copyTo(dest, overwrite = true)
-            temp.delete()
+        } catch (t: Throwable) {
+            runCatching { temp.delete() }
+            throw t
         }
-        val safeName = (displayName?.trim().takeUnless { it.isNullOrBlank() } ?: "Saved wallpaper").take(120)
+        val safeName = (displayName?.trim().takeUnless { it.isNullOrBlank() } ?: "Saved background").take(120)
         updateAppearance { cur ->
             cur.copy(
                 backgroundImagePath = dest.absolutePath,
                 backgroundImageName = safeName,
+                mediaKind = kind,
+                videoPaused = false,
                 glassmorphism = true,
                 textColorMode = if (cur.textColorMode == "theme") "light" else cur.textColorMode,
             )
@@ -252,7 +274,14 @@ class TrackingPrefsStore(private val context: Context) {
     fun clearBackgroundImage() {
         val dir = File(context.filesDir, "appearance")
         runCatching { dir.deleteRecursively() }
-        updateAppearance { it.copy(backgroundImagePath = null, backgroundImageName = null) }
+        updateAppearance {
+            it.copy(
+                backgroundImagePath = null,
+                backgroundImageName = null,
+                mediaKind = "image",
+                videoPaused = false,
+            )
+        }
     }
 
     fun resetAppearance() {

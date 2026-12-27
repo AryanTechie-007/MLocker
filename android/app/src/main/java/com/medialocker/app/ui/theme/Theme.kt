@@ -1,5 +1,15 @@
 package com.medialocker.app.ui.theme
 
+import android.graphics.ColorMatrix as AndroidColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Matrix
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.os.Build
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,7 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,17 +36,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.abs
 import coil.compose.AsyncImage
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.MediaStatus
@@ -345,10 +366,17 @@ object MLockerAppearance {
 
 @Composable
 fun MLockerAppearanceBackdrop(appearance: AppearancePrefs) {
-    val hasImg = !appearance.backgroundImagePath.isNullOrBlank() && File(appearance.backgroundImagePath).exists()
+    val bgPath = appearance.backgroundImagePath
+    val hasImg = !bgPath.isNullOrBlank() && File(bgPath).exists()
     val tintHex = AppearanceLogic.resolveTintHex(appearance.tintId, appearance.customTintHex)
     if (!hasImg && tintHex == null) return
 
+    val effectiveKind = if (hasImg) {
+        val inferred = AppearanceLogic.inferBackdropMediaKind(null, bgPath)
+        if (appearance.mediaKind != "image") appearance.mediaKind else inferred ?: "image"
+    } else {
+        "image"
+    }
     val isLightGlass = AppearanceLogic.resolveGlassPolarity(appearance.textColorMode, appearance.customTextHex) == "light"
     val blurDp = (appearance.frost * 0.16f).dp
     val satFactor = (appearance.saturation * 1.8f / 100f).coerceIn(0f, 1.8f)
@@ -363,17 +391,30 @@ fun MLockerAppearanceBackdrop(appearance: AppearancePrefs) {
         (appearance.tint / 100f) * 0.42f
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (hasImg) {
-            AsyncImage(
-                model = File(appearance.backgroundImagePath!!),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                colorFilter = ColorFilter.colorMatrix(colorMatrix),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (blurDp > 0.dp) Modifier.blur(blurDp) else Modifier),
-            )
+    Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+        if (hasImg && bgPath != null) {
+            if (effectiveKind == "video") {
+                val blurPx = with(LocalDensity.current) { blurDp.toPx() }
+                key(bgPath) {
+                    LoopingBackdropVideo(
+                        filePath = bgPath,
+                        blurPx = blurPx,
+                        satFactor = satFactor,
+                        paused = appearance.videoPaused,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                AsyncImage(
+                    model = File(bgPath),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    colorFilter = ColorFilter.colorMatrix(colorMatrix),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (blurDp > 0.dp) Modifier.blur(blurDp) else Modifier),
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -396,6 +437,157 @@ fun MLockerAppearanceBackdrop(appearance: AppearancePrefs) {
             )
         }
     }
+}
+
+private fun applyCenterCropTransform(
+    view: TextureView,
+    viewW: Int,
+    viewH: Int,
+    videoW: Int,
+    videoH: Int,
+) {
+    if (viewW <= 0 || viewH <= 0 || videoW <= 0 || videoH <= 0) return
+    val scaleX = viewW.toFloat() / videoW.toFloat()
+    val scaleY = viewH.toFloat() / videoH.toFloat()
+    val maxScale = maxOf(scaleX, scaleY)
+    val sx = (videoW.toFloat() * maxScale) / viewW.toFloat()
+    val sy = (videoH.toFloat() * maxScale) / viewH.toFloat()
+    val matrix = Matrix().apply {
+        setScale(sx, sy, viewW / 2f, viewH / 2f)
+    }
+    view.setTransform(matrix)
+}
+
+@Composable
+private fun LoopingBackdropVideo(
+    filePath: String,
+    blurPx: Float,
+    satFactor: Float,
+    paused: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember { mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    var isPrepared by remember { mutableStateOf(false) }
+    var videoW by remember { mutableIntStateOf(0) }
+    var videoH by remember { mutableIntStateOf(0) }
+    val playerHolder = remember { arrayOfNulls<MediaPlayer>(1) }
+    val surfaceHolder = remember { arrayOfNulls<Surface>(1) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { playerHolder[0]?.stop() }
+            runCatching { playerHolder[0]?.release() }
+            playerHolder[0] = null
+            runCatching { surfaceHolder[0]?.release() }
+            surfaceHolder[0] = null
+        }
+    }
+
+    LaunchedEffect(isPrepared, isResumed, paused) {
+        val mp = playerHolder[0] ?: return@LaunchedEffect
+        if (!isPrepared) return@LaunchedEffect
+        if (isResumed && !paused) {
+            runCatching { if (!mp.isPlaying) mp.start() }
+        } else {
+            runCatching { if (mp.isPlaying) mp.pause() }
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                val textureView = this
+                isOpaque = false
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
+                        runCatching {
+                            val surface = Surface(surfaceTexture)
+                            surfaceHolder[0] = surface
+                            val mp = MediaPlayer().apply {
+                                setSurface(surface)
+                                setDataSource(filePath)
+                                isLooping = true
+                                setVolume(0f, 0f)
+                                setOnVideoSizeChangedListener { _, w, h ->
+                                    videoW = w
+                                    videoH = h
+                                    applyCenterCropTransform(textureView, textureView.width, textureView.height, w, h)
+                                }
+                                setOnPreparedListener {
+                                    it.setVolume(0f, 0f)
+                                    it.isLooping = true
+                                    videoW = it.videoWidth
+                                    videoH = it.videoHeight
+                                    applyCenterCropTransform(textureView, textureView.width, textureView.height, it.videoWidth, it.videoHeight)
+                                    isPrepared = true
+                                }
+                                setOnErrorListener { _, _, _ ->
+                                    isPrepared = false
+                                    true
+                                }
+                                prepareAsync()
+                            }
+                            playerHolder[0] = mp
+                        }
+                    }
+
+                    override fun onSurfaceTextureSizeChanged(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
+                        applyCenterCropTransform(textureView, width, height, videoW, videoH)
+                    }
+
+                    override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                        isPrepared = false
+                        runCatching { playerHolder[0]?.stop() }
+                        runCatching { playerHolder[0]?.release() }
+                        playerHolder[0] = null
+                        runCatching { surfaceHolder[0]?.release() }
+                        surfaceHolder[0] = null
+                        return true
+                    }
+
+                    override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                }
+            }
+        },
+        update = { view ->
+            val bleedScale = if (blurPx > 0.5f) 1.06f else 1f
+            view.scaleX = bleedScale
+            view.scaleY = bleedScale
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val satEffect = if (abs(satFactor - 1f) > 0.01f) {
+                    val cm = AndroidColorMatrix().apply { setSaturation(satFactor) }
+                    RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(cm))
+                } else {
+                    null
+                }
+                val blurEffect = if (blurPx > 0.5f) {
+                    RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+                } else {
+                    null
+                }
+                val combined = when {
+                    blurEffect != null && satEffect != null -> RenderEffect.createChainEffect(blurEffect, satEffect)
+                    blurEffect != null -> blurEffect
+                    else -> satEffect
+                }
+                view.setRenderEffect(combined)
+            }
+            if (videoW > 0 && videoH > 0) {
+                applyCenterCropTransform(view, view.width, view.height, videoW, videoH)
+            }
+        },
+    )
 }
 
 private fun parseHexColor(hex: String, fallback: Color): Color {

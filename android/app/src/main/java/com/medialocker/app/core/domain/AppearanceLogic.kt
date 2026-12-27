@@ -32,10 +32,57 @@ val BACKGROUND_TINT_SWATCHES: List<TintSwatch> = listOf(
 )
 
 val VALID_TEXT_COLOR_MODES: Set<String> = setOf("theme", "light", "dark", "custom")
+val VALID_BACKDROP_MEDIA_KINDS: Set<String> = setOf("image", "gif", "video")
+
+const val MAX_BACKDROP_BYTES: Long = 150L * 1024L * 1024L
+
+private val SUPPORTED_VIDEO_MIMES: Set<String> = setOf("video/mp4", "video/webm")
+private val IMAGE_EXTENSIONS: Set<String> = setOf("png", "jpg", "jpeg", "webp", "avif", "bmp", "apng")
 
 val HEX_COLOR_REGEX = Regex("^#[0-9a-fA-F]{6}$")
 
 object AppearanceLogic {
+    private fun fileExtension(fileName: String?): String {
+        val clean = fileName?.trim()?.lowercase().orEmpty()
+        val dot = clean.lastIndexOf('.')
+        return if (dot >= 0 && dot < clean.length - 1) clean.substring(dot + 1) else ""
+    }
+
+    fun inferBackdropMediaKind(mimeType: String?, fileName: String?): String? {
+        val mime = mimeType?.trim()?.lowercase().orEmpty()
+        val ext = fileExtension(fileName)
+
+        if (mime in SUPPORTED_VIDEO_MIMES) return "video"
+        if (mime == "image/gif") return "gif"
+        if (mime.startsWith("image/")) return "image"
+
+        if (mime.isEmpty() || mime == "application/octet-stream") {
+            return when (ext) {
+                "mp4", "webm" -> "video"
+                "gif" -> "gif"
+                in IMAGE_EXTENSIONS -> "image"
+                else -> null
+            }
+        }
+        return null
+    }
+
+    fun sanitizeBackdropMediaKind(raw: String?): String =
+        if (raw != null && raw in VALID_BACKDROP_MEDIA_KINDS) raw else "image"
+
+    fun backdropExtension(mimeType: String?, fileName: String?): String {
+        val mime = mimeType?.trim()?.lowercase().orEmpty()
+        val ext = fileExtension(fileName)
+        return when {
+            mime == "video/webm" || ext == "webm" -> "webm"
+            mime == "video/mp4" || ext == "mp4" -> "mp4"
+            mime == "image/gif" || ext == "gif" -> "gif"
+            mime.contains("png") || ext == "png" -> "png"
+            mime.contains("webp") || ext == "webp" -> "webp"
+            else -> "jpg"
+        }
+    }
+
     fun isValidHexColor(value: String?): Boolean {
         if (value == null) return false
         return HEX_COLOR_REGEX.matches(value.trim())

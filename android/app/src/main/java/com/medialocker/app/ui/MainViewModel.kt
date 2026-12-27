@@ -393,12 +393,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runCatching { app.trackingPrefs.saveBackgroundImage(uri, displayName) }
                 .onSuccess { showToast("Background updated — Glassmorphism & readable text enabled") }
-                .onFailure { showToast(it.message ?: "Could not load background image") }
+                .onFailure { showToast(it.message ?: "Could not load background media") }
         }
     }
     fun clearBackgroundImage() {
         app.trackingPrefs.clearBackgroundImage()
-        showToast("Background image removed")
+        showToast("Background media removed")
     }
     fun resetAppearance() {
         app.trackingPrefs.resetAppearance()

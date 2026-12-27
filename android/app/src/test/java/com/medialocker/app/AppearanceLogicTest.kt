@@ -2,6 +2,7 @@ package com.medialocker.app
 
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.BACKGROUND_TINT_SWATCHES
+import com.medialocker.app.core.domain.MAX_BACKDROP_BYTES
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,6 +17,31 @@ class AppearanceLogicTest {
         assertEquals("#6F217B", AppearanceLogic.resolveTintHex("purple", "#123456"))
         assertEquals("#ABCDEF", AppearanceLogic.resolveTintHex("custom", "#abcdef"))
         assertEquals("#6F217B", AppearanceLogic.resolveTintHex("custom", "bad-hex"))
+    }
+
+    @Test
+    fun classifiesAndSanitizesBackdropMediaKindsAndExtensions() {
+        assertEquals(150L * 1024L * 1024L, MAX_BACKDROP_BYTES)
+        assertEquals("image", AppearanceLogic.inferBackdropMediaKind("image/png", "wall.png"))
+        assertEquals("gif", AppearanceLogic.inferBackdropMediaKind("image/gif", "loop.gif"))
+        assertEquals("video", AppearanceLogic.inferBackdropMediaKind("video/mp4", "bg.mp4"))
+        assertEquals("video", AppearanceLogic.inferBackdropMediaKind("video/webm", "bg.webm"))
+        assertEquals("video", AppearanceLogic.inferBackdropMediaKind("", "clip.MP4"))
+        assertEquals("gif", AppearanceLogic.inferBackdropMediaKind("application/octet-stream", "anim.gif"))
+        assertEquals("image", AppearanceLogic.inferBackdropMediaKind("", "photo.webp"))
+        assertNull(AppearanceLogic.inferBackdropMediaKind("video/quicktime", "clip.mov"))
+        assertNull(AppearanceLogic.inferBackdropMediaKind("application/pdf", "doc.pdf"))
+
+        assertEquals("video", AppearanceLogic.sanitizeBackdropMediaKind("video"))
+        assertEquals("gif", AppearanceLogic.sanitizeBackdropMediaKind("gif"))
+        assertEquals("image", AppearanceLogic.sanitizeBackdropMediaKind("unknown"))
+
+        assertEquals("webm", AppearanceLogic.backdropExtension("video/webm", "clip.bin"))
+        assertEquals("mp4", AppearanceLogic.backdropExtension("", "clip.MP4"))
+        assertEquals("gif", AppearanceLogic.backdropExtension("image/gif", "a.bin"))
+        assertEquals("png", AppearanceLogic.backdropExtension("image/png", "a.bin"))
+        assertEquals("webp", AppearanceLogic.backdropExtension("image/webp", "a.bin"))
+        assertEquals("jpg", AppearanceLogic.backdropExtension("image/jpeg", "a.bin"))
     }
 
     @Test

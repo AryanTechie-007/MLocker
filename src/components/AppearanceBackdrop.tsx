@@ -1,77 +1,189 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   APPEARANCE_CHANGED_EVENT,
+  APPEARANCE_MEDIA_CHANGED_EVENT,
   DEFAULT_APPEARANCE,
   applyAppearanceToDocument,
+  inferBackdropMediaKind,
   loadAppearanceSettings,
-  loadBackdropImageDataUrl,
+  loadBackdropMedia,
   resolveAppearanceTextColors,
   resolveTintColor,
   type AppearanceSettings,
+  type LoadedBackdropMedia,
 } from "@/lib/appearance";
 
 export default function AppearanceBackdrop() {
   const [settings, setSettings] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [media, setMedia] = useState<LoadedBackdropMedia | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const currentObjectUrlRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
 
   useEffect(() => {
     let active = true;
-    const sync = () => {
+
+    const releaseObjectUrl = (url: string | null) => {
+      if (url) {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // Ignore revoke failures on already-released URLs.
+        }
+      }
+    };
+
+    const loadMedia = () => {
+      const next = loadAppearanceSettings();
+      const seq = ++loadSeqRef.current;
+      if (!next.hasImage) {
+        releaseObjectUrl(currentObjectUrlRef.current);
+        currentObjectUrlRef.current = null;
+        setMedia(null);
+        return;
+      }
+      void loadBackdropMedia().then((loaded) => {
+        if (!active || seq !== loadSeqRef.current) {
+          if (loaded?.revoke) releaseObjectUrl(loaded.url);
+          return;
+        }
+        const prevUrl = currentObjectUrlRef.current;
+        currentObjectUrlRef.current = loaded?.revoke ? loaded.url : null;
+        if (prevUrl && prevUrl !== currentObjectUrlRef.current) {
+          releaseObjectUrl(prevUrl);
+        }
+        setMedia(loaded);
+      });
+    };
+
+    const syncSettings = () => {
       const next = loadAppearanceSettings();
       if (!active) return;
       setSettings(next);
       applyAppearanceToDocument(next);
-      if (next.hasImage) {
-        void loadBackdropImageDataUrl().then((url) => {
-          if (active) setImageUrl(url);
-        });
-      } else {
-        setImageUrl(null);
-      }
     };
-    sync();
-    window.addEventListener(APPEARANCE_CHANGED_EVENT, sync);
-    window.addEventListener("storage", sync);
+
+    const handleStorage = () => {
+      syncSettings();
+      loadMedia();
+    };
+
+    syncSettings();
+    loadMedia();
+
+    window.addEventListener(APPEARANCE_CHANGED_EVENT, syncSettings);
+    window.addEventListener(APPEARANCE_MEDIA_CHANGED_EVENT, loadMedia);
+    window.addEventListener("storage", handleStorage);
     return () => {
       active = false;
-      window.removeEventListener(APPEARANCE_CHANGED_EVENT, sync);
-      window.removeEventListener("storage", sync);
+      loadSeqRef.current += 1;
+      releaseObjectUrl(currentObjectUrlRef.current);
+      currentObjectUrlRef.current = null;
+      window.removeEventListener(APPEARANCE_CHANGED_EVENT, syncSettings);
+      window.removeEventListener(APPEARANCE_MEDIA_CHANGED_EVENT, loadMedia);
+      window.removeEventListener("storage", handleStorage);
     };
   }, []);
 
   const tintColor = resolveTintColor(settings);
-  const hasImage = settings.hasImage && Boolean(imageUrl);
-  if (!hasImage && !tintColor) return null;
+  const hasMedia = settings.hasImage && Boolean(media?.url);
+  const effectiveKind =
+    media?.kind ??
+    (settings.mediaKind !== "image"
+      ? settings.mediaKind
+      : inferBackdropMediaKind(null, settings.imageName) ?? "image");
+  const isVideo = hasMedia && effectiveKind === "video";
+
+  // Pause video automatically when paused by user, window is hidden, or reduced motion is preferred.
+  useEffect(() => {
+    if (!isVideo) return;
+    const el = videoRef.current;
+    if (!el) return;
+
+    const motionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    const applyPlayback = () => {
+      const shouldPause =
+        settings.videoPaused ||
+        document.hidden ||
+        Boolean(motionQuery?.matches);
+      if (shouldPause) {
+        el.pause();
+      } else {
+        void el.play().catch(() => {
+          // Autoplay may be blocked transiently before media metadata loads.
+        });
+      }
+    };
+
+    applyPlayback();
+    document.addEventListener("visibilitychange", applyPlayback);
+    if (motionQuery) {
+      motionQuery.addEventListener("change", applyPlayback);
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", applyPlayback);
+      if (motionQuery) {
+        motionQuery.removeEventListener("change", applyPlayback);
+      }
+    };
+  }, [isVideo, media?.url, settings.videoPaused]);
+
+  if (!hasMedia && !tintColor) return null;
 
   const blurPx = (settings.frost * 0.16).toFixed(1);
   const satPct = Math.round(settings.saturation * 1.8);
   const tintOpacity = (settings.tint / 100).toFixed(2);
   const isLightGlass = resolveAppearanceTextColors(settings).polarity === "light";
+  const mediaFilter = `blur(${blurPx}px) saturate(${satPct}%)`;
+  const mediaTransform = Number(blurPx) > 0 ? "scale(1.04)" : undefined;
 
   return (
     <div className="mlocker-backdrop-root" aria-hidden="true">
-      {hasImage && imageUrl && (
-        <div
-          className="mlocker-backdrop-img"
-          style={{
-            backgroundImage: `url("${imageUrl.replace(/"/g, "")}")`,
-            filter: `blur(${blurPx}px) saturate(${satPct}%)`,
-            transform: Number(blurPx) > 0 ? "scale(1.04)" : undefined,
-          }}
-        />
+      {hasMedia && media && (
+        isVideo ? (
+          <video
+            ref={videoRef}
+            key={media.url}
+            src={media.url}
+            className="mlocker-backdrop-video"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            disablePictureInPicture
+            style={{
+              filter: mediaFilter,
+              transform: mediaTransform,
+            }}
+          />
+        ) : (
+          <div
+            className="mlocker-backdrop-img"
+            style={{
+              backgroundImage: `url("${media.url.replace(/"/g, "")}")`,
+              filter: mediaFilter,
+              transform: mediaTransform,
+            }}
+          />
+        )
       )}
       <div
         className="mlocker-backdrop-tint"
         style={{
           background: tintColor ?? (isLightGlass ? "#F8FAFC" : "#0B0D14"),
-          opacity: hasImage
+          opacity: hasMedia
             ? Number(tintOpacity) * (settings.glassmorphism ? 0.48 : 0.68)
             : Number(tintOpacity) * 0.42,
         }}
       />
-      {hasImage && settings.glassmorphism && (
+      {hasMedia && settings.glassmorphism && (
         <div
           className="mlocker-backdrop-vignette"
           style={{
