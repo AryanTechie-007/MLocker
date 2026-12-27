@@ -55,7 +55,35 @@
         <button id="link-save" class="primary">Link &amp; track</button>
         <button id="link-cancel" hidden>Cancel</button>
       </div>
-      <p id="link-empty" class="muted" hidden>Add a title in Media Locker first, then open this popup to link it.</p>
+      <p id="link-empty" class="muted" hidden>No matching title yet? Use Quick-Add below.</p>
+    </div>
+
+    <div id="quick-add" class="card" hidden>
+      <p><strong>Quick-Add new title</strong> from this tab:</p>
+      <input id="qa-title" type="text" placeholder="Title name..." autocomplete="off" />
+      <div class="row" style="margin-top: 6px; gap: 6px">
+        <select id="qa-type" style="flex: 1">
+          <option value="movie">Movie</option>
+          <option value="tv">TV Show</option>
+          <option value="anime">Anime</option>
+          <option value="manga">Manga</option>
+          <option value="novel">Book / Novel</option>
+          <option value="game">Game</option>
+        </select>
+        <select id="qa-status" style="flex: 1">
+          <option value="in_progress">In Progress</option>
+          <option value="plan_to_consume">Plan to Consume</option>
+          <option value="completed">Completed</option>
+        </select>
+      </div>
+      <label class="row muted" style="margin-top: 6px; gap: 6px; cursor: pointer">
+        <input id="qa-attach" type="checkbox" checked />
+        <span>Attach &amp; track <span id="qa-domain"></span></span>
+      </label>
+      <div class="row" style="margin-top: 8px">
+        <button id="qa-save" class="primary">Add to Media Locker</button>
+      </div>
+      <p id="qa-notice" class="muted" hidden style="margin-top: 6px"></p>
     </div>
 
     <div id="grant" class="card" hidden>

@@ -2,6 +2,12 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.4.0] — 2026-12-27 — *Browser Extension Quick-Add*
+- **One-Click Quick-Add from Active Tab (Chrome/Edge/Brave & Firefox MV3):** Added a **Quick-Add new title** card directly inside the extension popup with privacy-safe `tab.title`/`tab.url` heuristics (`extension/lib/title-clean.js` — zero DOM scraping, zero page-content access). Choose category, status, and whether to attach & track the current site (host permission requested synchronously on click).
+- **Scoped Quick-Add API (`POST /api/extension/quick-add`):** Authenticates via the scoped extension device token (`401` when unauth/revoked), enriches metadata best-effort from key-free catalogues, deduplicates against existing `(userId, mediaType, normalizedTitle)` records, skips non-trackable catalogue/storefront links cleanly, and emits live sync updates. Zero DB migration — stays Desktop SQLite **v11** & Android Room **v2**.
+- **Platform Note:** Browser Extension Quick-Add is browser-companion specific; Android already handles URL sharing and gains its expanded Share-to-MLocker Quick-Add flow in **`v4.5.0`**.
+- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.
+
 ## [4.3.0] — 2026-12-27 — *Connected Importers (Trakt, AniList, Steam & StoryGraph)*
 - **Upgraded AniList, Trakt, Steam & StoryGraph Importers (Desktop/Web & Android):**
   - **AniList (`.json`):** Now imports covers, HTML-sanitized descriptions, fuzzy `startedAt`/`completedAt` dates, repeat (`rewatch`/`reread`) tags, and collision-free canonical `anilist.co` source links.

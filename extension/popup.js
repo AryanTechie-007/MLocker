@@ -2,6 +2,7 @@
 const $ = (id) => document.getElementById(id);
 let latest = null;
 let linkPanelExpanded = false;
+let qaPrefilledForUrl = null;
 
 const send = (message) => chrome.runtime.sendMessage(message);
 
@@ -142,6 +143,18 @@ function render(s) {
     renderLinkOptions(titles, s.activeTab.suggestedUserMediaId, $("link-filter").value);
   }
 
+  $("quick-add").hidden = !showLinkPanel;
+  if (showLinkPanel && s.activeTab) {
+    $("qa-domain").textContent = s.activeTab.domain;
+    if (qaPrefilledForUrl !== s.activeTab.url) {
+      qaPrefilledForUrl = s.activeTab.url;
+      $("qa-title").value = s.activeTab.guessedTitle || "";
+      $("qa-type").value = s.activeTab.guessedMediaType || "movie";
+      $("qa-attach").checked = true;
+      $("qa-notice").hidden = true;
+    }
+  }
+
   $("grant").hidden = s.sitesGranted || s.origins.length === 0;
   $("grant-count").textContent = String(s.siteCount);
   $("error").hidden = !s.lastError;
@@ -209,6 +222,54 @@ $("link-save").addEventListener("click", () => {
     $("link-filter").value = "";
     render(res);
   });
+});
+$("qa-save").addEventListener("click", () => {
+  if (!latest || !latest.activeTab) return;
+  const title = $("qa-title").value.trim();
+  const mediaType = $("qa-type").value;
+  const status = $("qa-status").value;
+  const attachSource = $("qa-attach").checked;
+  const { url, domain, origins } = latest.activeTab;
+  if (!title) {
+    $("error").hidden = false;
+    $("error").textContent = "Enter a title before adding.";
+    return;
+  }
+  $("qa-save").disabled = true;
+  $("error").hidden = true;
+  const runAdd = async (doAttach) => {
+    const res = await send({ type: "quickAdd", title, mediaType, status, url, name: domain, attachSource: doAttach });
+    $("qa-save").disabled = false;
+    if (res && res.error) {
+      $("error").hidden = false;
+      $("error").textContent = res.error;
+      return;
+    }
+    const info = res && res.quickAddResult;
+    if (info) {
+      $("qa-notice").hidden = false;
+      $("qa-notice").textContent =
+        `${info.created ? "Added" : "Matched"} "${info.title}"` +
+        (info.sourceAttached ? " and linked this tab." : info.sourceReason ? ` (${info.sourceReason})` : ".");
+    }
+    qaPrefilledForUrl = null;
+    linkPanelExpanded = false;
+    render(res);
+  };
+  if (attachSource && origins && origins.length > 0) {
+    // Call permissions.request synchronously from click handler so Chrome/Firefox prompts properly.
+    chrome.permissions.request({ origins }).then((granted) => {
+      if (!granted) {
+        $("error").hidden = false;
+        $("error").textContent = `Access to ${domain} was denied; adding title without automatic tracking.`;
+        $("qa-attach").checked = false;
+        return runAdd(false);
+      }
+      return runAdd(true);
+    });
+  } else {
+    void runAdd(attachSource);
+  }
 });
 $("grant-button").addEventListener("click", () => {
   // Must be called straight from the click for Chrome to show the prompt.

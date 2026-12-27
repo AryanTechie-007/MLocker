@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Connected Importers (Trakt, AniList, Steam & StoryGraph)`;
+const releaseTitle = `Media Locker ${tagName} — Browser Extension Quick-Add`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.3.0 (Connected Importers — Trakt, AniList, Steam & StoryGraph):",
-  "- **Upgraded AniList, Trakt, Steam & StoryGraph Parsers:** Extracts AniList covers, sanitized descriptions, fuzzy dates, repeat (`rewatch`/`reread`) tags, Trakt full-object exports (`watched_movies`, `watched_shows`, `ratings`, `watchlist`) with row deduplication, Steam `appid`/playtime hours, StoryGraph `currently-reading` & reread tags, and collision-free canonical source links.",
-  "- **Android Importer Parity:** Added pure Kotlin `ExternalImporters.kt` (`shared/fixtures/connected-importers-v43.json` verified identically by Vitest & JUnit). Picking AniList/Trakt/Steam/StoryGraph files on Android feeds straight into the interactive **Import Preview & Conflict Resolution** dialog.",
-  "- **Guided Local-First UI:** Added a **Connected Importers** card in Settings with export instructions and imported field summaries (zero OAuth tokens, 100% local file import). Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v4.4.0 (Browser Extension Quick-Add):",
+  "- **One-Click Quick-Add from Active Tab (Chromium & Firefox MV3):** Add new titles directly from the popup with privacy-safe `tab.title`/`tab.url` heuristics (`extension/lib/title-clean.js` — zero DOM scraping). Select category, status, and whether to attach & track the current site (opt-in host permission requested on click).",
+  "- **Scoped Quick-Add API (`POST /api/extension/quick-add`):** Authenticates via scoped extension token (`401` unauth), best-effort key-free catalogue enrichment, deduplication on `(userId, mediaType, normalizedTitle)`, safe skipping of non-trackable catalogue/store links, and live sync events. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "- **Platform Note:** Browser Extension Quick-Add is browser-companion specific; Android gets its expanded Share-to-MLocker Quick-Add flow in **`v4.5.0`**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

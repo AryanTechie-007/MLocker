@@ -12,6 +12,7 @@
  * access to a site, Chrome doesn't even show its URL to the extension).
  */
 import { pickSource, originPatterns, hostOf, matchTitleInList } from "./lib/match.js";
+import { guessTitleFromTab, guessMediaTypeFromTab } from "./lib/title-clean.js";
 import {
   decide,
   afterEvent,
@@ -588,6 +589,8 @@ function buildActiveTabInfo(cfg, url, tabTitle) {
   return {
     url,
     title: tabTitle || domain,
+    guessedTitle: guessTitleFromTab(tabTitle, domain),
+    guessedMediaType: guessMediaTypeFromTab(url, tabTitle),
     domain,
     origins: originPatterns([{ domain }]),
     suggestedUserMediaId: suggested ? suggested.userMediaId : null,
@@ -680,6 +683,49 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const nextCfg = await getConfig();
         await refreshSources(nextCfg);
         return status();
+      }
+      case "quickAdd": {
+        const cfg = await getConfig();
+        if (!cfg.token) throw new Error("Not connected to Media Locker.");
+        const title = typeof message.title === "string" ? message.title.trim() : "";
+        if (!title) throw new Error("Enter a title before adding.");
+        let r;
+        try {
+          r = await api(cfg, "/api/extension/quick-add", {
+            method: "POST",
+            body: JSON.stringify({
+              title,
+              mediaType: message.mediaType,
+              status: message.status,
+              url: typeof message.url === "string" ? message.url : undefined,
+              name: typeof message.name === "string" && message.name.trim() ? message.name.trim() : undefined,
+              attachSource: message.attachSource !== false,
+            }),
+          });
+        } catch (err) {
+          if (isNetworkError(err)) {
+            await setConfig({ appOffline: true });
+            throw new Error("Can't reach Media Locker. Open the app to quick-add a title.");
+          }
+          throw err;
+        }
+        if (!r.ok) throw new HttpError(r.status, r.body);
+        const domain = typeof message.url === "string" ? hostOf(message.url) : null;
+        if (domain && r.body?.sourceAttached && r.body?.media?.id) {
+          await setConfig({ choices: { ...cfg.choices, [domain]: r.body.media.id } });
+        }
+        const nextCfg = await getConfig();
+        await refreshSources(nextCfg);
+        const nextStatus = await status();
+        return {
+          ...nextStatus,
+          quickAddResult: {
+            title: r.body?.media?.title || title,
+            created: Boolean(r.body?.created),
+            sourceAttached: Boolean(r.body?.sourceAttached),
+            sourceReason: r.body?.sourceReason || null,
+          },
+        };
       }
       case "refresh": {
         const cfg = await getConfig();
