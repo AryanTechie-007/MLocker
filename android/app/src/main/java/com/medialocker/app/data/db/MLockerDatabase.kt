@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -18,12 +19,18 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncIdAliasEntity::class,
     ],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class MLockerDatabase : RoomDatabase() {
     abstract fun dao(): MLockerDao
 
     companion object {
+        /**
+         * Ordered Room migrations registered for every schema bump starting with v4.0.
+         * Never call fallbackToDestructiveMigration() — preserve user history on every upgrade.
+         */
+        val ALL_MIGRATIONS: Array<Migration> = emptyArray()
+
         @Volatile
         private var INSTANCE: MLockerDatabase? = null
 
@@ -35,6 +42,7 @@ abstract class MLockerDatabase : RoomDatabase() {
                     "mlocker_android.db",
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                    .addMigrations(*ALL_MIGRATIONS)
                     .addCallback(object : Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)

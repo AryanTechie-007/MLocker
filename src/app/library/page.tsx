@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, Suspense } from "react";
+import { useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -40,6 +40,8 @@ import {
   getQuickIncrementSpec,
 } from "@/lib/media-display";
 
+const LIBRARY_PAGE_SIZE = 48;
+
 function LibraryContent() {
   const { showToast } = useToast();
   const searchParams = useSearchParams();
@@ -54,6 +56,7 @@ function LibraryContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("updatedAt");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [visibleCount, setVisibleCount] = useState(LIBRARY_PAGE_SIZE);
 
   // Bulk selection
   const [selectMode, setSelectMode] = useState(false);
@@ -139,11 +142,15 @@ function LibraryContent() {
     filterFavorites ||
     searchQuery.trim().length > 0;
 
+  const displayedItems = sortedItems.slice(0, visibleCount);
+  const remainingCount = Math.max(0, sortedItems.length - displayedItems.length);
+
   const resetFilters = () => {
     setActiveType("all");
     setActiveStatus("all");
     setFilterFavorites(false);
     setSearchQuery("");
+    setVisibleCount(LIBRARY_PAGE_SIZE);
   };
 
   // After an import, clear filters so every newly added title is visible, then reload.
@@ -155,10 +162,9 @@ function LibraryContent() {
   });
 
   // Only act on selected titles that are still in the library and visible.
-  const visibleSelected = useMemo(
-    () => sortedItems.filter((i) => selectedIds.has(i.id)).map((i) => i.id),
-    [sortedItems, selectedIds]
-  );
+  const visibleSelected = sortedItems
+    .filter((i) => selectedIds.has(i.id))
+    .map((i) => i.id);
 
   const toggleSelected = (id: string) => {
     setSelectedIds((prev) => {
@@ -216,7 +222,10 @@ function LibraryContent() {
       <CategoryTabs
         tabs={categoryTabs}
         activeType={activeType}
-        onChange={setActiveType}
+        onChange={(nextType) => {
+          setActiveType(nextType);
+          setVisibleCount(LIBRARY_PAGE_SIZE);
+        }}
         ariaLabel="Library media categories"
       />
 
@@ -227,7 +236,10 @@ function LibraryContent() {
             <div style={{ flex: "1 1 240px", minWidth: "200px", maxWidth: "380px" }}>
               <SearchInput
                 value={searchQuery}
-                onChange={setSearchQuery}
+                onChange={(nextQ) => {
+                  setSearchQuery(nextQ);
+                  setVisibleCount(LIBRARY_PAGE_SIZE);
+                }}
                 placeholder="Filter by title or genre..."
                 aria-label="Filter library"
                 style={{ height: "38px" }}
@@ -237,7 +249,10 @@ function LibraryContent() {
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginLeft: "auto" }}>
               <select
                 value={activeStatus}
-                onChange={(e) => setActiveStatus(e.target.value)}
+                onChange={(e) => {
+                  setActiveStatus(e.target.value);
+                  setVisibleCount(LIBRARY_PAGE_SIZE);
+                }}
                 className="select-control"
                 aria-label="Filter by status"
                 style={{ width: "auto", minWidth: "150px", height: "38px", padding: "6px 12px" }}
@@ -252,7 +267,10 @@ function LibraryContent() {
 
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setVisibleCount(LIBRARY_PAGE_SIZE);
+                }}
                 className="select-control"
                 aria-label="Sort media"
                 style={{ width: "auto", minWidth: "160px", height: "38px", padding: "6px 12px" }}
@@ -295,7 +313,10 @@ function LibraryContent() {
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
               <button
                 type="button"
-                onClick={() => setFilterFavorites(!filterFavorites)}
+                onClick={() => {
+                  setFilterFavorites(!filterFavorites);
+                  setVisibleCount(LIBRARY_PAGE_SIZE);
+                }}
                 className="card-action-btn"
                 data-active={filterFavorites ? "true" : "false"}
                 aria-pressed={filterFavorites}
@@ -393,7 +414,7 @@ function LibraryContent() {
         />
       ) : viewMode === "grid" ? (
         <MediaGrid>
-          {sortedItems.map((item) => (
+          {displayedItems.map((item) => (
             <MediaCard
               key={item.id}
               item={item}
@@ -455,7 +476,7 @@ function LibraryContent() {
               </tr>
             </thead>
             <tbody>
-              {sortedItems.map((item) => {
+              {displayedItems.map((item) => {
                 const progress = getMediaProgress(item);
                 return (
                   <tr
@@ -547,6 +568,41 @@ function LibraryContent() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && !error && sortedItems.length > LIBRARY_PAGE_SIZE && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "12px",
+            flexWrap: "wrap",
+            padding: "8px 0 4px",
+          }}
+        >
+          <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            Showing {displayedItems.length} of {sortedItems.length}
+          </span>
+          {remainingCount > 0 && (
+            <>
+              <button
+                type="button"
+                className="btn-secondary btn-sm"
+                onClick={() => setVisibleCount((prev) => prev + LIBRARY_PAGE_SIZE)}
+              >
+                Show {Math.min(LIBRARY_PAGE_SIZE, remainingCount)} more
+              </button>
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => setVisibleCount(sortedItems.length)}
+              >
+                Show all ({sortedItems.length})
+              </button>
+            </>
+          )}
         </div>
       )}
 

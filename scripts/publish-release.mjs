@@ -30,12 +30,15 @@ const headers = {
 };
 
 const releaseNotes = [
-  `## Media Locker ${tagName} — Animated GIF & Video Backgrounds (All Platforms)`,
+  `## Media Locker ${tagName} — Stabilization & Migration Readiness (M6.1)`,
   "",
-  "### Highlights in v3.9.0:",
-  "- **GIF & Video Backgrounds (Up to 150 MB):** Background Media & Glass Tint now supports static images, animated GIFs / animated WebP, and muted looping **MP4 / WebM** videos up to **150 MB** alongside full frost, tint, saturation, glassmorphism, and readable-text controls.",
-  "- **Desktop / Web:** Stores background media as raw IndexedDB `Blob`s (no base64 bloat, legacy wallpapers remain compatible) with clean object-URL revocation, split media-change events so sliders never reload the video, a **Pause background video** toggle, and automatic pause when hidden or when reduced motion is enabled.",
-  "- **Android Companion:** Adds `coil-gif` (`ImageDecoderDecoder` / `GifDecoder`) so animated GIFs and WebP actually animate, plus a muted looping `TextureView` + `MediaPlayer` video backdrop with center-crop scaling, Android 12+ `RenderEffect` blur & saturation, lifecycle pause/resume, `OpenDocument` multi-type picker, and a **Pause background video** switch.",
+  "### Highlights in v3.10.0:",
+  "- **Android Room Schema Export & Migrations:** Enabled `exportSchema = true` with KSP `room.schemaLocation` (`android/app/schemas/`), added an explicit `ALL_MIGRATIONS` registry (never destructive fallback), and verified/uploaded exported schema JSONs in CI.",
+  "- **Desktop Upgrade Verification:** Added `migrations-v10.test.ts` covering full seeded `v1 → v10` upgrades with FK integrity and safe downgrade refusal, plus exported `PROGRESS_LOG_MIGRATION_SQL` / checksum from `electron/database/migrations.js`.",
+  "- **Security Dependency Fixes:** Upgraded `next` & `eslint-config-next` (`16.3.4` → `16.5.3`) and `fflate` (`0.8.2` → `0.8.4`) to patch critical/moderate production advisories.",
+  "- **Library Pagination & Performance:** Added backwards-compatible `offset` / `includeTotal` pagination on `GET /api/media` and incremental 48-card paging (**Show more** / **Show all**) on the Library page for large collections.",
+  "- **Smarter Local AI Assistant Context:** Replaced blind `.slice(0, 80)` in `POST /api/assistant` with relevance scoring (`selectRelevantAssistantContext`) across titles, genres, tags, status, progress, favorites, and duration hints.",
+  "- **Docs & Roadmap:** Updated `docs/privacy.html`, refreshed `AGENTS.md`, and recorded the `v3.10.0 → v5.0` roadmap in `implementation-plan.md` (with full custom themes, GIF/video backgrounds, and glassmorphism preserved).",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
@@ -91,7 +94,7 @@ async function main() {
       method: "PATCH",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: `Media Locker ${tagName} — Animated GIF & Video Backgrounds (All Platforms)`,
+        name: `Media Locker ${tagName} — Stabilization & Migration Readiness (M6.1)`,
         body: releaseNotes,
       }),
     });
@@ -105,7 +108,7 @@ async function main() {
       body: JSON.stringify({
         tag_name: tagName,
         target_commitish: "main",
-        name: `Media Locker ${tagName} — Animated GIF & Video Backgrounds (All Platforms)`,
+        name: `Media Locker ${tagName} — Stabilization & Migration Readiness (M6.1)`,
         body: releaseNotes,
         draft: false,
         prerelease: false,

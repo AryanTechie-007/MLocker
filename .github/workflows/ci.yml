@@ -110,11 +110,23 @@ jobs:
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
 
+      - name: Verify exported Room schema JSON exists
+        run: |
+          test -f android/app/schemas/com.medialocker.app.data.db.MLockerDatabase/1.json
+          echo "Verified Room schema export: 1.json"
+
       - name: Upload Android debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mlocker-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Upload Android Room schema JSONs
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlocker-android-room-schemas
+          path: android/app/schemas
           retention-days: 14
 
   electron-windows:

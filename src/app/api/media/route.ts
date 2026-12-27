@@ -31,6 +31,8 @@ export async function GET(req: Request) {
       favorite: isFavorite,
       q: search,
       limit,
+      offset,
+      includeTotal,
       sortBy,
       sortOrder,
       includeSources,
@@ -56,10 +58,12 @@ export async function GET(req: Request) {
       };
     }
 
-    const items = await prisma.userMedia.findMany({
+    const wantsPaginationMeta = offset !== undefined || includeTotal === "true";
+    const findQuery = prisma.userMedia.findMany({
       where: whereClause,
-      orderBy: { [sortBy]: sortOrder },
-      take: limit,
+      orderBy: [{ [sortBy]: sortOrder }, { id: "asc" }],
+      ...(offset !== undefined ? { skip: offset } : {}),
+      ...(limit !== undefined ? { take: limit } : {}),
       ...(includeSources === "true"
         ? {
             include: {
@@ -71,6 +75,23 @@ export async function GET(req: Request) {
         : {}),
     });
 
+    if (wantsPaginationMeta) {
+      const [items, total] = await Promise.all([
+        findQuery,
+        prisma.userMedia.count({ where: whereClause }),
+      ]);
+      const startOffset = offset ?? 0;
+      const nextOffset = startOffset + items.length;
+      const hasMore = nextOffset < total;
+      return NextResponse.json({
+        items,
+        total,
+        hasMore,
+        nextOffset: hasMore ? nextOffset : null,
+      });
+    }
+
+    const items = await findQuery;
     return NextResponse.json({ items });
   } catch (error) {
     console.error("GET /api/media error:", error);

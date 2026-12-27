@@ -2,6 +2,15 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [3.10.0] — 2026-12-27
+- **Milestone 6.1 — Stabilization & Migration Readiness (Pre-v4.0 Foundation):**
+  - **Android Room Migrations & Schema Export:** Enabled `exportSchema = true` in `MLockerDatabase`, configured KSP `room.schemaLocation` (`android/app/schemas/`), added an explicit `ALL_MIGRATIONS` registry (no `fallbackToDestructiveMigration()`), and verified & uploaded exported Room schema JSONs in GitHub Actions CI.
+  - **Desktop v1 → v10 Upgrade Verification:** Added `tests/database/migrations-v10.test.ts` validating seeded v1 data upgrading cleanly all the way to v10 (`ProgressLog`) with intact foreign keys, `PRAGMA integrity_check = ok`, and safe downgrade refusal. Exported `PROGRESS_LOG_MIGRATION_SQL` / `PROGRESS_LOG_MIGRATION_CHECKSUM` from `electron/database/migrations.js`.
+  - **Security Dependency Maintenance:** Upgraded `next` & `eslint-config-next` (`16.3.4` → `16.5.3`) and `fflate` (`0.8.2` → `0.8.4`) to remediate critical/moderate production advisories.
+  - **Library Pagination & Performance:** Added backwards-compatible `offset` and `includeTotal` pagination support on `GET /api/media` (`{ items, total, hasMore, nextOffset }`) with deterministic tie-breaking and `tests/api/media-pagination.test.ts`, plus incremental `48`-card paging (**Show more** / **Show all**) on the Library page for large collections.
+  - **Smarter Local AI Assistant Context:** Replaced blind `.slice(0, 80)` in `POST /api/assistant` with pure-domain relevance scoring (`selectRelevantAssistantContext` + `formatAssistantContextLine`) matching titles, genres, tags, progress, status, favorites, and duration hints.
+  - **Docs & Roadmap Alignment:** Updated `docs/privacy.html` (Firefox extension, Android updates, loopback Ollama, local GIF/video backdrops), refreshed `AGENTS.md` (Next.js 16, Electron 45, Android, Firefox, theme-preservation invariant, v4.0 `MediaUnit`/`MediaEvent` naming note), and locked the `v3.10.0 → v5.0` roadmap in `implementation-plan.md`.
+
 ## [3.9.0] — 2026-12-27
 - **Animated GIF & Video Backgrounds (Desktop/Web & Android, up to 150 MB):** Expanded **Background Media & Glass Tint** to support static images, animated GIFs / animated WebP, and muted looping **MP4 / WebM** video backgrounds up to **150 MB** with full frost, tint, saturation, glassmorphism, and readable-text controls.
   - **Desktop / Web:** Switched IndexedDB wallpaper storage from base64 data URLs to raw `Blob`s with `URL.createObjectURL` lifecycle cleanup and race protection (legacy saved data URLs still load seamlessly). Split media-change events from slider events so dragging Frost/Tint/Saturation never reloads the video. Added a **Pause background video** toggle plus automatic pause when the window is hidden or `prefers-reduced-motion` is enabled.

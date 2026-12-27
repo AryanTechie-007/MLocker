@@ -61,35 +61,36 @@
     <div class="card">
       <h2>Local Storage</h2>
       <p>
-        The Windows desktop app stores all library items, collections, tracked sessions, and local account credentials in SQLite inside <code>%APPDATA%\media-locker\</code> (specifically <code>mlocker.db</code>, automatic pre-migration backups in <code>backups\</code>, and your local session key in <code>.auth-secret</code>). The embedded web server binds exclusively to <code>127.0.0.1</code>.
+        The Windows desktop app stores all library items, collections, tracked sessions, and local account credentials in SQLite inside <code>%APPDATA%\media-locker\</code> (<code>mlocker.db</code> — or <code>dev.db</code> on older installs — automatic pre-migration backups in <code>backups\</code>, scheduled zip snapshots in <code>auto-backups\</code>, cached posters in <code>posters\</code>, and your local session key in <code>.auth-secret</code>). Custom background images, animated GIFs, and MP4/WebM videos (up to 150 MB) stay strictly on-device in browser IndexedDB (Desktop/Web) or app-private storage (Android <code>filesDir/appearance/</code>). The embedded web server binds exclusively to <code>127.0.0.1</code>.
       </p>
     </div>
 
     <div class="card">
       <h2>Network Requests</h2>
       <ul>
-        <li>Search and poster self-healing send title queries only to public key-free catalogue APIs (iTunes, TVMaze, Kitsu, Open Library, Steam Store, Wikipedia).</li>
-        <li>The desktop app checks GitHub Releases for application updates.</li>
-        <li>No analytics, telemetry, or cloud sync servers exist.</li>
+        <li>Search and poster self-healing send title queries only to public key-free catalogue APIs (AniList, Jikan/MAL, iTunes Search &amp; Apple Top Movies chart, TVMaze, Kitsu, Open Library, Steam Store, Wikipedia).</li>
+        <li>The Desktop and Android apps check GitHub Releases for application updates.</li>
+        <li><strong>Optional local AI assistant:</strong> Disabled by default. When explicitly enabled in Settings, queries are sent only to a loopback Ollama endpoint on your own machine (<code>127.0.0.1</code> / <code>localhost</code>) — never to a cloud AI service.</li>
+        <li>No analytics, telemetry, or central cloud sync servers exist.</li>
       </ul>
     </div>
 
     <div class="card">
       <h2>Android Companion &amp; Local Sync</h2>
       <ul>
-        <li><strong>App-private SQLite &amp; Keystore:</strong> Your phone stores library data locally in Room SQLite and keeps pairing tokens and folder keys inside Android Keystore (<code>EncryptedSharedPreferences</code>).</li>
+        <li><strong>App-private SQLite &amp; Keystore:</strong> Your phone stores library data locally in Room SQLite (<code>mlocker_android.db</code>, schema exports enabled), cached posters in an app-private 150 MB Coil cache, optional local background media (up to 150 MB) in <code>filesDir/appearance/</code>, and pairing tokens/folder keys inside Android Keystore (<code>EncryptedSharedPreferences</code>).</li>
         <li><strong>SPKI-pinned LAN TLS:</strong> Live Wi-Fi sync connects directly to your paired desktop&apos;s opt-in TLS gateway using your certificate&apos;s SHA-256 SPKI pin and local mDNS (<code>_mlocker._tcp.local.</code>).</li>
         <li><strong>Encrypted folder deltas:</strong> Optional Syncthing/shared-folder sync writes AES-256-GCM encrypted <code>.mlsync</code> JSON deltas authenticated with your pairing namespace — never raw database files.</li>
-        <li><strong>Camera permission:</strong> Used exclusively when you open the QR code scanner to pair your desktop account.</li>
+        <li><strong>Updates &amp; Camera permission:</strong> Checks GitHub Releases for APK updates. Camera permission is used exclusively when you open the QR code scanner to pair your desktop account.</li>
       </ul>
     </div>
 
     <div class="card">
-      <h2>Chromium Browser Extension</h2>
+      <h2>Browser Extensions (Chromium &amp; Firefox)</h2>
       <ul>
-        <li><strong>Explicit site permission:</strong> Host access is requested only for your local Media Locker address and the domains you explicitly allow when linking a title.</li>
+        <li><strong>Explicit site permission:</strong> Host access is requested only for your local Media Locker address and the domains you explicitly allow when linking a title (Chrome/Edge/Brave 120+ and Firefox 121+, Manifest V3).</li>
         <li><strong>No content inspection:</strong> The extension uses no content scripts and never reads page DOM, text, keystrokes, or general browsing history.</li>
-        <li><strong>Observed active time only:</strong> Pulses record only active-tab focus and idle state for matched saved links, authenticated via a revocable SHA-256-hashed device token.</li>
+        <li><strong>Observed active time only:</strong> Pulses record only active-tab focus and idle state for matched saved links, authenticated via a revocable SHA-256-hashed device token. Completed and dropped titles are excluded from automatic tracking.</li>
       </ul>
     </div>
   </div>

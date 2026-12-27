@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUserId } from "@/lib/get-user";
 import { getUserEcosystemPreferences, loadUserMediaForDomain } from "@/lib/db/ecosystem-data";
-import { answerLibraryQuery } from "@/lib/domain/assistant";
+import {
+  answerLibraryQuery,
+  formatAssistantContextLine,
+  selectRelevantAssistantContext,
+} from "@/lib/domain/assistant";
 import { isLoopbackHttpUrl } from "@/lib/domain/ecosystem-prefs";
 import {
   unauthorizedResponse,
@@ -109,10 +113,8 @@ export async function POST(req: Request) {
     const localContext = answerLibraryQuery(parsed.data.query, items);
 
     const endpoint = new URL("/api/generate", prefs.localAiUrl.trim()).toString();
-    const context = items
-      .slice(0, 80)
-      .map((i) => `- ${i.title} (${i.mediaType}, ${i.status}, rating:${i.rating ?? "n/a"}, genres:${i.genres.slice(0, 3).join("/")})`)
-      .join("\n");
+    const relevantItems = selectRelevantAssistantContext(parsed.data.query, items, 80);
+    const context = relevantItems.map(formatAssistantContextLine).join("\n");
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);

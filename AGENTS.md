@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # MLocker Agent Operating Guide
 
-Welcome to **MLocker** (Media Locker). This repository is a cross-platform personal media library and session tracking system supporting **Web (Next.js 15 / React 19)**, **Desktop (Electron + SQLite)**, a **Chromium Browser Extension**, and **Optional Cloud Sync (PostgreSQL)**.
+Welcome to **MLocker** (Media Locker). This repository is a cross-platform personal media library and session tracking system supporting **Web (Next.js 16 / React 19)**, **Desktop (Electron 45 + SQLite)**, **Chromium & Firefox Manifest V3 Extensions**, a **Native Android Companion (Kotlin + Jetpack Compose + Room SQLite)**, and **Optional Future Cloud Sync (PostgreSQL)**.
 
 All AI agents and developers contributing to this codebase must adhere strictly to the guidelines and architecture outlined in this document.
 
@@ -27,6 +27,7 @@ All AI agents and developers contributing to this codebase must adhere strictly 
 7. **Relational Tenant Isolation:** Always verify that both parent (e.g. `Collection`) and child (e.g. `MediaItem`) belong to the requesting `userId` before performing relational mutations.
 8. **Preserve Foundations:** Preserve the existing technology stack (Next.js, Electron, Prisma, Tailwind, SQLite) unless there is a strong, documented technical justification for changing it.
 9. **Quality Over Speed:** Security, user privacy, and data integrity strictly take priority over implementation speed.
+10. **Preserve User Customization & Themes:** Even through major UI overhauls (v4.0+), users must retain full access to all built-in palettes, saved custom themes (create/edit/delete), custom background media (images, animated GIFs, MP4/WebM videos up to 150 MB), tint swatches, Frost/Tint/Saturation/Surface wash sliders, Full Glassmorphism Mode, and Readable Text Color overrides across Desktop/Web and Android.
 
 ---
 
@@ -44,21 +45,30 @@ MLocker/
 │       ├── prisma-electron-database/  # Dual-database setup (SQLite + Postgres), migrations
 │       ├── mlocker-session-tracking/  # Heartbeats, idle detection, session rollup engine
 │       ├── mlocker-sync-engineering/  # Local-first sync, change journal, conflict resolution
-│       └── mlocker-test-and-verify/   # Quality gates, testing suites, audit checklist
-├── src/                               # Next.js web application and shared UI/domain logic
+│       ├── mlocker-test-and-verify/   # Quality gates, testing suites, audit checklist
+│       └── mlocker-release-ship/      # Versioning, packaging, CI APK, tagging, GitHub Releases
+├── src/                               # Next.js 16 web application and shared UI/domain logic
 │   ├── app/                           # App Router routes and API handlers
 │   ├── components/                    # React presentation components
 │   └── lib/                           # Domain logic, validation, DB clients
-├── electron/                          # Electron main process, preload script, IPC handlers
-├── prisma/                            # Prisma schemas, migrations, seed scripts
-└── extension/                         # (Milestone 6) Chromium Manifest V3 WebExtension
+├── electron/                          # Electron 45 main process, preload, tray, LAN TLS sync, migrations
+├── android/                           # Kotlin + Jetpack Compose + Room SQLite companion app
+│   └── app/schemas/                   # Exported Room database schemas (versioned for migrations)
+├── prisma/                            # Prisma schema (SQLite v10), migrations, seed scripts
+├── extension/                         # Chromium & Firefox Manifest V3 WebExtension
+├── scripts/                           # Standalone prep, extension packers, release publisher
+└── docs/                              # GitHub Pages site, privacy policy, engineering designs
 ```
 
 ### Component Boundaries:
 - **`src/lib/domain/` (Pure Domain):** Contains session rollup algorithms, sync merge rules, and validation schemas. **Zero** Next.js or Electron imports. Runnable in Node, Electron, or Web Worker.
-- **`src/app/` (Web & API):** Next.js 15 App Router handling authenticated endpoints, server actions, and cloud persistence.
-- **`electron/` (Desktop Main):** Hardened Electron main process managing local SQLite in `app.getPath('userData')`, system tray, window lifecycle, and safe IPC bridge.
-- **`extension/` (Browser Companion):** Manifest V3 background service detecting active tab/window state and emitting pulses to the authenticated local bridge.
+- **`src/app/` (Web & API):** Next.js 16 App Router (Webpack) handling authenticated endpoints and persistence.
+- **`electron/` (Desktop Main):** Hardened Electron 45 main process managing local SQLite in `app.getPath('userData')`, system tray, Quick-Log widget, auto-backups, LAN TLS sync gateway, auto-updater, and safe IPC bridge.
+- **`android/` (Mobile Companion):** Kotlin/Compose app with Room SQLite (`exportSchema = true`, explicit `ALL_MIGRATIONS`, never `fallbackToDestructiveMigration()`), SPKI-pinned LAN TLS + `.mlsync` folder sync, and GitHub Releases self-updater.
+- **`extension/` (Browser Companion):** Shared Manifest V3 codebase packaged for both Chromium (120+) and Firefox (121+), emitting active-tab engagement pulses to the authenticated local loopback bridge (excluding `completed` and `dropped` titles).
+
+### v4.0 Schema Naming Note:
+- `ActivityEvent` already exists as the raw session-heartbeat audit trail table in `prisma/schema.prisma`. For v4.0's Title–Unit–Event architecture, name new entities **`MediaUnit`** and **`MediaEvent`** (preserving cached counters on `UserMedia` and migrating `ProgressLog` / `RatingHistory` cleanly).
 
 ---
 

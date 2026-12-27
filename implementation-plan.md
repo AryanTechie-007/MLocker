@@ -1,14 +1,14 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v3.9.0 (Local-first Desktop, Web, Chromium & Firefox Extensions, and Android Companion)  
-**Product decisions:** Web + desktop; automatic activity tracking; local-first storage with optional cloud synchronisation.
+**Status:** Active — v3.10.0 (Stabilization & Migration Readiness — Milestone 6.1)  
+**Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
 
 ## Current Project Position
 
-**Current position (v3.9.0, 2026-12-27):** Added animated GIF & looping MP4/WebM video background support (up to 150 MB) across Desktop/Web (raw IndexedDB `Blob` storage, smooth slider updates, auto-pause on hidden/reduced motion, manual pause toggle) and Android (`coil-gif` animated decoder + `TextureView` `MediaPlayer` with center-crop, API 31+ `RenderEffect` blur/saturation, lifecycle pause/resume, manual pause toggle). See [CHANGELOG.md](file:///CHANGELOG.md).
+**Current position (v3.10.0, 2026-12-27):** Completed **Milestone 6.1 — Stabilization & Migration Readiness**: enabled Android Room schema exports (`exportSchema = true`, KSP `room.schemaLocation`, explicit `ALL_MIGRATIONS` registry with no destructive fallback), verified Desktop v1→v10 upgrade paths with `migrations-v10.test.ts`, patched critical/moderate production dependency advisories (`next`, `eslint-config-next`, `fflate`), added opt-in cursor/offset pagination on `GET /api/media` and client-side Library paging, replaced blind `.slice(0, 80)` AI assistant context with relevance scoring, refreshed `docs/privacy.html` and `AGENTS.md`, and locked in the v4.0–v5.0 roadmap below. See [CHANGELOG.md](file:///CHANGELOG.md).
 
 **Earlier:** Milestones 0 through 4 are complete, verified, and formally accepted by the project owner. **Milestone 4 — External Source Manager & Link Launcher** has received **formal project owner acceptance and approval**. **Milestone 5 — Session Engine** is now **formally authorized** to begin planning and architectural design.
 
@@ -717,11 +717,37 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **8. Analytics and quality** | Complete (v1.3.0) | Tracked-time calendar, weekly totals, streaks, export/import, Wrapped, Taste Profile, Backlog Intelligence, Franchises, Timeline, Calendar/ICS, Journal, Smart Collections, Command Palette, Universal Imports, 100–10k domain perf benchmarks |
 | **9. Local Ecosystem & v2.0.0** | Complete (v2.0.0) | Theme-reactive Bookmark M logo, Android GitHub Releases self-updater, Firefox MV3 extension, continuous tab tracking for movies/shows, `ProgressLog` (SQLite v10), DnD collections + PNG/MD/HTML exports, recap cards, scheduled local backups, Quick-Log hotkey (`Ctrl+Shift+M`), batch tags, duplicate merge dry-run, 10 Taste Archetypes, Books without chapters, redesigned Timeline, CI E2E + Android jobs |
 | **9.1. Direct Resume Launch (v2.1.0)** | Complete (v2.1.0) | Spotlight Hero **Resume** button directly opens the title's primary registered browser link on Desktop/Web (`SpotlightHero` + `GET /api/media?includeSources=true`) and Android (`MobileSpotlightHero`), with pure-domain `pickPrimaryLaunchSource` parity and deterministic source ordering |
+| **M6.1. Stabilization & Migration Readiness (v3.10.0)** | Complete (v3.10.0) | Android Room `exportSchema = true` + KSP schema export + `ALL_MIGRATIONS` registry, Desktop v1→v10 upgrade test (`migrations-v10.test.ts`), `next`/`fflate` advisory fixes, `GET /api/media` pagination + Library paging, relevance-scored Ollama assistant context, updated `docs/privacy.html` & `AGENTS.md` |
 
 ---
 
-## 12. Next developer deliverable
+## 12. Final Product Roadmap (v3.10.0 → v5.0)
 
-**Current position (v3.9.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (schema v10). Future optional directions (requiring external hosting/keys):
-1. Public profiles, friends/following, live taste compatibility, watch parties, community collections/reviews, optional cloud backup/sync, or telemetry.
-2. iOS companion (requires macOS/Xcode/Apple Developer account) and code-signing certificates for Windows / Android release builds.
+> [!IMPORTANT]
+> **Non-Negotiable Customization Invariant:** Even during v4.0+ UI and navigation overhauls, **every user customization option must remain available and intact** across Desktop/Web and Android — all 5 built-in palettes, saved custom themes (create/edit/delete), local background media (images, animated GIFs, MP4/WebM videos up to 150 MB), 16 tint swatches + custom tint hex, Frost/Tint/Saturation/Surface wash sliders, Full Glassmorphism Mode, and Readable Text Color presets/custom hex.
+
+### Release Cycle Overview
+| Release | Theme | Scope & Exit Condition |
+|---|---|---|
+| **v3.10.0** *(current)* | **Stabilization (M6.1)** | Room migrations/schema export, Desktop v1→v10 upgrade safety, security dependency patches, pagination, assistant context relevance, updated privacy docs & `AGENTS.md`. *Exit: existing installs upgrade with zero data loss.* |
+| **v4.0.0** | **Media Intelligence** | **Title–Unit–Event** architecture (`MediaUnit` + `MediaEvent`, keeping cached counters on `UserMedia` and avoiding collision with existing `ActivityEvent` pulse audit table), seasons/episodes/chapters/volumes/milestones, rewatches/rereads/replays, per-unit ratings & dates, stable internal IDs + multi-provider references, event-based sync, redesigned detail pages, timeline/stats/Up Next, 6-section navigation consolidation. *Exit: every activity is recorded, retrieved, and synced without losing history.* |
+| **v4.1.0** | **The Decision Engine** | Unified *What Next?* page, personalized recommendations with user feedback (*not interested*, *watched elsewhere*, *shorter*, *not in mood*, *more like this*), mood/time filters, release calendar & alerts, smart backlog prioritization, explanations, action-first dashboard, improved onboarding. |
+| **v4.2.0** | **Connected Library** | Trakt, AniList, Steam, and StoryGraph importers, browser quick-add, expanded Android share-to-MLocker, duplicate detection/merging, cross-provider matching, import preview & conflict resolution. |
+| **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
+
+### v4.0 Implementation Milestones (`M6.1–M6.10`)
+- **M6.1** *(Done — v3.10.0)*: Database migrations and stabilization.
+- **M6.2**: Shared media model (`MediaUnit` / `MediaEvent` + multi-provider IDs) and cross-platform TS/Kotlin test fixtures.
+- **M6.3**: Unit-level tracking (seasons/episodes, chapters/volumes, book progress, game milestones).
+- **M6.4**: Activity events and repeat history (rewatches, rereads, replays, per-unit ratings/dates).
+- **M6.5**: Existing data migration (`ProgressLog`, `RatingHistory`, and cached counters).
+- **M6.6**: Event-based sync, backups, and cross-version compatibility.
+- **M6.7**: Media detail page overhaul (preserving full custom theme & glassmorphism controls).
+- **M6.8**: Dashboard, 6-section navigation, and Up Next overhaul (preserving full customization).
+- **M6.9**: Performance and regression testing across large libraries.
+- **M6.10**: Release candidate and upgrade validation (`v3.10.0` → `v4.0.0`).
+
+### Explicitly Deferred (Do NOT Build Yet)
+Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
+
+**Current position (v3.10.0):** Full local-first ecosystem across Windows Desktop, Web, Chromium & Firefox extensions, and Android companion (Desktop SQLite v10; Android Room v1 with exported schema & migration registry). Next step: **Milestone 6.2** (shared `MediaUnit` / `MediaEvent` model & TS/Kotlin test fixtures).

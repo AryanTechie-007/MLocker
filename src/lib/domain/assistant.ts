@@ -32,6 +32,155 @@ export function findDuplicateCandidates(items: Pick<DiscoveryItem, "id" | "title
   return dupes;
 }
 
+const ASSISTANT_STOP_WORDS = new Set([
+  "the", "and", "for", "that", "this", "with", "what", "should", "have", "from",
+  "into", "your", "about", "some", "more", "like", "than", "then", "them", "they",
+  "would", "could", "will", "just", "give", "show", "find", "list", "please",
+  "can", "you", "want", "need", "my", "me", "in", "on", "of", "to", "is", "are",
+  "or", "be", "at", "an", "a", "do", "it",
+]);
+
+function extractQueryTerms(query: string): string[] {
+  return [...new Set(
+    query
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length >= 2 && !ASSISTANT_STOP_WORDS.has(t))
+  )];
+}
+
+function detectMediaTypeHints(lower: string): Set<string> {
+  const hints = new Set<string>();
+  if (/\b(movie|movies|film|films|cinema)\b/.test(lower)) hints.add("movie");
+  if (/\b(tv|show|shows|series|episode|episodes)\b/.test(lower)) hints.add("tv");
+  if (/\banime\b/.test(lower)) hints.add("anime");
+  if (/\bmanga\b/.test(lower)) hints.add("manga");
+  if (/\b(game|games|gaming|play|played|playtime)\b/.test(lower)) hints.add("game");
+  if (/\b(book|books|novel|novels|reading|read)\b/.test(lower)) hints.add("novel");
+  return hints;
+}
+
+function detectStatusHints(lower: string): Set<string> {
+  const hints = new Set<string>();
+  if (/\b(watching|reading|playing|continue|progress|current|left off)\b/.test(lower)) {
+    hints.add("in_progress");
+  }
+  if (/\b(backlog|plan|planned|unstarted|next|start|tonight|watch)\b/.test(lower)) {
+    hints.add("plan_to_consume");
+  }
+  if (/\b(completed|finished|done|rewatch|reread|replay)\b/.test(lower)) {
+    hints.add("completed");
+  }
+  if (/\b(hold|paused|on hold)\b/.test(lower)) hints.add("on_hold");
+  if (/\bdropped\b/.test(lower)) hints.add("dropped");
+  return hints;
+}
+
+/**
+ * Selects the most relevant library entries for a local Ollama prompt instead
+ * of blindly slicing the first N rows. Deterministic and pure.
+ */
+export function selectRelevantAssistantContext(
+  query: string,
+  items: DiscoveryItem[],
+  limit = 80
+): DiscoveryItem[] {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+  if (items.length <= safeLimit) {
+    return items.slice().sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  const lower = query.toLowerCase();
+  const terms = extractQueryTerms(query);
+  const typeHints = detectMediaTypeHints(lower);
+  const statusHints = detectStatusHints(lower);
+  const parsed = parseMoodTimeQuery(query);
+  const wantShort = Boolean(parsed.maxMinutes) || /\b(short|quick|tonight|under)\b/.test(lower);
+  const wantFavorites = /\b(favorite|favourite|best|top|highest|rated)\b/.test(lower);
+
+  const scored = items.map((item) => {
+    let score = 0;
+    const titleNorm = normalizeTitle(item.title);
+    const titleLower = item.title.toLowerCase();
+    const genresLower = item.genres.map((g) => g.toLowerCase());
+    const tagsLower = item.tags.map((t) => t.toLowerCase());
+    const overviewLower = (item.overview ?? "").toLowerCase();
+
+    for (const term of terms) {
+      if (titleLower === term || (term.length >= 4 && titleNorm === term)) {
+        score += 24;
+      } else if (titleLower.includes(term)) {
+        score += 12;
+      }
+      if (genresLower.some((g) => g.includes(term))) {
+        score += 8;
+      }
+      if (tagsLower.some((t) => t.includes(term))) {
+        score += 5;
+      }
+      if (overviewLower.includes(term)) {
+        score += 2;
+      }
+    }
+
+    const canonicalType = item.mediaType === "book" ? "novel" : item.mediaType;
+    if (typeHints.has(canonicalType)) score += 6;
+    if (statusHints.has(item.status)) score += 5;
+
+    if (wantShort) {
+      const estHours = estimateItemHours(item);
+      if (parsed.maxMinutes && estHours * 60 <= parsed.maxMinutes) {
+        score += 6;
+      } else if (estHours > 0 && estHours <= 4) {
+        score += 4;
+      }
+    }
+
+    if (wantFavorites) {
+      if (item.isFavorite) score += 5;
+      if (typeof item.rating === "number") score += item.rating * 0.4;
+    }
+
+    // Gentle baseline signal so broad queries still favor active, loved, recent items.
+    if (item.status === "in_progress") score += 2;
+    if (item.isFavorite) score += 1.5;
+    if (typeof item.rating === "number") score += item.rating * 0.15;
+
+    const updatedMs = new Date(item.updatedAt).getTime();
+    return { item, score, updatedMs: Number.isFinite(updatedMs) ? updatedMs : 0 };
+  });
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    if (b.updatedMs !== a.updatedMs) return b.updatedMs - a.updatedMs;
+    return a.item.title.localeCompare(b.item.title);
+  });
+
+  return scored.slice(0, safeLimit).map((s) => s.item);
+}
+
+export function formatAssistantContextLine(item: DiscoveryItem): string {
+  const progress =
+    item.mediaType === "anime" || item.mediaType === "tv"
+      ? `ep:${item.watchedEpisodes ?? 0}/${item.totalEpisodes ?? "?"}`
+      : item.mediaType === "manga" || item.mediaType === "novel" || item.mediaType === "book"
+        ? `ch:${item.readChapters ?? 0}/${item.totalChapters ?? "?"}`
+        : item.mediaType === "game"
+          ? `hrs:${item.hoursPlayed ?? 0}`
+          : "";
+  const parts = [
+    item.mediaType,
+    item.status,
+    `rating:${item.rating ?? "n/a"}`,
+    ...(progress ? [progress] : []),
+    ...(item.isFavorite ? ["fav"] : []),
+    ...(item.genres.length ? [`genres:${item.genres.slice(0, 3).join("/")}`] : []),
+    ...(item.tags.length ? [`tags:${item.tags.slice(0, 3).join("/")}`] : []),
+  ];
+  return `- ${item.title} (${parts.join(", ")})`;
+}
+
 export function answerLibraryQuery(query: string, items: DiscoveryItem[]): AssistantAnswer {
   const q = query.trim();
   const lower = q.toLowerCase();
