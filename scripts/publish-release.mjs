@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Advanced Personal Analytics & Annual Recap`;
+const releaseTitle = `Media Locker ${tagName} — Franchise Intelligence & Relationship Mapping`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.2.0 (Advanced Personal Analytics & Annual Recap):",
-  "- **Annual Recap Engine (TS + Kotlin):** Added `src/lib/domain/annual-recap.ts` and `AnnualRecap.kt` (`shared/fixtures/annual-recap-v52.json`) computing completion velocity, active hours, peak month, unit completions, rewatches, rating drift, top genres, and Markdown recaps.",
-  "- **Recap API & Exports:** Tenant-isolated `GET /api/stats/recap?year=YYYY` powers the year-picker **Annual Recap** panel with **Markdown / JSON** export on `/stats`.",
-  "- **Android Parity:** Matching `AnnualRecapCard` in `StatsScreen` with year steppers and **Share Recap Markdown** intent. Stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.3.0 (Franchise Intelligence & Relationship Mapping):",
+  "- **Franchise Relationship Engine (TS + Kotlin):** Maps `main`, `prequel`, `sequel`, `spinoff`, `adaptation`, and `side_story` entries with `recommended`/`chronological`/`release` ordering, canon completion %, and next unfinished entry (`shared/fixtures/franchise-v53.json`).",
+  "- **Tenant-Isolated APIs:** Added `/api/franchises` and `/api/franchises/[id]` reusing existing Prisma `Franchise` + `FranchiseEntry` tables with `userId` ownership verification (`404` on cross-user IDOR attempts).",
+  "- **Desktop & Android UI:** `FranchisesPanel` on `/collections` and a dedicated **Franchises** tab in Android `CollectionsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

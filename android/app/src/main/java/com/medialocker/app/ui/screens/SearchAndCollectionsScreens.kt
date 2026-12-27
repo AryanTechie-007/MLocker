@@ -21,8 +21,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medialocker.app.core.domain.FranchiseEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.core.domain.SavedFranchise
 import com.medialocker.app.data.db.CollectionEntity
 import com.medialocker.app.data.db.CollectionItemEntity
 import com.medialocker.app.data.db.UserMediaEntity
@@ -234,10 +236,17 @@ fun CollectionsScreen(
     onAddItem: (String, String) -> Unit,
     onRemoveItem: (String, String) -> Unit,
     onOpenMedia: (String) -> Unit,
+    franchises: List<SavedFranchise> = emptyList(),
+    onAddFranchise: (String) -> Unit = {},
+    onDeleteFranchise: (String) -> Unit = {},
+    onAddFranchiseEntry: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
     var selectedCollectionId by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showAddItemDialog by remember { mutableStateOf(false) }
+    var showFranchises by remember { mutableStateOf(false) }
+    var newFranchiseName by remember { mutableStateOf("") }
+    var orderMode by remember { mutableStateOf("recommended") }
 
     val mediaById = remember(allMedia) { allMedia.associateBy { it.id } }
     val activeCollection = collections.firstOrNull { it.id == selectedCollectionId } ?: collections.firstOrNull()
@@ -258,6 +267,120 @@ fun CollectionsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(
+                        selected = !showFranchises,
+                        onClick = { showFranchises = false },
+                        label = { Text("Collections (${collections.size})", fontSize = 12.sp) },
+                    )
+                    FilterChip(
+                        selected = showFranchises,
+                        onClick = { showFranchises = true },
+                        label = { Text("Franchises (${franchises.size})", fontSize = 12.sp) },
+                    )
+                }
+                if (!showFranchises) {
+                    Button(
+                        onClick = { showCreateDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = MLockerColors.AccentContrast, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("New", color = MLockerColors.AccentContrast, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (showFranchises) {
+                val statusMap = remember(allMedia) { allMedia.associate { it.id to it.status } }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = newFranchiseName,
+                        onValueChange = { newFranchiseName = it },
+                        label = { Text("New franchise universe") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        enabled = newFranchiseName.trim().isNotEmpty(),
+                        onClick = {
+                            onAddFranchise(newFranchiseName.trim())
+                            newFranchiseName = ""
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add", tint = MLockerColors.AccentContrast, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (m in listOf("recommended", "chronological", "release")) {
+                        FilterChip(
+                            selected = orderMode == m,
+                            onClick = { orderMode = m },
+                            label = { Text(m.replaceFirstChar { it.uppercase() }, fontSize = 11.sp) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                    items(franchises, key = { it.id }) { fr ->
+                        var entryText by remember { mutableStateOf("") }
+                        val prog = FranchiseEngine.computeProgress(fr.entries, statusMap)
+                        val ordered = FranchiseEngine.sortEntries(fr.entries, orderMode)
+                        SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(fr.name, color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "${prog.completionPercent}% canon · ${prog.totalEntries} entries${prog.nextUnfinishedTitle?.let { " · Next: $it" } ?: ""}",
+                                            color = MLockerColors.Accent,
+                                            fontFamily = MonoFamily,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteFranchise(fr.id) }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete franchise", tint = MLockerColors.TextMuted)
+                                    }
+                                }
+                                ordered.forEachIndexed { idx, e ->
+                                    Text(
+                                        "${idx + 1}. ${e.title} (${e.relationType.replace('_', ' ')})",
+                                        color = MLockerColors.TextSecondary,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = entryText,
+                                        onValueChange = { entryText = it },
+                                        label = { Text("Add entry") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Button(
+                                        enabled = entryText.trim().isNotEmpty(),
+                                        onClick = {
+                                            onAddFranchiseEntry(fr.id, entryText.trim(), "sequel")
+                                            entryText = ""
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                    ) {
+                                        Text("Add", color = MLockerColors.AccentContrast, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 Text("Collections", color = MLockerColors.TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Button(
                     onClick = { showCreateDialog = true },
@@ -350,6 +473,7 @@ fun CollectionsScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

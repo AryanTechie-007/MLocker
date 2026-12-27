@@ -1,0 +1,66 @@
+{
+  "entries": [
+    {
+      "id": "fe-1",
+      "title": "Star Wars: Episode IV",
+      "mediaType": "movie",
+      "relationType": "main",
+      "isCanon": true,
+      "chronologicalOrder": 2,
+      "releaseOrder": 1,
+      "recommendedOrder": 1,
+      "userMediaId": "m-ep4"
+    },
+    {
+      "id": "fe-2",
+      "title": "Star Wars: Episode I",
+      "mediaType": "movie",
+      "relationType": "prequel",
+      "isCanon": true,
+      "chronologicalOrder": 1,
+      "releaseOrder": 4,
+      "recommendedOrder": 3,
+      "userMediaId": "m-ep1"
+    },
+    {
+      "id": "fe-3",
+      "title": "Star Wars: Episode V",
+      "mediaType": "movie",
+      "relationType": "sequel",
+      "isCanon": true,
+      "chronologicalOrder": 3,
+      "releaseOrder": 2,
+      "recommendedOrder": 2,
+      "userMediaId": "m-ep5"
+    },
+    {
+      "id": "fe-4",
+      "title": "Legends Side Novel",
+      "mediaType": "novel",
+      "relationType": "side_story",
+      "isCanon": false,
+      "chronologicalOrder": 4,
+      "releaseOrder": 3,
+      "recommendedOrder": 4,
+      "userMediaId": null
+    }
+  ],
+  "statuses": {
+    "m-ep4": "completed",
+    "m-ep5": "in_progress",
+    "m-ep1": "plan_to_consume"
+  },
+  "expectedOrders": {
+    "chronological": ["fe-2", "fe-1", "fe-3", "fe-4"],
+    "release": ["fe-1", "fe-3", "fe-4", "fe-2"],
+    "recommended": ["fe-1", "fe-3", "fe-2", "fe-4"]
+  },
+  "expectedProgress": {
+    "totalEntries": 4,
+    "canonEntries": 3,
+    "linkedEntries": 3,
+    "completedEntries": 1,
+    "completionPercent": 33,
+    "nextUnfinishedTitle": "Star Wars: Episode V"
+  }
+}

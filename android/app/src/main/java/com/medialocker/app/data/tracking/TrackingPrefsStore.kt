@@ -10,6 +10,8 @@ import com.medialocker.app.core.domain.QuietHoursConfig
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.core.domain.RecommendationFeedbackEntry
 import com.medialocker.app.core.domain.ReleaseAlerts
+import com.medialocker.app.core.domain.SavedFranchise
+import com.medialocker.app.core.domain.SavedFranchiseEntry
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +94,7 @@ data class TrackingSettingsState(
     val releaseAlerts: List<LocalReleaseAlert> = emptyList(),
     val quietHours: QuietHoursConfig = QuietHoursConfig(),
     val onboardingDismissed: Boolean = false,
+    val franchises: List<SavedFranchise> = emptyList(),
 )
 
 /**
@@ -157,6 +160,10 @@ class TrackingPrefsStore(private val context: Context) {
             runCatching { ReleaseAlerts.sanitizeQuietHours(json.decodeFromString<QuietHoursConfig>(quietJson)) }
                 .getOrDefault(QuietHoursConfig())
         } else QuietHoursConfig()
+        val franchisesJson = prefs.getString(KEY_FRANCHISES, null)
+        val franchises = if (!franchisesJson.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<SavedFranchise>>(franchisesJson) }.getOrDefault(emptyList())
+        } else emptyList()
         return TrackingSettingsState(
             readerIdleCutoffSeconds = cutoff,
             keepScreenOnInReader = keepScreenOn,
@@ -171,6 +178,7 @@ class TrackingPrefsStore(private val context: Context) {
             releaseAlerts = alerts,
             quietHours = quietHours,
             onboardingDismissed = prefs.getBoolean(KEY_ONBOARDING_DISMISSED, false),
+            franchises = franchises,
         )
     }
 
@@ -433,6 +441,45 @@ class TrackingPrefsStore(private val context: Context) {
         _state.value = _state.value.copy(onboardingDismissed = dismissed)
     }
 
+    fun addFranchise(name: String) {
+        val clean = name.trim().take(200)
+        if (clean.isEmpty()) return
+        val next = _state.value.franchises + SavedFranchise(id = UUID.randomUUID().toString(), name = clean)
+        saveFranchises(next)
+    }
+
+    fun deleteFranchise(id: String) {
+        saveFranchises(_state.value.franchises.filterNot { it.id == id })
+    }
+
+    fun addFranchiseEntry(franchiseId: String, title: String, relationType: String) {
+        val clean = title.trim().take(200)
+        if (clean.isEmpty()) return
+        val next = _state.value.franchises.map { f ->
+            if (f.id != franchiseId) f
+            else {
+                val idx = f.entries.size + 1
+                f.copy(
+                    entries = f.entries + SavedFranchiseEntry(
+                        id = UUID.randomUUID().toString(),
+                        title = clean,
+                        relationType = relationType,
+                        isCanon = relationType != "side_story",
+                        chronologicalOrder = idx,
+                        releaseOrder = idx,
+                        recommendedOrder = idx,
+                    )
+                )
+            }
+        }
+        saveFranchises(next)
+    }
+
+    private fun saveFranchises(list: List<SavedFranchise>) {
+        prefs.edit().putString(KEY_FRANCHISES, json.encodeToString(list)).apply()
+        _state.value = _state.value.copy(franchises = list)
+    }
+
     private fun saveReleaseAlerts(list: List<LocalReleaseAlert>) {
         prefs.edit().putString(KEY_RELEASE_ALERTS, json.encodeToString(list)).apply()
         _state.value = _state.value.copy(releaseAlerts = list)
@@ -452,6 +499,7 @@ class TrackingPrefsStore(private val context: Context) {
         private const val KEY_RELEASE_ALERTS = "release_alerts"
         private const val KEY_QUIET_HOURS = "quiet_hours"
         private const val KEY_ONBOARDING_DISMISSED = "onboarding_dismissed"
+        private const val KEY_FRANCHISES = "franchises_v53"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",
             "obsidian-blue",

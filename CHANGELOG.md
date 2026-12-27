@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.3.0] — 2026-12-27 — *Franchise Intelligence & Relationship Mapping*
+- **Franchise Domain Engine (TS + Kotlin):** Added `src/lib/domain/franchise-engine.ts` and `FranchiseEngine.kt` (`shared/fixtures/franchise-v53.json` verified identically in Vitest & JUnit) supporting `main`/`prequel`/`sequel`/`spinoff`/`adaptation`/`side_story` relationships, `recommended`/`chronological`/`release` sorting, canon completion %, and next unfinished entry lookup.
+- **Tenant-Isolated `/api/franchises` & `/api/franchises/[id]`:** Reuses existing Prisma `Franchise` + `FranchiseEntry` tables with zero DB migration, strict `401` auth, Zod payload validation, and `userMediaId` ownership verification (`404` on cross-user IDOR attempts).
+- **Desktop/Web & Android UI:** Added `FranchisesPanel` on `/collections` and a **Franchises** tab inside Android `CollectionsScreen` persisted in `TrackingPrefsStore`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.2.0] — 2026-12-27 — *Advanced Personal Analytics & Annual Recap*
 - **Annual Recap & Analytics Engine (TS + Kotlin):** Added `src/lib/domain/annual-recap.ts` and `AnnualRecap.kt` (`shared/fixtures/annual-recap-v52.json` verified identically in Vitest & JUnit) computing completion velocity (`/mo`), active tracked hours, peak month, unit completions, rewatches/repeats, rating drift across repeat ratings, top genres, and portable Markdown formatting.
 - **Tenant-Isolated Recap API (`GET /api/stats/recap?year=YYYY`):** Enforces `401` auth and Zod year validation (`2000–2100`), aggregating strictly from the signed-in user's library, sessions, `MediaEvent`, and `RatingHistory`.

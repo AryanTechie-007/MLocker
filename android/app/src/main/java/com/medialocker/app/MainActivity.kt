@@ -369,6 +369,10 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onAddItem = { cid, mid -> viewModel.addItemToCollection(cid, mid) },
                     onRemoveItem = { cid, mid -> viewModel.removeItemFromCollection(cid, mid) },
                     onOpenMedia = { id -> navController.navigate("detail/$id") },
+                    franchises = trackingSettings.franchises,
+                    onAddFranchise = { name -> viewModel.addFranchise(name) },
+                    onDeleteFranchise = { id -> viewModel.deleteFranchise(id) },
+                    onAddFranchiseEntry = { fid, title, rel -> viewModel.addFranchiseEntry(fid, title, rel) },
                 )
             }
             composable(BottomTab.STATS.route) {

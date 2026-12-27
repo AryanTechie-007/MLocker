@@ -535,6 +535,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.trackingPrefs.setOnboardingDismissed(true)
     }
 
+    fun addFranchise(name: String) {
+        app.trackingPrefs.addFranchise(name)
+        showToast("Franchise map created")
+    }
+
+    fun deleteFranchise(id: String) {
+        app.trackingPrefs.deleteFranchise(id)
+        showToast("Franchise removed")
+    }
+
+    fun addFranchiseEntry(franchiseId: String, title: String, relationType: String) {
+        app.trackingPrefs.addFranchiseEntry(franchiseId, title, relationType)
+        showToast("Added franchise entry")
+    }
+
     // --- v4.0 Title-Unit-Event History Flows & Actions ---
     fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =
         repository.observeProviderRefsForMedia(mediaId)
