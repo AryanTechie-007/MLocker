@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Onboarding & Sync Protocol v2`;
+const releaseTitle = `Media Locker ${tagName} — AI Media Librarian`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.9.0 (Onboarding & Sync Protocol v2):",
-  "- **SyncProtocol v2 Live Event & History Sync (TS + Kotlin):** Optional, backwards-compatible `historyBundle` (`MediaProviderRef`, `MediaUnit`, `MediaEvent`) synced over authenticated LAN TLS (`/sync/pull?protocol=2` & `/sync/push`) with deterministic LWW, monotonic event tombstones, alias mapping, 2-pass parent resolution, and strict tenant isolation (verified via `shared/fixtures/sync-v2-v49.json`). Zero raw SQLite file syncing.",
-  "- **Onboarding Polish:** Upgraded Desktop `OnboardingWizard` with **Pair Android / Extension** and **Open What Next?** shortcuts (all themes, GIF/video backgrounds, glassmorphism, and readable text overrides preserved), plus a dismissible Quick Setup card on Android `HomeScreen`.",
-  "- **Zero Migration Required:** Stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.0.0 (AI Media Librarian):",
+  "- **History-Grounded Librarian Engine (TS + Kotlin):** Added `src/lib/domain/librarian.ts` and `LibrarianEngine.kt` (`shared/fixtures/librarian-v50.json`) for rewatches/rereads/replays, progress recaps, *\"Why should I watch X?\"* pitches, active titles, and recent completions.",
+  "- **Multi-Turn `/api/assistant` (Strictly Loopback-Gated):** Accepts Zod-validated conversation `history` (6 turns) and enriches prompts with `repeatCount`, `MediaUnit` count, `MediaEvent` count, and latest event notes — strictly locked to `127.0.0.1` Ollama (`403 OLLAMA_NOT_CONNECTED` otherwise).",
+  "- **Desktop & Android UI:** Multi-turn chat thread & quick prompt chips on `/discover`, plus an instant zero-network **Local Library Librarian** card in Android `ExploreScreen`. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

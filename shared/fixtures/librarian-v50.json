@@ -1,0 +1,106 @@
+{
+  "items": [
+    {
+      "id": "m-aot",
+      "title": "Attack on Titan",
+      "mediaType": "anime",
+      "status": "completed",
+      "rating": 9.5,
+      "isFavorite": true,
+      "genres": ["Action", "Drama", "Fantasy"],
+      "tags": ["rewatch"],
+      "watchedEpisodes": 89,
+      "totalEpisodes": 89,
+      "readChapters": 0,
+      "totalChapters": 0,
+      "hoursPlayed": 0,
+      "repeatCount": 2,
+      "unitCount": 89,
+      "eventCount": 120,
+      "lastNote": "Still incredible on the second rewatch."
+    },
+    {
+      "id": "m-frieren",
+      "title": "Frieren",
+      "mediaType": "anime",
+      "status": "in_progress",
+      "rating": 9.2,
+      "isFavorite": true,
+      "genres": ["Fantasy", "Adventure", "Drama"],
+      "tags": ["cozy"],
+      "watchedEpisodes": 14,
+      "totalEpisodes": 28,
+      "readChapters": 0,
+      "totalChapters": 0,
+      "hoursPlayed": 0,
+      "repeatCount": 0,
+      "unitCount": 28,
+      "eventCount": 14,
+      "lastNote": "Just finished Aura arc."
+    },
+    {
+      "id": "m-dune",
+      "title": "Dune",
+      "mediaType": "movie",
+      "status": "plan_to_consume",
+      "rating": null,
+      "isFavorite": false,
+      "genres": ["Science Fiction", "Adventure"],
+      "tags": ["epic"],
+      "watchedEpisodes": 0,
+      "totalEpisodes": null,
+      "readChapters": 0,
+      "totalChapters": 0,
+      "hoursPlayed": 0,
+      "repeatCount": 0,
+      "unitCount": 0,
+      "eventCount": 0,
+      "lastNote": null
+    },
+    {
+      "id": "m-elden",
+      "title": "Elden Ring",
+      "mediaType": "game",
+      "status": "in_progress",
+      "rating": 9.8,
+      "isFavorite": true,
+      "genres": ["RPG", "Fantasy", "Action"],
+      "tags": [],
+      "watchedEpisodes": 0,
+      "totalEpisodes": null,
+      "readChapters": 0,
+      "totalChapters": 0,
+      "hoursPlayed": 42,
+      "repeatCount": 1,
+      "unitCount": 5,
+      "eventCount": 6,
+      "lastNote": "Beat Radahn on NG+."
+    }
+  ],
+  "cases": [
+    {
+      "name": "rewatch intent returns repeatCount > 0 sorted desc",
+      "query": "What did I rewatch?",
+      "expectedIntent": "rewatches",
+      "expectedMatchIds": ["m-aot", "m-elden"]
+    },
+    {
+      "name": "recap intent returns progress recap for named title",
+      "query": "Recap my progress in Frieren",
+      "expectedIntent": "recap",
+      "expectedMatchIds": ["m-frieren"]
+    },
+    {
+      "name": "why should I watch matches backlog title",
+      "query": "Why should I watch Dune?",
+      "expectedIntent": "why_watch",
+      "expectedMatchIds": ["m-dune"]
+    },
+    {
+      "name": "active intent lists in-progress titles",
+      "query": "What am I currently watching or playing?",
+      "expectedIntent": "active",
+      "expectedMatchIds": ["m-frieren", "m-elden"]
+    }
+  ]
+}

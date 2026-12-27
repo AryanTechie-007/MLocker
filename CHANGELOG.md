@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.0.0] — 2026-12-27 — *AI Media Librarian*
+- **History-Grounded Media Librarian Engine (TS + Kotlin):** Added `src/lib/domain/librarian.ts` and `LibrarianEngine.kt` (`shared/fixtures/librarian-v50.json` verified in Vitest & JUnit) handling rewatch/reread/replay history, progress recaps, *"Why should I watch X?"* genre-affinity pitches, active titles, and recent completions — grounded in `repeatCount`, `MediaUnit` counts, `MediaEvent` counts, and latest notes.
+- **Multi-Turn `/api/assistant` (Loopback Ollama Strictly Gated):** Added Zod-validated multi-turn `history` (trimmed to 6 turns) and rich Title–Unit–Event history context while keeping Ollama strictly locked to loopback `127.0.0.1` (`403 OLLAMA_NOT_CONNECTED` otherwise; SSRF-safe against non-loopback URLs). Upgraded `/discover` with a multi-turn thread, quick prompt chips, and referenced-title links.
+- **Android On-Device Local Librarian:** Added an instant, zero-network **Local Library Librarian** card in `ExploreScreen` (Discover tab) powered by `LibrarianEngine` over Room, while keeping the Ollama section honestly labeled Desktop loopback-only. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [4.9.0] — 2026-12-27 — *Onboarding & Sync Protocol v2 (Live Event Sync)*
 - **SyncProtocol v2 History Deltas (TS + Kotlin):** Added backwards-compatible `historyBundle` (`MediaProviderRef`, `MediaUnit`, `MediaEvent`) across `/api/local-sync/pull?protocol=2`, `/api/local-sync/push`, Electron LAN gateway proxy, and Android `PinnedLanClient`/`SyncCoordinator`/`MediaRepository`. Verified identically against `shared/fixtures/sync-v2-v49.json` with deterministic LWW, monotonic event tombstones, alias resolution, 2-pass unit parent remapping, and strict tenant ownership validation (v1 peers remain unaffected; zero raw SQLite file syncing).
 - **Onboarding Polish (Desktop/Web & Android):** Upgraded Desktop `OnboardingWizard` completion step with direct **Pair Android / Extension** and **Open What Next?** shortcuts (preserving all theme/palette/backdrop/glassmorphism controls in Step 1), and added a dismissible **Welcome to MLocker** Quick Setup card on Android `HomeScreen` (`TrackingPrefsStore.onboardingDismissed`). Schema stays Desktop SQLite **v11** & Android Room **v2**.

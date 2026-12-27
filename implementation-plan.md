@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v4.9.0 (Onboarding & Sync Protocol v2)  
+**Status:** Active — v5.0.0 (AI Media Librarian)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -739,7 +739,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v4.6.0** | **Duplicate Detection, Merging & Cross-Provider Matching** | Union-Find cross-provider matching (`MediaProviderRef` + normalized title, `duplicates-v46.json` TS/Kotlin), history-safe merge migrating units/events/refs/repeatCount, updated `DuplicateMergePanel`, and Android Duplicate Manager card. |
 | **v4.7.0** | **Metadata Refresh Manager** | Selective `missing_only` / `overwrite_selected` refresh (`posterUrl`, `year`, `genres`, `overview`) via `metadata-refresh.ts` / `MetadataRefresh.kt` (`metadata-refresh-v47.json`), upgraded `/api/media/enrich`, Settings panel with progress & stop, and Android parity. |
 | **v4.8.0** | **Notification & Release Alerts Polish** | Quiet Hours suppression (overnight & same-day), snooze (`1d`/`3d`/`7d`), dismiss, and urgency buckets (`overdue`/`today`/`soon`/`upcoming`) verified via `release-alerts-v48.json` across Desktop/Web (`ReminderSettings`, `ReleaseReminders`, `/discover`) and Android (`TrackingPrefsStore`, `ExploreScreen`). |
-| **v4.9.0** *(current)* | **Onboarding & Sync Protocol v2 (Live Event Sync)** | Backwards-compatible `historyBundle` (`MediaProviderRef`, `MediaUnit`, `MediaEvent`) over LAN TLS sync (`?protocol=2`), verified via `sync-v2-v49.json` with LWW + monotonic tombstones + 2-pass unit parent mapping + IDOR checks, plus polished Desktop/Android onboarding cards. |
+| **v4.9.0** | **Onboarding & Sync Protocol v2 (Live Event Sync)** | Backwards-compatible `historyBundle` (`MediaProviderRef`, `MediaUnit`, `MediaEvent`) over LAN TLS sync (`?protocol=2`), verified via `sync-v2-v49.json` with LWW + monotonic tombstones + 2-pass unit parent mapping + IDOR checks, plus polished Desktop/Android onboarding cards. |
+| **v5.0.0** *(current)* | **AI Media Librarian** | History-grounded multi-turn Librarian (`librarian.ts` / `LibrarianEngine.kt`, `librarian-v50.json`), enriched `/api/assistant` context (`MediaUnit`/`MediaEvent`/`repeatCount`/notes) strictly gated behind loopback Ollama `127.0.0.1`, Desktop multi-turn thread, and Android zero-network Local Librarian card. |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -759,4 +760,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v4.9.0):** Shipped **Onboarding & Sync Protocol v2 (Live Event Sync)** across Desktop/Web and Android. Schema remains Desktop SQLite **v11** & Android Room **v2**. Next sequential version: **v5.0.0 — AI Media Librarian**.
+**Current position (v5.0.0):** Shipped **AI Media Librarian** across Desktop/Web and Android. Schema remains Desktop SQLite **v11** & Android Room **v2**. Next sequential version: **v5.1.0 — Natural-Language Library Search**.

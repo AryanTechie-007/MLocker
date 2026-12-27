@@ -487,6 +487,11 @@ private fun DiscoverTabContent(
 
         item {
             HorizontalDivider(color = MLockerColors.BorderSubtle)
+            LocalLibrarianCard(allMedia = allMedia, onOpenMedia = onOpenMedia)
+        }
+
+        item {
+            HorizontalDivider(color = MLockerColors.BorderSubtle)
             SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -1013,6 +1018,112 @@ private fun ReleaseAlertsCard(
                             }
                             IconButton(onClick = { onRemove(alert.id) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = MLockerColors.TextMuted, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalLibrarianCard(
+    allMedia: List<UserMediaEntity>,
+    onOpenMedia: (String) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf<LibrarianAnswer?>(null) }
+    val libItems = remember(allMedia) {
+        allMedia.map { m ->
+            LibrarianItem(
+                id = m.id,
+                title = m.title,
+                mediaType = m.mediaType,
+                status = m.status,
+                rating = m.rating,
+                isFavorite = m.isFavorite,
+                genres = EcosystemEngine.parseList(m.genres),
+                tags = EcosystemEngine.parseList(m.tags),
+                watchedEpisodes = m.watchedEpisodes ?: 0,
+                totalEpisodes = m.totalEpisodes,
+                readChapters = m.readChapters ?: 0,
+                totalChapters = m.totalChapters,
+                hoursPlayed = m.hoursPlayed ?: 0.0,
+                repeatCount = m.repeatCount,
+                unitCount = 0,
+                eventCount = 0,
+                lastNote = m.review?.takeIf { it.isNotBlank() }?.take(120),
+            )
+        }
+    }
+
+    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "LOCAL LIBRARY LIBRARIAN",
+                    color = MLockerColors.Accent,
+                    fontFamily = MonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text("ON-DEVICE · NO AI", color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 10.sp)
+            }
+            Text(
+                "Instant offline lookup over your Room archive (zero network, no Ollama required).",
+                color = MLockerColors.TextSecondary,
+                fontSize = 12.sp,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (prompt in listOf("What did I rewatch?", "Recap active titles", "What did I finish recently?")) {
+                    FilterChip(
+                        selected = false,
+                        onClick = {
+                            query = prompt
+                            answer = LibrarianEngine.answerQuery(prompt, libItems)
+                        },
+                        label = { Text(prompt, fontSize = 11.sp) },
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Ask about rewatches, recaps, or a title") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    enabled = query.trim().isNotEmpty(),
+                    onClick = { answer = LibrarianEngine.answerQuery(query.trim(), libItems) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                ) {
+                    Text("Ask", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            answer?.let { ans ->
+                SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(ans.reply, color = MLockerColors.TextMain, fontSize = 12.sp)
+                        for (m in ans.matches.take(6)) {
+                            TextButton(
+                                onClick = { onOpenMedia(m.id) },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    "${m.title} · ${m.reason}",
+                                    color = MLockerColors.Accent,
+                                    fontSize = 12.sp,
+                                )
                             }
                         }
                     }

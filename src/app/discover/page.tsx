@@ -164,6 +164,7 @@ export default function DiscoverPage() {
   const [assistantQ, setAssistantQ] = useState("");
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantAnswer, setAssistantAnswer] = useState<AssistantAnswer | null>(null);
+  const [assistantThread, setAssistantThread] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
 
   const params = new URLSearchParams({ mode, seed: String(seed) });
   if (mood) params.set("mood", mood);
@@ -293,16 +294,23 @@ export default function DiscoverPage() {
     }
   };
 
-  const askAssistant = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ollamaConnected || !assistantQ.trim()) return;
+  const askAssistant = async (e?: React.FormEvent, presetQuery?: string) => {
+    if (e) e.preventDefault();
+    const q = (presetQuery ?? assistantQ).trim();
+    if (!ollamaConnected || !q) return;
     setAssistantBusy(true);
     try {
       const res = await apiFetch<{ answer: AssistantAnswer }>("/api/assistant", {
         method: "POST",
-        body: { query: assistantQ.trim() },
+        body: { query: q, history: assistantThread.slice(-6) },
       });
       setAssistantAnswer(res.answer);
+      setAssistantThread((prev) => [
+        ...prev.slice(-10),
+        { role: "user", content: q },
+        { role: "assistant", content: res.answer.reply },
+      ]);
+      setAssistantQ("");
     } catch (err) {
       showToast(getErrorMessage(err, "Assistant query failed"), "error");
     } finally {
@@ -693,14 +701,41 @@ export default function DiscoverPage() {
             </>
           )}
         </p>
-        <form onSubmit={askAssistant} style={{ display: "flex", gap: "8px" }}>
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
+          {["What did I rewatch?", "Recap my active titles", "What did I finish recently?"].map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={!ollamaConnected || assistantBusy}
+              className="btn-secondary btn-sm"
+              style={{ fontSize: "0.72rem" }}
+              onClick={() => void askAssistant(undefined, prompt)}
+            >
+              {prompt}
+            </button>
+          ))}
+          {assistantThread.length > 0 && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              style={{ fontSize: "0.72rem", marginLeft: "auto" }}
+              onClick={() => {
+                setAssistantThread([]);
+                setAssistantAnswer(null);
+              }}
+            >
+              Clear Thread
+            </button>
+          )}
+        </div>
+        <form onSubmit={(e) => void askAssistant(e)} style={{ display: "flex", gap: "8px" }}>
           <input
             value={assistantQ}
             onChange={(e) => setAssistantQ(e.target.value)}
             disabled={!ollamaConnected || assistantBusy}
             placeholder={
               ollamaConnected
-                ? 'Ask: "Which anime in my backlog are under 12 episodes?"'
+                ? 'Ask: "What did I rewatch?" or "Why should I watch Dune?"'
                 : "Connect local Ollama in Settings to enable..."
             }
             className="input-control"
@@ -710,21 +745,40 @@ export default function DiscoverPage() {
             <Send size={14} /> Ask
           </button>
         </form>
-        {ollamaConnected && assistantAnswer && (
-          <div style={{ marginTop: "14px", padding: "12px", borderRadius: "8px", background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)" }}>
-            <div style={{ fontSize: "0.7rem", color: "var(--accent)", textTransform: "uppercase", marginBottom: "4px" }}>
-              Local Ollama
-            </div>
-            <p style={{ fontSize: "0.88rem", color: "var(--text-main)", margin: 0 }}>{assistantAnswer.reply}</p>
-            {assistantAnswer.matches.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "10px" }}>
-                {assistantAnswer.matches.map((m) => (
-                  <Link key={m.id} href={`/media/${m.id}`} style={{ fontSize: "0.82rem", color: "var(--accent)", textDecoration: "none" }}>
-                    {m.title} <span style={{ color: "var(--text-muted)" }}>({m.mediaType} · {m.reason})</span>
-                  </Link>
-                ))}
+        {ollamaConnected && assistantThread.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "12px" }}>
+            {assistantThread.slice(-6).map((turn, idx) => (
+              <div
+                key={`${turn.role}-${idx}`}
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: "6px",
+                  background: turn.role === "user" ? "var(--bg-elevated)" : "var(--bg-subtle)",
+                  border: "1px solid var(--border-subtle)",
+                  fontSize: "0.82rem",
+                  color: "var(--text-main)",
+                }}
+              >
+                <div style={{ fontSize: "0.66rem", fontFamily: "var(--font-mono)", color: turn.role === "user" ? "var(--text-muted)" : "var(--accent)", textTransform: "uppercase", marginBottom: "2px" }}>
+                  {turn.role === "user" ? "You" : "AI Media Librarian"}
+                </div>
+                {turn.content}
               </div>
-            )}
+            ))}
+          </div>
+        )}
+        {ollamaConnected && assistantAnswer && assistantAnswer.matches.length > 0 && (
+          <div style={{ marginTop: "10px", padding: "10px 12px", borderRadius: "8px", background: "var(--bg-subtle)", border: "1px solid var(--border-subtle)" }}>
+            <div style={{ fontSize: "0.68rem", color: "var(--accent)", textTransform: "uppercase", marginBottom: "6px" }}>
+              Referenced Titles
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+              {assistantAnswer.matches.map((m) => (
+                <Link key={m.id} href={`/media/${m.id}`} style={{ fontSize: "0.82rem", color: "var(--accent)", textDecoration: "none" }}>
+                  {m.title} <span style={{ color: "var(--text-muted)" }}>({m.mediaType} · {m.reason})</span>
+                </Link>
+              ))}
+            </div>
           </div>
         )}
       </div>
