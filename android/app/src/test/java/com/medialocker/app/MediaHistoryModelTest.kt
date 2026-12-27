@@ -14,6 +14,7 @@ import java.io.File
 class MediaHistoryModelTest {
     private fun loadFixture(): JSONObject {
         val candidates = listOf(
+            File("../../shared/fixtures/media-history-v4.json"),
             File("../shared/fixtures/media-history-v4.json"),
             File("shared/fixtures/media-history-v4.json"),
         )
