@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Media Intelligence (Title–Unit–Event History)`;
+const releaseTitle = `Media Locker ${tagName} — The Decision Engine`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,15 +40,15 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.0.0 (Media Intelligence — M6.1 through M6.10):",
-  "- **Title–Unit–Event Architecture (SQLite v11 & Android Room v2):** Added `MediaProviderRef`, `MediaUnit`, and `MediaEvent` tables (keeping existing `ActivityEvent` pulse auditing and cached `UserMedia` counters intact, plus `repeatCount` and `lastActivityAt`). Ships with real exported Room v1/v2 schema JSONs, explicit `MIGRATION_1_2` (no destructive fallback), and full `v1 → v10 → v11` upgrade regression tests.",
-  "- **Unit-Level Tracking, Rewatches & Multi-Provider APIs:** Full tenant-isolated API suite (`/history`, `/units`, `/events`, `/rewatch`, `/providers`) and Android `MediaRepository` parity for seasons/episodes, chapters/volumes, game milestones, movie viewings, per-unit ratings, repeat cycles, and idempotent migration of legacy `ProgressLog`, `RatingHistory`, and primary provider IDs.",
-  "- **Portable Backups & Compatibility:** `.zip` exports now include optional `history.json` while keeping all v3.x exports and `SyncProtocol v1` LAN/folder peers 100% compatible.",
-  "- **Redesigned Detail History & 6-Section Navigation:** Added `MediaHistoryPanel` (Desktop/Web) and `MediaHistorySection` (Android), `×N` repeat badges on cards, and consolidated navigation (**Dashboard**, **Library**, **What Next?**, **Collections**, **Activity**, **Insights**) — while keeping **every custom theme, palette, GIF/video background (150 MB), tint swatch, slider, glassmorphism mode, and readable text override intact**.",
+  "### Highlights in v4.1.0 (The Decision Engine):",
+  "- **Unified \"What Next?\" Decision Engine (Desktop/Web & Android):** Mood presets (`Cozy`, `Adrenaline`, `Cerebral`, `Epic`, `Dark`, `Uplifting`, `Atmospheric`, `Quick Win`), available-time budgets (`Any` through `≤ 12h`), global **Prefer Shorter** toggle, transparent explanation tags, and shared pure-domain TS/Kotlin ranking verified against `shared/fixtures/decision-engine-v41.json`.",
+  "- **Recommendation Feedback Loop:** `More like this`, `Not in mood` (7-day auto-expiring snooze), `Already seen elsewhere`, and `Not interested` controls with live summary counts and one-click Reset. Zero DB migration required — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "- **Release Calendar & Reminders + Action-First Dashboard:** Tenant-isolated `GET`/`POST`/`DELETE /api/releases` backed by `PlannedEntry` (`kind: \"release\"`), integrated on the **What Next?** page alongside the gated loopback Ollama assistant, plus a **What Next?** action button in the Dashboard header.",
+  "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, Frost/Tint/Saturation/Surface wash sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",
-  `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,
-  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK.`,
+  `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v11).`,
+  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK (Room v2).`,
   `- \`media-locker-extension-${version}.zip\` — Chromium MV3 browser extension.`,
   `- \`media-locker-extension-firefox-${version}.zip\` — Firefox 121+ MV3 browser extension.`,
 ].join("\n");

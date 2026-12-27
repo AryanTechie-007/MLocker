@@ -114,6 +114,9 @@ export default function Dashboard() {
               <Plus size={16} />
               Add Media
             </button>
+            <Link href="/discover" className="btn-secondary">
+              What Next?
+            </Link>
             <Link href="/search" className="btn-secondary">
               <Search size={15} />
               Search &amp; Add

@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  RecommendationFeedbackSchema,
+  type RecommendationFeedbackEntry,
+} from "./decision-engine";
 
 /**
  * Pure schema & parser for optional local-only ecosystem preferences stored in
@@ -33,6 +37,7 @@ export const EcosystemPreferencesSchema = z.object({
   discordRpcEnabled: z.boolean().default(false),
   discordPrivateTitleIds: z.array(z.string().trim().min(1).max(128)).max(1000).default([]),
   idleExclusionMinutes: z.number().int().min(1).max(60).default(1),
+  recommendationFeedback: z.array(RecommendationFeedbackSchema).max(500).default([]),
 });
 
 export type EcosystemPreferences = z.infer<typeof EcosystemPreferencesSchema>;
@@ -48,6 +53,7 @@ export const DEFAULT_ECOSYSTEM_PREFERENCES: EcosystemPreferences = {
   discordRpcEnabled: false,
   discordPrivateTitleIds: [],
   idleExclusionMinutes: 1,
+  recommendationFeedback: [] as RecommendationFeedbackEntry[],
 };
 
 export function parseEcosystemPreferences(raw: string | null | undefined): EcosystemPreferences {

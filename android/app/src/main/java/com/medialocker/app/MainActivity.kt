@@ -374,6 +374,12 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     allMedia = allMedia,
                     sealedSessions = sealedSessions,
                     comparison = tasteComparison,
+                    feedback = trackingSettings.recommendationFeedback,
+                    onSaveFeedback = { id, title, mediaType, kind, genres ->
+                        viewModel.saveDecisionFeedback(id, title, mediaType, kind, genres)
+                    },
+                    onRemoveFeedback = { key -> viewModel.removeDecisionFeedback(key) },
+                    onClearFeedback = { viewModel.clearDecisionFeedback() },
                     onBack = { navController.popBackStack() },
                     onOpenMedia = { id -> navController.navigate("detail/$id") },
                     onExportTaste = { tasteExportLauncher.launch("mlocker-taste.mltaste.json") },

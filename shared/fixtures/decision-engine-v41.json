@@ -1,0 +1,37 @@
+{
+  "fixtureVersion": 1,
+  "description": "Shared cross-platform test fixtures for MLocker v4.1 Decision Engine (validated by Vitest TS and JUnit Kotlin).",
+  "nowMs": 1798377600000,
+  "rankingCases": [
+    {
+      "name": "hides not_interested and watched_elsewhere, respects active snooze, boosts more_like_this genre match and short filter",
+      "mood": "atmospheric",
+      "maxMinutes": 180,
+      "feedback": [
+        { "key": "id:m-bad", "title": "Skip Me", "mediaType": "movie", "kind": "not_interested", "genres": ["Action"], "updatedAtMs": 1798377000000, "snoozeUntilMs": null },
+        { "key": "id:m-seen", "title": "Seen Already", "mediaType": "movie", "kind": "watched_elsewhere", "genres": ["Sci-Fi"], "updatedAtMs": 1798377000000, "snoozeUntilMs": null },
+        { "key": "id:m-snooze", "title": "Later Please", "mediaType": "movie", "kind": "not_in_mood", "genres": ["Mystery"], "updatedAtMs": 1798377000000, "snoozeUntilMs": 1798982400000 },
+        { "key": "id:m-expired-snooze", "title": "Back Again", "mediaType": "movie", "kind": "not_in_mood", "genres": ["Noir"], "updatedAtMs": 1797000000000, "snoozeUntilMs": 1798000000000 },
+        { "key": "id:m-like", "title": "Blade Runner", "mediaType": "movie", "kind": "more_like_this", "genres": ["Cyberpunk", "Sci-Fi"], "updatedAtMs": 1798377000000, "snoozeUntilMs": null },
+        { "key": "pref:short", "title": "", "mediaType": "", "kind": "want_shorter", "genres": [], "updatedAtMs": 1798377000000, "snoozeUntilMs": null }
+      ],
+      "candidates": [
+        { "id": "m-bad", "title": "Skip Me", "mediaType": "movie", "genres": ["Action"], "estimatedHours": 2.0, "rating": 9.0, "baseScore": 100 },
+        { "id": "m-seen", "title": "Seen Already", "mediaType": "movie", "genres": ["Sci-Fi"], "estimatedHours": 1.8, "rating": 9.0, "baseScore": 95 },
+        { "id": "m-snooze", "title": "Later Please", "mediaType": "movie", "genres": ["Mystery"], "estimatedHours": 1.5, "rating": 8.0, "baseScore": 90 },
+        { "id": "m-expired-snooze", "title": "Back Again", "mediaType": "movie", "genres": ["Noir"], "estimatedHours": 2.0, "rating": 7.5, "baseScore": 20 },
+        { "id": "m-long", "title": "Huge Epic", "mediaType": "game", "genres": ["Cyberpunk"], "estimatedHours": 60.0, "rating": 9.5, "baseScore": 60 },
+        { "id": "m-match", "title": "Ghost in the Shell", "mediaType": "anime", "genres": ["Cyberpunk", "Sci-Fi", "Mystery"], "estimatedHours": 1.4, "rating": 8.8, "baseScore": 30 }
+      ],
+      "expectedTopId": "m-match",
+      "expectedExcludedIds": ["m-bad", "m-seen", "m-snooze", "m-long"],
+      "expectedIncludedIds": ["m-match", "m-expired-snooze"]
+    }
+  ],
+  "summaryCase": {
+    "expectedHidden": 2,
+    "expectedSnoozed": 1,
+    "expectedLiked": 1,
+    "expectedPreferShorter": true
+  }
+}

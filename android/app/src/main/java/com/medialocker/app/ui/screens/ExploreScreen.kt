@@ -39,6 +39,10 @@ fun ExploreScreen(
     allMedia: List<UserMediaEntity>,
     sealedSessions: List<ActivitySessionEntity>,
     comparison: TasteCompatibilityResult?,
+    feedback: List<RecommendationFeedbackEntry> = emptyList(),
+    onSaveFeedback: (String?, String, String, String, List<String>) -> Unit = { _, _, _, _, _ -> },
+    onRemoveFeedback: (String) -> Unit = {},
+    onClearFeedback: () -> Unit = {},
     onBack: () -> Unit,
     onOpenMedia: (String) -> Unit,
     onExportTaste: () -> Unit,
@@ -100,6 +104,10 @@ fun ExploreScreen(
             )
             ExploreTab.DISCOVER -> DiscoverTabContent(
                 allMedia = allMedia,
+                feedback = feedback,
+                onSaveFeedback = onSaveFeedback,
+                onRemoveFeedback = onRemoveFeedback,
+                onClearFeedback = onClearFeedback,
                 onOpenMedia = onOpenMedia,
             )
             ExploreTab.BACKLOG -> BacklogTabContent(
@@ -245,15 +253,54 @@ private fun TasteTabContent(
 @Composable
 private fun DiscoverTabContent(
     allMedia: List<UserMediaEntity>,
+    feedback: List<RecommendationFeedbackEntry>,
+    onSaveFeedback: (String?, String, String, String, List<String>) -> Unit,
+    onRemoveFeedback: (String) -> Unit,
+    onClearFeedback: () -> Unit,
     onOpenMedia: (String) -> Unit,
 ) {
     var mode by remember { mutableStateOf(DiscoveryMode.SIMILAR_TO_FAVOURITES) }
     var query by remember { mutableStateOf("") }
     var seed by remember { mutableIntStateOf(1) }
+    var selectedMood by remember { mutableStateOf<String?>(null) }
+    var selectedMaxMinutes by remember { mutableStateOf<Int?>(null) }
     val posterById = remember(allMedia) { allMedia.associate { it.id to it.posterUrl } }
+    val genresById = remember(allMedia) { allMedia.associate { it.id to EcosystemEngine.parseList(it.genres) } }
 
-    val results = remember(allMedia, mode, query, seed) {
+    val rawResults = remember(allMedia, mode, query, seed) {
         EcosystemEngine.runDiscovery(allMedia, mode, query, seed)
+    }
+
+    val summary = remember(feedback) {
+        DecisionEngine.summarizeFeedback(feedback, System.currentTimeMillis())
+    }
+
+    val rankedResults = remember(rawResults, genresById, feedback, selectedMood, selectedMaxMinutes) {
+        val byKey = mutableMapOf<String, DiscoveryResult>()
+        val candidates = rawResults.mapIndexed { idx, rec ->
+            val key = "${rec.mediaId ?: "ext"}|${rec.mediaType}|${rec.title}"
+            byKey[key] = rec
+            DecisionCandidate(
+                id = rec.mediaId,
+                title = rec.title,
+                mediaType = rec.mediaType,
+                genres = rec.mediaId?.let { genresById[it] } ?: emptyList(),
+                estimatedHours = rec.estimatedHours,
+                rating = rec.rating,
+                baseScore = ((rawResults.size - idx) * 4).toDouble(),
+            )
+        }
+        DecisionEngine.applyDecisionRanking(
+            candidates = candidates,
+            feedback = feedback,
+            mood = selectedMood,
+            maxMinutes = selectedMaxMinutes,
+            nowMs = System.currentTimeMillis(),
+        ).mapNotNull { ranked ->
+            val lookupKey = "${ranked.item.id ?: "ext"}|${ranked.item.mediaType}|${ranked.item.title}"
+            val rec = byKey[lookupKey] ?: return@mapNotNull null
+            Triple(rec, ranked, ranked.item.genres)
+        }
     }
 
     LazyColumn(
@@ -263,7 +310,85 @@ private fun DiscoverTabContent(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Discovery Mode", color = MLockerColors.TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("What Next?", color = MLockerColors.TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    FilterChip(
+                        selected = summary.preferShorter,
+                        onClick = {
+                            if (summary.preferShorter) {
+                                onRemoveFeedback("pref:short")
+                            } else {
+                                onSaveFeedback(null, "", "", "want_shorter", emptyList())
+                            }
+                        },
+                        label = { Text("Prefer shorter", fontSize = 11.sp) },
+                    )
+                }
+
+                Text("Mood", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FilterChip(
+                        selected = selectedMood == null,
+                        onClick = { selectedMood = null },
+                        label = { Text("Any mood", fontSize = 11.sp) },
+                    )
+                    for (preset in DecisionEngine.MOOD_PRESETS) {
+                        FilterChip(
+                            selected = selectedMood == preset.id,
+                            onClick = { selectedMood = if (selectedMood == preset.id) null else preset.id },
+                            label = { Text(preset.label, fontSize = 11.sp) },
+                        )
+                    }
+                }
+
+                Text("Available Time", color = MLockerColors.TextMuted, fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (budget in DecisionEngine.TIME_BUDGET_PRESETS) {
+                        FilterChip(
+                            selected = selectedMaxMinutes == budget.maxMinutes,
+                            onClick = { selectedMaxMinutes = budget.maxMinutes },
+                            label = { Text(budget.label, fontSize = 11.sp) },
+                        )
+                    }
+                }
+
+                if (summary.hiddenCount > 0 || summary.snoozedCount > 0 || summary.likedCount > 0 || summary.preferShorter) {
+                    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            val parts = buildList {
+                                if (summary.likedCount > 0) add("${summary.likedCount} liked")
+                                if (summary.snoozedCount > 0) add("${summary.snoozedCount} snoozed")
+                                if (summary.hiddenCount > 0) add("${summary.hiddenCount} hidden")
+                                if (summary.preferShorter) add("shorter bias")
+                            }
+                            Text(
+                                parts.joinToString(" · "),
+                                color = MLockerColors.TextSecondary,
+                                fontSize = 11.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = onClearFeedback) {
+                                Text("Reset", color = MLockerColors.Accent, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+
+                Text("Discovery Mode", color = MLockerColors.TextMuted, fontSize = 11.sp)
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -296,11 +421,11 @@ private fun DiscoverTabContent(
             }
         }
 
-        if (results.isEmpty()) {
+        if (rankedResults.isEmpty()) {
             item {
                 SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "No titles matched this mode and filter. Try clearing the mood text or switching modes.",
+                        "No titles matched this mode, mood, and time budget. Try widening the time filter or resetting feedback.",
                         color = MLockerColors.TextMuted,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(14.dp),
@@ -308,8 +433,15 @@ private fun DiscoverTabContent(
                 }
             }
         } else {
-            items(results, key = { "${it.mediaId ?: "ext"}-${it.mediaType}-${it.title}" }) { rec ->
-                DiscoveryCard(rec = rec, posterUrl = rec.mediaId?.let { posterById[it] }, onOpenMedia = onOpenMedia)
+            items(rankedResults, key = { (rec, _, _) -> "${rec.mediaId ?: "ext"}-${rec.mediaType}-${rec.title}" }) { (rec, ranked, genres) ->
+                DiscoveryCard(
+                    rec = rec,
+                    posterUrl = rec.mediaId?.let { posterById[it] },
+                    reasons = ranked.reasons,
+                    liked = ranked.liked,
+                    onFeedback = { kind -> onSaveFeedback(rec.mediaId, rec.title, rec.mediaType, kind, genres) },
+                    onOpenMedia = onOpenMedia,
+                )
             }
         }
 
@@ -356,6 +488,9 @@ private fun DiscoverTabContent(
 private fun DiscoveryCard(
     rec: DiscoveryResult,
     posterUrl: String? = null,
+    reasons: List<String> = emptyList(),
+    liked: Boolean = false,
+    onFeedback: (String) -> Unit = {},
     onOpenMedia: (String) -> Unit,
 ) {
     SurfaceCard(
@@ -363,24 +498,71 @@ private fun DiscoveryCard(
         onClick = rec.mediaId?.let { id -> { onOpenMedia(id) } },
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            MediaPoster(
-                posterUrl = posterUrl,
-                title = rec.title,
-                modifier = Modifier.width(48.dp).aspectRatio(2f / 3f),
-            )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(rec.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(rec.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MediaPoster(
+                    posterUrl = posterUrl,
+                    title = rec.title,
+                    modifier = Modifier.width(48.dp).aspectRatio(2f / 3f),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(rec.title, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(rec.reason, color = MLockerColors.TextSecondary, fontSize = 12.sp)
+                    if (reasons.isNotEmpty()) {
+                        Text(
+                            reasons.joinToString(" · "),
+                            color = MLockerColors.Accent,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(MediaType.fromWire(rec.mediaType).label, color = categoryColor(rec.mediaType), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    val meta = rec.rating?.let { "★ $it" } ?: "~${rec.estimatedHours}h"
+                    Text(meta, color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp)
+                }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(MediaType.fromWire(rec.mediaType).label, color = categoryColor(rec.mediaType), fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                val meta = rec.rating?.let { "★ $it" } ?: "~${rec.estimatedHours}h"
-                Text(meta, color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 11.sp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { onFeedback("more_like_this") }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.ThumbUp,
+                        contentDescription = "More like this",
+                        tint = if (liked) MLockerColors.Accent else MLockerColors.TextMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                IconButton(onClick = { onFeedback("not_in_mood") }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.Snooze,
+                        contentDescription = "Not in mood (7d snooze)",
+                        tint = MLockerColors.TextMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                IconButton(onClick = { onFeedback("watched_elsewhere") }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.VisibilityOff,
+                        contentDescription = "Already seen elsewhere",
+                        tint = MLockerColors.TextMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                IconButton(onClick = { onFeedback("not_interested") }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Not interested",
+                        tint = MLockerColors.TextMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }

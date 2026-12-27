@@ -3,7 +3,21 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Compass, Sparkles, Send, Film } from "lucide-react";
+import {
+  Calendar,
+  Clock,
+  Compass,
+  EyeOff,
+  Film,
+  Plus,
+  RotateCcw,
+  Send,
+  Sparkles,
+  ThumbsUp,
+  Timer,
+  Trash2,
+  X,
+} from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { apiFetch, getErrorMessage } from "@/lib/api-client";
 import { useApi } from "@/lib/use-api";
@@ -17,6 +31,24 @@ interface DiscoveryModeMeta {
   description: string;
 }
 
+interface MoodMeta {
+  id: string;
+  label: string;
+}
+
+interface TimeBudgetMeta {
+  id: string;
+  label: string;
+  maxMinutes: number | null;
+}
+
+interface FeedbackSummary {
+  hiddenCount: number;
+  snoozedCount: number;
+  likedCount: number;
+  preferShorter: boolean;
+}
+
 interface DiscoveryItemResult {
   id?: string;
   title: string;
@@ -26,7 +58,18 @@ interface DiscoveryItemResult {
   rating?: number | null;
   estimatedHours: number;
   reason: string;
+  reasons?: string[];
+  genres?: string[];
+  liked?: boolean;
+  feedbackKey?: string;
   inLibrary: boolean;
+}
+
+interface ReleaseReminder {
+  id: string;
+  title: string;
+  scheduledAt: string;
+  notes: string | null;
 }
 
 function DiscoverPoster({ item }: { item: DiscoveryItemResult }) {
@@ -90,21 +133,38 @@ interface AssistantAnswer {
 export default function DiscoverPage() {
   const { showToast } = useToast();
   const [mode, setMode] = useState("similar_to_favourites");
+  const [mood, setMood] = useState<string>("");
+  const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [maxHours, setMaxHours] = useState("");
   const [seed, setSeed] = useState(1);
+
+  const [releaseTitle, setReleaseTitle] = useState("");
+  const [releaseDate, setReleaseDate] = useState("");
+  const [releaseBusy, setReleaseBusy] = useState(false);
 
   const [assistantQ, setAssistantQ] = useState("");
   const [assistantBusy, setAssistantBusy] = useState(false);
   const [assistantAnswer, setAssistantAnswer] = useState<AssistantAnswer | null>(null);
 
   const params = new URLSearchParams({ mode, seed: String(seed) });
+  if (mood) params.set("mood", mood);
   if (query.trim()) params.set("q", query.trim());
-  if (maxHours && Number(maxHours) > 0) params.set("maxMinutes", String(Math.round(Number(maxHours) * 60)));
+  if (maxMinutes && maxMinutes > 0) params.set("maxMinutes", String(maxMinutes));
 
-  const { data, loading } = useApi<{ modes: DiscoveryModeMeta[]; results: DiscoveryItemResult[] }>(
+  const { data, loading, refetch } = useApi<{
+    modes: DiscoveryModeMeta[];
+    moods: MoodMeta[];
+    timeBudgets: TimeBudgetMeta[];
+    feedbackSummary: FeedbackSummary;
+    results: DiscoveryItemResult[];
+  }>(
     (signal) => apiFetch(`/api/discover?${params.toString()}`, { signal }),
-    [mode, query, maxHours, seed]
+    [mode, mood, query, maxMinutes, seed]
+  );
+
+  const { data: releasesData, refetch: refetchReleases } = useApi<{ releases: ReleaseReminder[] }>(
+    (signal) => apiFetch("/api/releases", { signal }),
+    []
   );
 
   const { data: assistantStatus } = useApi<AssistantStatus>(
@@ -112,6 +172,69 @@ export default function DiscoverPage() {
     []
   );
   const ollamaConnected = Boolean(assistantStatus?.connected);
+
+  const sendFeedback = async (
+    item: DiscoveryItemResult | null,
+    kind: "not_interested" | "watched_elsewhere" | "want_shorter" | "not_in_mood" | "more_like_this",
+    toastMsg: string
+  ) => {
+    try {
+      await apiFetch("/api/recommendations/feedback", {
+        method: "POST",
+        body: {
+          id: item?.id ?? null,
+          title: item?.title ?? "",
+          mediaType: item?.mediaType ?? "",
+          genres: item?.genres ?? [],
+          kind,
+        },
+      });
+      showToast(toastMsg, "success");
+      void refetch();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to save feedback"), "error");
+    }
+  };
+
+  const resetFeedback = async () => {
+    try {
+      await apiFetch("/api/recommendations/feedback?all=1", { method: "DELETE" });
+      showToast("Decision feedback reset", "info");
+      void refetch();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to reset feedback"), "error");
+    }
+  };
+
+  const addReleaseReminder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!releaseTitle.trim() || !releaseDate) return;
+    setReleaseBusy(true);
+    try {
+      const iso = new Date(`${releaseDate}T12:00:00Z`).toISOString();
+      await apiFetch("/api/releases", {
+        method: "POST",
+        body: { title: releaseTitle.trim(), scheduledAt: iso },
+      });
+      setReleaseTitle("");
+      setReleaseDate("");
+      showToast("Release reminder added", "success");
+      void refetchReleases();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to add release reminder"), "error");
+    } finally {
+      setReleaseBusy(false);
+    }
+  };
+
+  const deleteRelease = async (id: string) => {
+    try {
+      await apiFetch(`/api/releases?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      void refetchReleases();
+    } catch (err) {
+      showToast(getErrorMessage(err, "Failed to remove reminder"), "error");
+    }
+  };
 
   const askAssistant = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,31 +253,41 @@ export default function DiscoverPage() {
     }
   };
 
+  const fbSummary = data?.feedbackSummary;
+  const hasFeedback = Boolean(
+    fbSummary && (fbSummary.hiddenCount > 0 || fbSummary.snoozedCount > 0 || fbSummary.likedCount > 0 || fbSummary.preferShorter)
+  );
+
   return (
     <div className="page-shell">
       <PageHeader
-        title="Intelligent Discovery"
-        subtitle="Cross-medium recommendations, mood & time filters, and the MLocker Assistant when local Ollama is connected."
+        title="What Next?"
+        subtitle="Decision Engine — mood presets, available-time filters, transparent explanations, feedback learning, and release alerts."
+        actions={
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <Link href="/backlog" className="btn-secondary btn-sm">
+              Backlog Priority
+            </Link>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={() => void sendFeedback(null, "want_shorter", "Prioritizing shorter picks")}
+            >
+              <Timer size={13} /> Prefer Shorter
+            </button>
+          </div>
+        }
       />
 
-      <div className="surface-card" style={{ padding: "18px", marginBottom: "20px" }}>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
+      {/* Decision Filters: Search + Mood + Time Budget + Modes */}
+      <div className="surface-card" style={{ padding: "18px", marginBottom: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder='Try: "atmospheric, psychological and futuristic"'
             className="input-control"
             style={{ flex: "1 1 260px" }}
-          />
-          <input
-            type="number"
-            min="0.5"
-            step="0.5"
-            value={maxHours}
-            onChange={(e) => setMaxHours(e.target.value)}
-            placeholder="Max hours"
-            className="input-control"
-            style={{ width: "130px" }}
           />
           {mode === "random_pick" && (
             <button type="button" className="btn-secondary" onClick={() => setSeed((s) => s + 1)}>
@@ -163,64 +296,238 @@ export default function DiscoverPage() {
           )}
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+        {/* Mood chips */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
+          <span style={{ fontSize: "0.72rem", fontFamily: "var(--font-mono)", color: "var(--text-muted)", marginRight: "4px" }}>
+            MOOD
+          </span>
+          {(data?.moods ?? []).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setMood((cur) => (cur === m.id ? "" : m.id))}
+              className={mood === m.id ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Available-time budget chips */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
+          <span style={{ fontSize: "0.72rem", fontFamily: "var(--font-mono)", color: "var(--text-muted)", marginRight: "4px" }}>
+            TIME
+          </span>
+          {(data?.timeBudgets ?? []).map((tb) => (
+            <button
+              key={tb.id}
+              type="button"
+              onClick={() => setMaxMinutes(tb.maxMinutes)}
+              className={maxMinutes === tb.maxMinutes ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+            >
+              {tb.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Mode tabs */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", borderTop: "1px solid var(--border-subtle)", paddingTop: "10px" }}>
           {(data?.modes ?? []).map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setMode(m.id)}
               title={m.description}
-              className={mode === m.id ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+              className={mode === m.id ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
             >
               {m.label}
             </button>
           ))}
         </div>
+
+        {/* Active Feedback Summary */}
+        {hasFeedback && fbSummary && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", borderTop: "1px solid var(--border-subtle)", paddingTop: "10px", fontSize: "0.76rem", color: "var(--text-secondary)" }}>
+            <span>
+              Learning active: {fbSummary.likedCount} liked · {fbSummary.snoozedCount} snoozed (7d) · {fbSummary.hiddenCount} hidden
+              {fbSummary.preferShorter ? " · shorter picks boosted" : ""}
+            </span>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => void resetFeedback()}>
+              <RotateCcw size={12} /> Reset feedback
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Recommendations Grid */}
       {loading && !data ? (
-        <p style={{ color: "var(--text-muted)" }}>Finding matches…</p>
+        <p style={{ color: "var(--text-muted)" }}>Finding your best next pick…</p>
       ) : (data?.results.length ?? 0) === 0 ? (
-        <div className="surface-card" style={{ padding: "28px", textAlign: "center", color: "var(--text-secondary)" }}>
+        <div className="surface-card" style={{ padding: "28px", textAlign: "center", color: "var(--text-secondary)", marginBottom: "24px" }}>
           <Compass size={26} style={{ margin: "0 auto 8px", color: "var(--accent)" }} />
-          No matches for this mode and filter yet. Add or rate a few titles to unlock stronger picks.
+          No matches for this mood, time budget, and feedback filter yet. Try clearing a filter or resetting feedback.
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "14px", marginBottom: "28px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: "14px", marginBottom: "28px" }}>
           {data?.results.map((item, idx) => (
             <div
               key={`${item.id ?? item.title}-${idx}`}
               className="surface-card"
-              style={{ padding: "12px", display: "flex", flexDirection: "row", gap: "12px", alignItems: "stretch" }}
+              style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "10px" }}
             >
-              <DiscoverPoster item={item} />
-              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "5px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "flex-start" }}>
-                  <strong style={{ color: "var(--text-main)", fontSize: "0.94rem", lineHeight: 1.25 }}>{item.title}</strong>
-                  <span style={{ fontSize: "0.7rem", color: getCategoryColor(item.mediaType), textTransform: "capitalize", flexShrink: 0, fontFamily: "var(--font-mono)" }}>
-                    {item.mediaType}
-                  </span>
-                </div>
-                <span style={{ fontSize: "0.79rem", color: "var(--text-secondary)", lineHeight: 1.35 }}>{item.reason}</span>
-                <span style={{ fontSize: "0.73rem", color: "var(--text-muted)" }}>
-                  ~{item.estimatedHours}h {item.rating ? `· ${item.rating}/10` : ""} {item.inLibrary ? "· In library" : "· Cross-medium pick"}
-                </span>
-                <div style={{ marginTop: "auto", paddingTop: "4px" }}>
-                  {item.id ? (
-                    <Link href={`/media/${item.id}`} className="btn-secondary btn-sm" style={{ display: "inline-flex" }}>
-                      Open Title
-                    </Link>
-                  ) : (
-                    <Link href={`/search?q=${encodeURIComponent(item.title)}`} className="btn-secondary btn-sm" style={{ display: "inline-flex" }}>
-                      Search &amp; Add
-                    </Link>
+              <div style={{ display: "flex", flexDirection: "row", gap: "12px", alignItems: "stretch" }}>
+                <DiscoverPoster item={item} />
+                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "flex-start" }}>
+                    <strong style={{ color: "var(--text-main)", fontSize: "0.94rem", lineHeight: 1.25 }}>{item.title}</strong>
+                    <span style={{ fontSize: "0.7rem", color: getCategoryColor(item.mediaType), textTransform: "capitalize", flexShrink: 0, fontFamily: "var(--font-mono)" }}>
+                      {item.mediaType}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: "0.79rem", color: "var(--text-secondary)", lineHeight: 1.35 }}>{item.reason}</span>
+                  {(item.reasons?.length ?? 0) > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
+                      {item.reasons?.map((rs) => (
+                        <span
+                          key={rs}
+                          style={{
+                            fontSize: "0.66rem",
+                            fontFamily: "var(--font-mono)",
+                            padding: "1px 6px",
+                            borderRadius: "999px",
+                            background: "var(--accent-soft)",
+                            color: "var(--accent)",
+                            border: "1px solid var(--accent-border)",
+                          }}
+                        >
+                          {rs}
+                        </span>
+                      ))}
+                    </div>
                   )}
+                  <span style={{ fontSize: "0.73rem", color: "var(--text-muted)" }}>
+                    ~{item.estimatedHours}h {item.rating ? `· ${item.rating}/10` : ""} {item.inLibrary ? "· In library" : "· Cross-medium pick"}
+                  </span>
+                  <div style={{ marginTop: "auto", paddingTop: "4px" }}>
+                    {item.id ? (
+                      <Link href={`/media/${item.id}`} className="btn-secondary btn-sm" style={{ display: "inline-flex" }}>
+                        Open Title
+                      </Link>
+                    ) : (
+                      <Link href={`/search?q=${encodeURIComponent(item.title)}`} className="btn-secondary btn-sm" style={{ display: "inline-flex" }}>
+                        Search &amp; Add
+                      </Link>
+                    )}
+                  </div>
                 </div>
+              </div>
+
+              {/* Decision Feedback Actions */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", borderTop: "1px solid var(--border-subtle)", paddingTop: "8px" }}>
+                <button
+                  type="button"
+                  className={item.liked ? "btn-primary btn-sm" : "btn-ghost btn-sm"}
+                  style={{ fontSize: "0.7rem", padding: "3px 7px" }}
+                  onClick={() => void sendFeedback(item, "more_like_this", `Boosting picks like "${item.title}"`)}
+                >
+                  <ThumbsUp size={11} /> More like this
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  style={{ fontSize: "0.7rem", padding: "3px 7px" }}
+                  onClick={() => void sendFeedback(item, "not_in_mood", `Snoozed "${item.title}" for 7 days`)}
+                >
+                  <Clock size={11} /> Not in mood
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  style={{ fontSize: "0.7rem", padding: "3px 7px" }}
+                  onClick={() => void sendFeedback(item, "watched_elsewhere", `Marked "${item.title}" watched elsewhere`)}
+                >
+                  <EyeOff size={11} /> Seen
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost btn-sm"
+                  style={{ fontSize: "0.7rem", padding: "3px 7px", color: "var(--text-muted)" }}
+                  onClick={() => void sendFeedback(item, "not_interested", `Hidden "${item.title}" from picks`)}
+                >
+                  <X size={11} /> Skip
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      {/* Release Calendar & Reminders */}
+      <div className="surface-card" style={{ padding: "18px", marginBottom: "24px", display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <Calendar size={17} style={{ color: "var(--accent)" }} />
+          <h2 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "var(--text-main)" }}>
+            Release Calendar &amp; Reminders
+          </h2>
+        </div>
+        <form onSubmit={addReleaseReminder} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <input
+            value={releaseTitle}
+            onChange={(e) => setReleaseTitle(e.target.value)}
+            placeholder="Upcoming release (e.g. Dune: Part Three)"
+            className="input-control"
+            style={{ flex: "1 1 220px" }}
+          />
+          <input
+            type="date"
+            value={releaseDate}
+            onChange={(e) => setReleaseDate(e.target.value)}
+            className="input-control"
+            style={{ width: "160px" }}
+          />
+          <button type="submit" className="btn-secondary" disabled={releaseBusy || !releaseTitle.trim() || !releaseDate}>
+            <Plus size={14} /> Remind Me
+          </button>
+        </form>
+        {(releasesData?.releases.length ?? 0) === 0 ? (
+          <p style={{ margin: 0, fontSize: "0.78rem", color: "var(--text-muted)" }}>
+            No upcoming release alerts scheduled yet.
+          </p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+            {releasesData?.releases.map((r) => (
+              <div
+                key={r.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "10px",
+                  padding: "8px 10px",
+                  borderRadius: "6px",
+                  background: "var(--bg-subtle)",
+                  fontSize: "0.82rem",
+                }}
+              >
+                <span style={{ color: "var(--text-main)", fontWeight: 500 }}>{r.title}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.72rem", color: "var(--accent)" }}>
+                    {new Date(r.scheduledAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void deleteRelease(r.id)}
+                    aria-label={`Remove reminder for ${r.title}`}
+                    style={{ all: "unset", cursor: "pointer", color: "var(--text-muted)", display: "inline-flex" }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Local MLocker Assistant (disabled unless Ollama is connected) */}
       <div

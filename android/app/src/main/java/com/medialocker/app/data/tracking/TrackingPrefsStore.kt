@@ -4,8 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.medialocker.app.core.domain.AppearanceLogic
+import com.medialocker.app.core.domain.DecisionEngine
 import com.medialocker.app.core.domain.MAX_BACKDROP_BYTES
 import com.medialocker.app.core.domain.ReaderTrackingRules
+import com.medialocker.app.core.domain.RecommendationFeedbackEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +75,7 @@ data class TrackingSettingsState(
     val savedCustomThemes: List<CustomThemeSpec> = emptyList(),
     val appearance: AppearancePrefs = AppearancePrefs(),
     val approvedApps: List<ApprovedAppLink> = emptyList(),
+    val recommendationFeedback: List<RecommendationFeedbackEntry> = emptyList(),
 )
 
 /**
@@ -125,6 +128,10 @@ class TrackingPrefsStore(private val context: Context) {
         val apps = if (!appsJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<List<ApprovedAppLink>>(appsJson) }.getOrDefault(emptyList())
         } else emptyList()
+        val feedbackJson = prefs.getString(KEY_DECISION_FEEDBACK, null)
+        val feedback = if (!feedbackJson.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<RecommendationFeedbackEntry>>(feedbackJson) }.getOrDefault(emptyList())
+        } else emptyList()
         return TrackingSettingsState(
             readerIdleCutoffSeconds = cutoff,
             keepScreenOnInReader = keepScreenOn,
@@ -135,6 +142,7 @@ class TrackingPrefsStore(private val context: Context) {
             savedCustomThemes = savedThemes,
             appearance = appearance,
             approvedApps = apps,
+            recommendationFeedback = feedback,
         )
     }
 
@@ -311,6 +319,48 @@ class TrackingPrefsStore(private val context: Context) {
         _state.value = _state.value.copy(approvedApps = list)
     }
 
+    fun upsertDecisionFeedback(
+        id: String?,
+        title: String,
+        mediaType: String,
+        kind: String,
+        genres: List<String>,
+        snoozeDays: Int = 7,
+    ) {
+        if (kind !in DecisionEngine.VALID_FEEDBACK_KINDS) return
+        val nowMs = System.currentTimeMillis()
+        val key = if (kind == "want_shorter" && id.isNullOrBlank() && title.isBlank()) {
+            "pref:short"
+        } else {
+            DecisionEngine.buildFeedbackKey(id, title.ifBlank { "preference" }, mediaType)
+        }
+        val safeDays = snoozeDays.coerceIn(1, 90)
+        val snoozeUntil = if (kind == "not_in_mood") nowMs + safeDays * 86_400_000L else null
+        val entry = RecommendationFeedbackEntry(
+            key = key,
+            title = title.trim().take(200),
+            mediaType = mediaType.trim().take(32),
+            kind = kind,
+            genres = genres.map { it.trim().take(60) }.filter { it.isNotEmpty() }.take(20),
+            updatedAtMs = nowMs,
+            snoozeUntilMs = snoozeUntil,
+        )
+        val updated = DecisionEngine.upsertFeedback(_state.value.recommendationFeedback, entry)
+        prefs.edit().putString(KEY_DECISION_FEEDBACK, json.encodeToString(updated)).apply()
+        _state.value = _state.value.copy(recommendationFeedback = updated)
+    }
+
+    fun removeDecisionFeedback(key: String) {
+        val updated = _state.value.recommendationFeedback.filterNot { it.key == key }
+        prefs.edit().putString(KEY_DECISION_FEEDBACK, json.encodeToString(updated)).apply()
+        _state.value = _state.value.copy(recommendationFeedback = updated)
+    }
+
+    fun clearDecisionFeedback() {
+        prefs.edit().remove(KEY_DECISION_FEEDBACK).apply()
+        _state.value = _state.value.copy(recommendationFeedback = emptyList())
+    }
+
     companion object {
         private const val KEY_IDLE_CUTOFF = "reader_idle_cutoff_seconds"
         private const val KEY_KEEP_SCREEN_ON = "keep_screen_on_in_reader"
@@ -321,6 +371,7 @@ class TrackingPrefsStore(private val context: Context) {
         private const val KEY_SAVED_CUSTOM_THEMES = "saved_custom_themes"
         private const val KEY_APPEARANCE = "appearance_prefs"
         private const val KEY_APPROVED_APPS = "approved_usage_apps"
+        private const val KEY_DECISION_FEEDBACK = "decision_feedback"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",
             "obsidian-blue",

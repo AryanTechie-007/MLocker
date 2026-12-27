@@ -407,6 +407,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
     fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
 
+    // --- v4.1 Decision Engine Feedback ---
+    fun saveDecisionFeedback(
+        id: String?,
+        title: String,
+        mediaType: String,
+        kind: String,
+        genres: List<String>,
+        snoozeDays: Int = 7,
+    ) {
+        app.trackingPrefs.upsertDecisionFeedback(id, title, mediaType, kind, genres, snoozeDays)
+        val msg = when (kind) {
+            "more_like_this" -> "Boosting similar titles"
+            "not_in_mood" -> "Snoozed for $snoozeDays days"
+            "watched_elsewhere" -> "Marked as already seen"
+            "not_interested" -> "Hidden from What Next?"
+            "want_shorter" -> "Preferring shorter picks"
+            else -> "Preference saved"
+        }
+        showToast(msg)
+    }
+
+    fun removeDecisionFeedback(key: String) {
+        app.trackingPrefs.removeDecisionFeedback(key)
+        showToast("Preference updated")
+    }
+
+    fun clearDecisionFeedback() {
+        app.trackingPrefs.clearDecisionFeedback()
+        showToast("Recommendation feedback reset")
+    }
+
     // --- v4.0 Title-Unit-Event History Flows & Actions ---
     fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =
         repository.observeProviderRefsForMedia(mediaId)
