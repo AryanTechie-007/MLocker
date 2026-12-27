@@ -1,6 +1,7 @@
 package com.medialocker.app.ui.screens
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -44,6 +45,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.medialocker.app.BuildConfig
+import com.medialocker.app.core.domain.AnnualRecap
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.BACKGROUND_TINT_SWATCHES
 import com.medialocker.app.core.domain.DuplicateMatchGroup
@@ -51,6 +53,8 @@ import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
+import com.medialocker.app.core.domain.RecapMediaItem
+import com.medialocker.app.core.domain.RecapSessionItem
 import com.medialocker.app.data.backup.ImportPreviewResult
 import com.medialocker.app.data.update.AndroidReleaseInfo
 import com.medialocker.app.data.update.AndroidUpdateChecker
@@ -70,6 +74,7 @@ import com.medialocker.app.data.tracking.ServiceSessionStatus
 import com.medialocker.app.data.tracking.TrackingSettingsState
 import com.medialocker.app.ui.theme.*
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -134,6 +139,10 @@ fun StatsScreen(
             }
             Spacer(Modifier.height(10.dp))
             StatTile("Observed Activity Time", formatDuration(totalActiveSec), Modifier.fillMaxWidth())
+        }
+
+        item {
+            AnnualRecapCard(allMedia = allMedia, sealedSessions = sealedSessions)
         }
 
         item {
@@ -1847,4 +1856,98 @@ private fun ImportPreviewDialog(
             }
         },
     )
+}
+
+@Composable
+private fun AnnualRecapCard(
+    allMedia: List<UserMediaEntity>,
+    sealedSessions: List<ActivitySessionEntity>,
+) {
+    val ctx = LocalContext.current
+    var year by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.YEAR)) }
+    val recap = remember(allMedia, sealedSessions, year) {
+        val mediaItems = allMedia.map { m ->
+            val cal = Calendar.getInstance().apply { timeInMillis = m.updatedAtMs }
+            RecapMediaItem(
+                id = m.id,
+                title = m.title,
+                mediaType = m.mediaType,
+                status = m.status,
+                rating = m.rating,
+                genres = EcosystemEngine.parseList(m.genres),
+                repeatCount = m.repeatCount,
+                updatedYear = cal.get(Calendar.YEAR),
+                updatedMonth = cal.get(Calendar.MONTH) + 1,
+            )
+        }
+        val sessionItems = sealedSessions.map { s ->
+            val cal = Calendar.getInstance().apply { timeInMillis = s.startedAtMs }
+            RecapSessionItem(
+                year = cal.get(Calendar.YEAR),
+                month = cal.get(Calendar.MONTH) + 1,
+                activeSeconds = s.activeSeconds,
+            )
+        }
+        AnnualRecap.compute(
+            year = year,
+            media = mediaItems,
+            sessions = sessionItems,
+            unitCompletions = 0,
+            rewatchEvents = 0,
+            ratingDrifts = emptyList(),
+        )
+    }
+
+    SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "ANNUAL RECAP · $year",
+                    color = MLockerColors.Accent,
+                    fontFamily = MonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    OutlinedButton(
+                        onClick = { year = (year - 1).coerceAtLeast(2000) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    ) { Text("-", fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = { year = (year + 1).coerceAtMost(2100) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    ) { Text("+", fontSize = 12.sp) }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Completed", "${recap.totalCompleted}", Modifier.weight(1f))
+                StatTile("Active Hrs", "${recap.totalActiveHours}h", Modifier.weight(1f))
+                StatTile("Rewatches", "${recap.rewatchCount}", Modifier.weight(1f))
+            }
+            Text(
+                "Velocity: ${recap.completionVelocityPerMonth}/mo · Peak: ${AnnualRecap.monthName(recap.peakMonth)} · Top genre: ${recap.topGenres.firstOrNull()?.genre ?: "—"}",
+                color = MLockerColors.TextSecondary,
+                fontSize = 11.sp,
+            )
+            OutlinedButton(
+                onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "MLocker $year Annual Recap")
+                        putExtra(Intent.EXTRA_TEXT, AnnualRecap.formatMarkdown(recap))
+                    }
+                    ctx.startActivity(Intent.createChooser(shareIntent, "Share $year Recap"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Default.Share, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Share $year Recap Markdown", color = MLockerColors.TextMain, fontSize = 12.sp)
+            }
+        }
+    }
 }

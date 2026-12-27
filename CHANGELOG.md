@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.2.0] — 2026-12-27 — *Advanced Personal Analytics & Annual Recap*
+- **Annual Recap & Analytics Engine (TS + Kotlin):** Added `src/lib/domain/annual-recap.ts` and `AnnualRecap.kt` (`shared/fixtures/annual-recap-v52.json` verified identically in Vitest & JUnit) computing completion velocity (`/mo`), active tracked hours, peak month, unit completions, rewatches/repeats, rating drift across repeat ratings, top genres, and portable Markdown formatting.
+- **Tenant-Isolated Recap API (`GET /api/stats/recap?year=YYYY`):** Enforces `401` auth and Zod year validation (`2000–2100`), aggregating strictly from the signed-in user's library, sessions, `MediaEvent`, and `RatingHistory`.
+- **Desktop/Web & Android Recap UI:** Added year picker, KPI summary grid, and **Markdown / JSON** export on `/stats`, plus a matching **Annual Recap** card with year steppers and Android **Share Markdown** intent in `StatsScreen`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.1.0] — 2026-12-27 — *Natural-Language Library Search*
 - **Natural-Language Search Parser (TS + Kotlin):** Added `src/lib/domain/nl-search.ts` and `NlSearchParser.kt` (`shared/fixtures/nl-search-v51.json` verified identically in Vitest & JUnit) turning phrases like *"unwatched sci-fi movies under 2h rated 8+"*, *"games I dropped after 5h"*, and *"completed anime I rewatched"* into structured filter chips (`type`, `status`, `genre`, `rating`, `hours`, `favorite`, `rewatched`).
 - **Interactive Chip Toggles (Desktop/Web & Android):** Integrated live parsed-filter chip bars into Desktop `/library` and Android `LibraryScreen` so users can inspect, toggle off individual constraints, or combine with free-text matching. Schema stays Desktop SQLite **v11** & Android Room **v2**.

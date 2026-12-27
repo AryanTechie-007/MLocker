@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Natural-Language Library Search`;
+const releaseTitle = `Media Locker ${tagName} — Advanced Personal Analytics & Annual Recap`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,9 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.1.0 (Natural-Language Library Search):",
-  "- **Natural-Language Query Parser (TS + Kotlin):** Parses phrases like *\"unwatched sci-fi movies under 2h rated 8+\"*, *\"games I dropped after 5h\"*, and *\"completed anime I rewatched\"* via `src/lib/domain/nl-search.ts` and `NlSearchParser.kt` (verified against `shared/fixtures/nl-search-v51.json`).",
-  "- **Inspectable Filter Chips (Desktop/Web & Android):** Live toggleable chips in Desktop `/library` and Android `LibraryScreen` let users inspect, disable individual parsed rules, or refine with residual text. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.2.0 (Advanced Personal Analytics & Annual Recap):",
+  "- **Annual Recap Engine (TS + Kotlin):** Added `src/lib/domain/annual-recap.ts` and `AnnualRecap.kt` (`shared/fixtures/annual-recap-v52.json`) computing completion velocity, active hours, peak month, unit completions, rewatches, rating drift, top genres, and Markdown recaps.",
+  "- **Recap API & Exports:** Tenant-isolated `GET /api/stats/recap?year=YYYY` powers the year-picker **Annual Recap** panel with **Markdown / JSON** export on `/stats`.",
+  "- **Android Parity:** Matching `AnnualRecapCard` in `StatsScreen` with year steppers and **Share Recap Markdown** intent. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

@@ -14,7 +14,8 @@ import {
   Cell,
   Legend,
 } from "recharts";
-import { AlertCircle, BarChart3, ImageDown } from "lucide-react";
+import { AlertCircle, BarChart3, Download, ImageDown } from "lucide-react";
+import type { AnnualRecapSummary } from "@/lib/domain/annual-recap";
 import { Skeleton, StatCardSkeleton } from "@/components/Skeleton";
 import ActivitySection from "@/components/ActivitySection";
 import AchievementsPanel from "@/components/AchievementsPanel";
@@ -53,7 +54,23 @@ interface StatsViewData {
 export default function StatsPage() {
   const { showToast } = useToast();
   const [exportingRecap, setExportingRecap] = useState<string | null>(null);
+  const [recapYear, setRecapYear] = useState<number>(() => new Date().getFullYear());
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+
+  const { data: recapData } = useApi<{ recap: AnnualRecapSummary; markdown: string }>(
+    (signal) => apiFetch(`/api/stats/recap?year=${recapYear}`, { signal }),
+    [recapYear]
+  );
+
+  const downloadTextFile = (content: string, filename: string, mime: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const { data, loading, error, errorMessage, refetch } = useApi<StatsViewData>(
     async (signal) => {
@@ -472,6 +489,80 @@ export default function StatsPage() {
           </div>
         </section>
       )}
+
+      <div className="surface-card" style={{ padding: "18px 20px", marginTop: "20px", display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
+          <div>
+            <div style={{ fontSize: "0.72rem", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--accent)", fontWeight: 700 }}>
+              Annual Recap · {recapYear}
+            </div>
+            <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+              Velocity, unit completions, rewatches, rating drift, and portable Markdown / JSON export.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setRecapYear((y) => Math.max(2000, y - 1))}>
+              {recapYear - 1}
+            </button>
+            <button type="button" className="btn-primary btn-sm" disabled>
+              {recapYear}
+            </button>
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setRecapYear((y) => Math.min(2100, y + 1))}>
+              {recapYear + 1}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={!recapData}
+              onClick={() => {
+                if (!recapData) return;
+                downloadTextFile(recapData.markdown, `mlocker-recap-${recapYear}.md`, "text/markdown");
+                showToast(`Exported ${recapYear} Recap Markdown`, "success");
+              }}
+            >
+              <Download size={12} /> Markdown
+            </button>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={!recapData}
+              onClick={() => {
+                if (!recapData) return;
+                downloadTextFile(JSON.stringify(recapData.recap, null, 2), `mlocker-recap-${recapYear}.json`, "application/json");
+                showToast(`Exported ${recapYear} Recap JSON`, "success");
+              }}
+            >
+              <Download size={12} /> JSON
+            </button>
+          </div>
+        </div>
+        {recapData && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))", gap: "8px" }}>
+            <div style={{ padding: "10px", borderRadius: "6px", background: "var(--bg-subtle)" }}>
+              <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>COMPLETED</div>
+              <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-main)" }}>{recapData.recap.totalCompleted}</div>
+              <div style={{ fontSize: "0.7rem", color: "var(--accent)" }}>{recapData.recap.completionVelocityPerMonth}/mo</div>
+            </div>
+            <div style={{ padding: "10px", borderRadius: "6px", background: "var(--bg-subtle)" }}>
+              <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>ACTIVE TIME</div>
+              <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-main)" }}>{recapData.recap.totalActiveHours}h</div>
+              <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>{recapData.recap.unitCompletions} units</div>
+            </div>
+            <div style={{ padding: "10px", borderRadius: "6px", background: "var(--bg-subtle)" }}>
+              <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>REWATCHES</div>
+              <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-main)" }}>{recapData.recap.rewatchCount}</div>
+              <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>
+                Drift: {recapData.recap.ratingDriftAvg !== null ? `${recapData.recap.ratingDriftAvg >= 0 ? "+" : ""}${recapData.recap.ratingDriftAvg}` : "—"}
+              </div>
+            </div>
+            <div style={{ padding: "10px", borderRadius: "6px", background: "var(--bg-subtle)" }}>
+              <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>TOP GENRE</div>
+              <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>{recapData.recap.topGenres[0]?.genre ?? "—"}</div>
+              <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>Peak mo: {recapData.recap.peakMonth ?? "—"}</div>
+            </div>
+          </div>
+        )}
+      </div>
 
       <div className="surface-card" style={{ padding: "18px 20px", marginTop: "20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>

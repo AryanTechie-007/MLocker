@@ -1,0 +1,72 @@
+{
+  "year": 2026,
+  "media": [
+    {
+      "id": "m1",
+      "title": "Dune: Part Two",
+      "mediaType": "movie",
+      "status": "completed",
+      "rating": 9.5,
+      "genres": ["Science Fiction", "Adventure"],
+      "repeatCount": 1,
+      "updatedYear": 2026,
+      "updatedMonth": 3
+    },
+    {
+      "id": "m2",
+      "title": "Frieren",
+      "mediaType": "anime",
+      "status": "completed",
+      "rating": 9.8,
+      "genres": ["Fantasy", "Adventure"],
+      "repeatCount": 0,
+      "updatedYear": 2026,
+      "updatedMonth": 3
+    },
+    {
+      "id": "m3",
+      "title": "Elden Ring",
+      "mediaType": "game",
+      "status": "completed",
+      "rating": 9.0,
+      "genres": ["RPG", "Fantasy"],
+      "repeatCount": 1,
+      "updatedYear": 2026,
+      "updatedMonth": 7
+    },
+    {
+      "id": "m4",
+      "title": "Older Movie",
+      "mediaType": "movie",
+      "status": "completed",
+      "rating": 7.0,
+      "genres": ["Drama"],
+      "repeatCount": 0,
+      "updatedYear": 2025,
+      "updatedMonth": 11
+    }
+  ],
+  "sessions": [
+    { "year": 2026, "month": 3, "activeSeconds": 10800 },
+    { "year": 2026, "month": 7, "activeSeconds": 36000 },
+    { "year": 2025, "month": 11, "activeSeconds": 7200 }
+  ],
+  "unitEventCounts": {
+    "completedUnits": 42,
+    "rewatchEvents": 2
+  },
+  "ratingDrifts": [
+    { "firstRating": 8.0, "latestRating": 9.5 },
+    { "firstRating": 9.0, "latestRating": 9.0 }
+  ],
+  "expected": {
+    "totalCompleted": 3,
+    "totalActiveHours": 13.0,
+    "completionVelocityPerMonth": 0.3,
+    "peakMonth": 3,
+    "rewatchCount": 2,
+    "unitCompletions": 42,
+    "ratingDriftAvg": 0.8,
+    "topGenre": "Adventure"
+  }
+}
