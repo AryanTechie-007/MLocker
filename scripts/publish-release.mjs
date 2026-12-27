@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Browser Extension Quick-Add`;
+const releaseTitle = `Media Locker ${tagName} — Expanded Android Share-to-MLocker`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.4.0 (Browser Extension Quick-Add):",
-  "- **One-Click Quick-Add from Active Tab (Chromium & Firefox MV3):** Add new titles directly from the popup with privacy-safe `tab.title`/`tab.url` heuristics (`extension/lib/title-clean.js` — zero DOM scraping). Select category, status, and whether to attach & track the current site (opt-in host permission requested on click).",
-  "- **Scoped Quick-Add API (`POST /api/extension/quick-add`):** Authenticates via scoped extension token (`401` unauth), best-effort key-free catalogue enrichment, deduplication on `(userId, mediaType, normalizedTitle)`, safe skipping of non-trackable catalogue/store links, and live sync events. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
-  "- **Platform Note:** Browser Extension Quick-Add is browser-companion specific; Android gets its expanded Share-to-MLocker Quick-Add flow in **`v4.5.0`**.",
+  "### Highlights in v4.5.0 (Expanded Android Share-to-MLocker):",
+  "- **Share-to-MLocker Quick-Add & Quick Progress (Android):** Extracts `Intent.EXTRA_SUBJECT` + shared text, auto-guesses a clean title & category (`ReaderTrackingRules.guessSharedTitle` / `guessSharedMediaType`), and provides a toggle between **Quick-Add New** (editable title, category & status chips, deduplication, link attach) and **Link Existing** (searchable list + `+1` quick progress button on matched sources).",
+  "- **Honest Completed/Dropped Handling:** Completed titles saved via Share-to-MLocker open their Detail screen instead of launching automatic tracking.",
+  "- **Cross-Platform Capture Parity:** Pairs directly with `v4.4.0`'s Browser Extension Quick-Add. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

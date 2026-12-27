@@ -79,6 +79,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _pendingSharedUrl = MutableStateFlow<String?>(null)
     val pendingSharedUrl: StateFlow<String?> = _pendingSharedUrl.asStateFlow()
 
+    private val _pendingShareSubject = MutableStateFlow<String?>(null)
+    val pendingShareSubject: StateFlow<String?> = _pendingShareSubject.asStateFlow()
+
+    private val _pendingShareRawText = MutableStateFlow<String?>(null)
+    val pendingShareRawText: StateFlow<String?> = _pendingShareRawText.asStateFlow()
+
     private val _tasteComparison = MutableStateFlow<TasteCompatibilityResult?>(null)
     val tasteComparison: StateFlow<TasteCompatibilityResult?> = _tasteComparison.asStateFlow()
 
@@ -117,9 +123,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun handleIncomingShareText(rawText: String?) {
+    fun handleIncomingShareText(rawText: String?, subject: String? = null) {
         val extracted = ReaderTrackingRules.extractSharedHttpUrl(rawText)
         if (extracted != null) {
+            _pendingShareRawText.value = rawText
+            _pendingShareSubject.value = subject
             _pendingSharedUrl.value = extracted
         } else if (!rawText.isNullOrBlank()) {
             showToast("Shared text did not contain a valid http/https link")
@@ -128,6 +136,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearPendingSharedUrl() {
         _pendingSharedUrl.value = null
+        _pendingShareSubject.value = null
+        _pendingShareRawText.value = null
+    }
+
+    fun quickAddFromShare(
+        title: String,
+        mediaType: MediaType,
+        status: MediaStatus,
+        url: String,
+        onDone: (mediaId: String, openReader: Boolean) -> Unit,
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) {
+            showToast("Enter a title first")
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val norm = DomainValidators.normalizeTitle(cleanTitle)
+                val existing = allMedia.value.firstOrNull {
+                    it.mediaType == mediaType.wire && DomainValidators.normalizeTitle(it.title) == norm
+                }
+                val item = existing ?: repository.addOrUpdateMedia(
+                    mediaType = mediaType,
+                    title = cleanTitle,
+                    externalSource = "manual",
+                    status = status,
+                )
+                val domain = DomainValidators.extractNormalizedDomain(url)
+                if (DomainValidators.isValidSourceUrl(url)) {
+                    val srcType = when (mediaType) {
+                        MediaType.MANGA, MediaType.NOVEL -> SourceType.READER
+                        MediaType.GAME -> SourceType.GAME
+                        else -> SourceType.STREAM
+                    }
+                    repository.addSource(item.id, domain.ifEmpty { "Shared Link" }, url, srcType)
+                }
+                Triple(item, existing == null, ReaderTrackingRules.isTrackableMediaStatus(item.status))
+            }.onSuccess { (item, created, trackable) ->
+                showToast(if (created) "Added \"${item.title}\" & linked URL" else "Linked URL to \"${item.title}\"")
+                clearPendingSharedUrl()
+                onDone(item.id, trackable)
+            }.onFailure {
+                showToast(it.message ?: "Could not save shared title")
+            }
+        }
     }
 
     private fun startHeartbeatLoop(sessionId: String) {

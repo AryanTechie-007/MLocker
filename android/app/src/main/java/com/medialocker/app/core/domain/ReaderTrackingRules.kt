@@ -49,6 +49,51 @@ object ReaderTrackingRules {
         return cleaned.takeIf { isAllowedReaderUrl(it) }
     }
 
+    private val SHARE_SITE_SUFFIX = Regex(
+        """\s*(?:[-|—–•·]\s*(?:watch(?:\s+on)?|read(?:\s+on)?|stream(?:\s+on)?|netflix|crunchyroll|hulu|disney\+?|max|prime video|amazon|hidive|mangadex|webtoon|royal road|goodreads|letterboxd|imdb|tmdb|anilist|myanimelist|steam|youtube|twitch|wikipedia|store|online|free|hd|4k).*)$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val SHARE_LEADING_VERB = Regex("""^(?:watch|read|stream|play)\s+""", RegexOption.IGNORE_CASE)
+    private val SHARE_TRAILING_EP = Regex(
+        """\s*(?:[-–—:|]\s*)?(?:season\s*\d+|s\d+\s*e\d+|ep(?:isode)?\.?\s*\d+|ch(?:apter)?\.?\s*\d+(?:\.\d+)?|vol(?:ume)?\.?\s*\d+)\b.*$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * Infers a clean title suggestion from an Android ACTION_SEND payload (no network scraping).
+     */
+    fun guessSharedTitle(rawText: String?, subject: String?, domain: String = ""): String {
+        val candidate = sequenceOf(
+            subject?.trim(),
+            rawText?.replace(URL_EXTRACT_REGEX, "")?.trim(),
+        ).firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        var clean = candidate
+            .replace(SHARE_LEADING_VERB, "")
+            .replace(SHARE_SITE_SUFFIX, "")
+            .replace(SHARE_TRAILING_EP, "")
+            .trim()
+        val bare = domain.lowercase().removePrefix("www.").substringBefore(".")
+        if (bare.length >= 3) {
+            clean = clean.replace(Regex("""\s*[-|—–•·]\s*${Regex.escape(bare)}.*$""", RegexOption.IGNORE_CASE), "")
+        }
+        return clean.replace(Regex("""\(\d{4}\)\s*$"""), "").trim().take(200)
+    }
+
+    /**
+     * Lightweight category guess from shared URL and title text.
+     */
+    fun guessSharedMediaType(url: String?, titleText: String?): MediaType {
+        val hay = "${url.orEmpty().lowercase()} ${titleText.orEmpty().lowercase()}"
+        return when {
+            Regex("crunchyroll|hidive|anilist|myanimelist|hianime|aniwave|9anime|anime").containsMatchIn(hay) -> MediaType.ANIME
+            Regex("mangadex|webtoon|viz\\.com/shonenjump|mangaplus|manga").containsMatchIn(hay) -> MediaType.MANGA
+            Regex("goodreads|storygraph|royalroad|openlibrary|archiveofourown|wattpad|novel|book").containsMatchIn(hay) -> MediaType.NOVEL
+            Regex("store\\.steampowered|itch\\.io|gog\\.com|epicgames|backloggd|igdb").containsMatchIn(hay) -> MediaType.GAME
+            Regex("\\b(?:season\\s*\\d+|s\\d+\\s*e\\d+|ep(?:isode)?\\.?\\s*\\d+|tv\\s+series|show)\\b").containsMatchIn(hay) -> MediaType.TV
+            else -> MediaType.MOVIE
+        }
+    }
+
     /**
      * Determines whether an active reading session should credit time for a pulse.
      */

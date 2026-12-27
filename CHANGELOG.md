@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [4.5.0] — 2026-12-27 — *Expanded Android Share-to-MLocker*
+- **Share-to-MLocker Quick-Add & Quick Progress (Android):** Sharing a URL/text from any Android app now extracts `Intent.EXTRA_SUBJECT` + text, auto-guesses a clean title & category (`ReaderTrackingRules.guessSharedTitle` / `guessSharedMediaType`), and lets you toggle **Quick-Add New** (editable title, category chips, status chips, dedupe + link) or **Link Existing** (with live search filter and `+1` progress increment right next to matched sources).
+- **Honest Completed/Dropped Handling:** Adding a `completed` title via Share-to-MLocker saves and opens its Detail screen instead of launching automatic tracking.
+- **Full Parity & Customization Preserved:** Completes capture parity alongside `v4.4.0`'s Browser Extension Quick-Add. Zero DB migration — stays Desktop SQLite **v11** & Android Room **v2**. All 5 palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), tint swatches, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain intact.
+
 ## [4.4.0] — 2026-12-27 — *Browser Extension Quick-Add*
 - **One-Click Quick-Add from Active Tab (Chrome/Edge/Brave & Firefox MV3):** Added a **Quick-Add new title** card directly inside the extension popup with privacy-safe `tab.title`/`tab.url` heuristics (`extension/lib/title-clean.js` — zero DOM scraping, zero page-content access). Choose category, status, and whether to attach & track the current site (host permission requested synchronously on click).
 - **Scoped Quick-Add API (`POST /api/extension/quick-add`):** Authenticates via the scoped extension device token (`401` when unauth/revoked), enriches metadata best-effort from key-free catalogues, deduplicates against existing `(userId, mediaType, normalizedTitle)` records, skips non-trackable catalogue/storefront links cleanly, and emits live sync updates. Zero DB migration — stays Desktop SQLite **v11** & Android Room **v2**.

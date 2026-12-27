@@ -14,9 +14,11 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -107,7 +109,8 @@ class MainActivity : ComponentActivity() {
     private fun handleShareIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
             val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
-            viewModel.handleIncomingShareText(shared)
+            val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            viewModel.handleIncomingShareText(shared, subject)
             intent.action = Intent.ACTION_MAIN
         }
     }
@@ -141,6 +144,8 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val trackingSettings by viewModel.trackingSettings.collectAsState()
     val serviceStatus by viewModel.serviceSessionStatus.collectAsState()
     val pendingSharedUrl by viewModel.pendingSharedUrl.collectAsState()
+    val pendingShareSubject by viewModel.pendingShareSubject.collectAsState()
+    val pendingShareRawText by viewModel.pendingShareRawText.collectAsState()
     val pendingCount by viewModel.pendingSyncCount.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
     val searching by viewModel.searching.collectAsState()
@@ -533,9 +538,9 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
 
     // Option 4: Share-to-MLocker URL handler dialog
     pendingSharedUrl?.let { sharedUrl ->
-        val domain = DomainValidators.extractNormalizedDomain(sharedUrl)
+        val domain = remember(sharedUrl) { DomainValidators.extractNormalizedDomain(sharedUrl) }
         val mediaById = remember(allMedia) { allMedia.associateBy { it.id } }
-        val matchedSources = remember(allSources, domain, mediaById) {
+        val matchedSources = remember(allSources, domain, mediaById, sharedUrl) {
             allSources.filter {
                 val media = mediaById[it.userMediaId]
                 media != null &&
@@ -546,39 +551,144 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
         val trackableMedia = remember(allMedia) {
             allMedia.filter { ReaderTrackingRules.isTrackableMediaStatus(it.status) }
         }
+        var shareFilter by remember(sharedUrl) { mutableStateOf("") }
+        var showQuickAdd by remember(sharedUrl, matchedSources) { mutableStateOf(matchedSources.isEmpty()) }
+        var qaTitle by remember(sharedUrl, pendingShareSubject, pendingShareRawText) {
+            mutableStateOf(ReaderTrackingRules.guessSharedTitle(pendingShareRawText, pendingShareSubject, domain))
+        }
+        var qaType by remember(sharedUrl, qaTitle) {
+            mutableStateOf(ReaderTrackingRules.guessSharedMediaType(sharedUrl, qaTitle))
+        }
+        var qaStatus by remember(sharedUrl) { mutableStateOf(MediaStatus.IN_PROGRESS) }
+        val filteredExisting = remember(trackableMedia, shareFilter) {
+            val q = shareFilter.trim().lowercase()
+            if (q.isEmpty()) trackableMedia.take(20)
+            else trackableMedia.filter { it.title.lowercase().contains(q) }.take(20)
+        }
 
         AlertDialog(
             onDismissRequest = { viewModel.clearPendingSharedUrl() },
             containerColor = MLockerColors.BgElevated,
-            title = { Text("Shared Link Received", color = MLockerColors.TextMain) },
+            title = { Text("Share to MLocker", color = MLockerColors.TextMain) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         ReaderTrackingRules.formatDisplayUrl(sharedUrl),
                         color = MLockerColors.Accent,
                         fontFamily = MonoFamily,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                     )
-                    if (matchedSources.isNotEmpty()) {
-                        Text("Matched saved source:", color = MLockerColors.TextSecondary, fontSize = 12.sp)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = !showQuickAdd,
+                            onClick = { showQuickAdd = false },
+                            label = { Text("Link Existing", fontSize = 11.sp) },
+                        )
+                        FilterChip(
+                            selected = showQuickAdd,
+                            onClick = { showQuickAdd = true },
+                            label = { Text("Quick-Add New", fontSize = 11.sp) },
+                        )
+                    }
+
+                    if (matchedSources.isNotEmpty() && !showQuickAdd) {
+                        Text("Matched saved source:", color = MLockerColors.TextSecondary, fontSize = 11.sp)
                         matchedSources.take(3).forEach { src ->
-                            val title = mediaById[src.userMediaId]?.title ?: "Saved Title"
-                            Button(
-                                onClick = {
-                                    viewModel.clearPendingSharedUrl()
-                                    val enc = Uri.encode(sharedUrl)
-                                    navController.navigate("reader/${src.userMediaId}/${src.id}?url=$enc")
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            val media = mediaById[src.userMediaId] ?: return@forEach
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("Read & Track · $title", color = MLockerColors.AccentContrast, fontSize = 12.sp)
+                                Button(
+                                    onClick = {
+                                        viewModel.clearPendingSharedUrl()
+                                        val enc = Uri.encode(sharedUrl)
+                                        navController.navigate("reader/${src.userMediaId}/${src.id}?url=$enc")
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("Track · ${media.title}", color = MLockerColors.AccentContrast, fontSize = 11.sp, maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.quickIncrement(media.id) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    Text("+1", color = MLockerColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
+                    }
+
+                    if (showQuickAdd) {
+                        OutlinedTextField(
+                            value = qaTitle,
+                            onValueChange = { qaTitle = it },
+                            label = { Text("Title") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (t in MediaType.entries) {
+                                FilterChip(
+                                    selected = qaType == t,
+                                    onClick = { qaType = t },
+                                    label = { Text(t.label, fontSize = 10.sp) },
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            for (st in listOf(MediaStatus.IN_PROGRESS, MediaStatus.PLAN_TO_CONSUME, MediaStatus.COMPLETED)) {
+                                FilterChip(
+                                    selected = qaStatus == st,
+                                    onClick = { qaStatus = st },
+                                    label = { Text(st.label, fontSize = 10.sp) },
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = {
+                                viewModel.quickAddFromShare(qaTitle, qaType, qaStatus, sharedUrl) { mediaId, openReader ->
+                                    if (openReader) {
+                                        val enc = Uri.encode(sharedUrl)
+                                        navController.navigate("reader/$mediaId/shared?url=$enc")
+                                    } else {
+                                        navController.navigate("detail/$mediaId")
+                                    }
+                                }
+                            },
+                            enabled = qaTitle.trim().isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                if (qaStatus == MediaStatus.COMPLETED) "Save Completed & Open" else "Add, Link & Track",
+                                color = MLockerColors.AccentContrast,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
                     } else {
-                        Text("Choose a title to attach & track this link:", color = MLockerColors.TextSecondary, fontSize = 12.sp)
-                        LazyColumn(modifier = Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(trackableMedia.take(25), key = { it.id }) { m ->
+                        OutlinedTextField(
+                            value = shareFilter,
+                            onValueChange = { shareFilter = it },
+                            label = { Text("Filter library titles") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        LazyColumn(modifier = Modifier.heightIn(max = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(filteredExisting, key = { it.id }) { m ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -588,11 +698,11 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                                             val enc = Uri.encode(sharedUrl)
                                             navController.navigate("reader/${m.id}/shared?url=$enc")
                                         }
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        .padding(vertical = 6.dp, horizontal = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text(m.title, color = MLockerColors.TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    Text("Read", color = MLockerColors.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(m.title, color = MLockerColors.TextMain, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                    Text("Attach", color = MLockerColors.Accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
