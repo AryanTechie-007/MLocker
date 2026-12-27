@@ -38,6 +38,8 @@ import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import com.medialocker.app.core.domain.DomainValidators
 import com.medialocker.app.core.domain.EcosystemEngine
+import com.medialocker.app.core.domain.MediaStatus
+import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
 import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.sync.SyncBadgeState
