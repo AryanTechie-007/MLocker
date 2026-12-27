@@ -45,7 +45,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = app.repository
     val syncCoordinator = app.syncCoordinator
 
+    private val _mediaLoaded = MutableStateFlow(false)
+    val mediaLoaded: StateFlow<Boolean> = _mediaLoaded.asStateFlow()
+
     val allMedia: StateFlow<List<UserMediaEntity>> = repository.observeAllMedia()
+        .onEach { _mediaLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val allSources: StateFlow<List<MediaSourceEntity>> = repository.observeAllSources()
@@ -559,6 +563,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.trackingPrefs.deleteSmartRule(id)
         showToast("Smart rule removed")
     }
+
+    fun completeStandaloneSetup(displayName: String, username: String, pin: String?) {
+        app.trackingPrefs.completeStandaloneSetup(displayName, username, pin)
+        showToast("Welcome, ${displayName.trim().ifEmpty { "Archive Owner" }}!")
+    }
+
+    fun completeCompanionSetup() {
+        app.trackingPrefs.completeCompanionSetup()
+    }
+
+    fun setAppMode(mode: String) {
+        app.trackingPrefs.setAppMode(mode)
+        showToast(if (mode == "standalone") "Switched to Standalone Phone App" else "Switched to Desktop Companion Mode")
+    }
+
+    fun updateLocalProfile(displayName: String, username: String) {
+        app.trackingPrefs.updateLocalProfile(displayName, username)
+        showToast("Local profile updated")
+    }
+
+    fun setLocalPin(pin: String): Boolean {
+        val ok = app.trackingPrefs.setLocalPin(pin)
+        showToast(if (ok) "Local App Lock PIN saved" else "PIN must be 4–8 digits")
+        return ok
+    }
+
+    fun clearLocalPin() {
+        app.trackingPrefs.clearLocalPin()
+        showToast("Local App Lock PIN removed")
+    }
+
+    fun verifyLocalPin(pin: String): Boolean = app.trackingPrefs.verifyLocalPin(pin)
 
     // --- v4.0 Title-Unit-Event History Flows & Actions ---
     fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =

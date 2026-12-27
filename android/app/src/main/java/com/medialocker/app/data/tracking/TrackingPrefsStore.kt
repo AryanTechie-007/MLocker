@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.DecisionEngine
+import com.medialocker.app.core.domain.LocalProfileLogic
 import com.medialocker.app.core.domain.MAX_BACKDROP_BYTES
 import com.medialocker.app.core.domain.QuietHoursConfig
 import com.medialocker.app.core.domain.ReaderTrackingRules
@@ -97,6 +98,11 @@ data class TrackingSettingsState(
     val onboardingDismissed: Boolean = false,
     val franchises: List<SavedFranchise> = emptyList(),
     val smartRules: List<SavedSmartCollectionRule> = emptyList(),
+    val appMode: String = LocalProfileLogic.MODE_COMPANION,
+    val setupCompleted: Boolean = false,
+    val localDisplayName: String = "",
+    val localUsername: String = "",
+    val hasPinLock: Boolean = false,
 )
 
 /**
@@ -186,6 +192,12 @@ class TrackingPrefsStore(private val context: Context) {
             onboardingDismissed = prefs.getBoolean(KEY_ONBOARDING_DISMISSED, false),
             franchises = franchises,
             smartRules = smartRules,
+            appMode = LocalProfileLogic.sanitizeMode(prefs.getString(KEY_APP_MODE, null)),
+            setupCompleted = prefs.getBoolean(KEY_SETUP_COMPLETED, false),
+            localDisplayName = prefs.getString(KEY_LOCAL_DISPLAY_NAME, "").orEmpty(),
+            localUsername = prefs.getString(KEY_LOCAL_USERNAME, "").orEmpty(),
+            hasPinLock = !prefs.getString(KEY_LOCAL_PIN_HASH, null).isNullOrBlank() &&
+                !prefs.getString(KEY_LOCAL_PIN_SALT, null).isNullOrBlank(),
         )
     }
 
@@ -501,6 +513,91 @@ class TrackingPrefsStore(private val context: Context) {
         _state.value = _state.value.copy(smartRules = next)
     }
 
+    fun completeStandaloneSetup(displayName: String, username: String, pin: String?) {
+        val cleanName = LocalProfileLogic.sanitizeDisplayName(displayName)
+        val cleanUser = LocalProfileLogic.sanitizeUsername(username)
+        val editor = prefs.edit()
+            .putString(KEY_APP_MODE, LocalProfileLogic.MODE_STANDALONE)
+            .putBoolean(KEY_SETUP_COMPLETED, true)
+            .putBoolean(KEY_ONBOARDING_DISMISSED, true)
+            .putString(KEY_LOCAL_DISPLAY_NAME, cleanName)
+            .putString(KEY_LOCAL_USERNAME, cleanUser)
+        var hasPin = _state.value.hasPinLock
+        if (!pin.isNullOrBlank() && LocalProfileLogic.isValidPin(pin)) {
+            val salt = LocalProfileLogic.generateSaltBase64()
+            val hash = LocalProfileLogic.hashPinBase64(pin, salt)
+            editor.putString(KEY_LOCAL_PIN_SALT, salt).putString(KEY_LOCAL_PIN_HASH, hash)
+            hasPin = true
+        }
+        editor.apply()
+        _state.value = _state.value.copy(
+            appMode = LocalProfileLogic.MODE_STANDALONE,
+            setupCompleted = true,
+            onboardingDismissed = true,
+            localDisplayName = cleanName,
+            localUsername = cleanUser,
+            hasPinLock = hasPin,
+        )
+    }
+
+    fun completeCompanionSetup() {
+        prefs.edit()
+            .putString(KEY_APP_MODE, LocalProfileLogic.MODE_COMPANION)
+            .putBoolean(KEY_SETUP_COMPLETED, true)
+            .putBoolean(KEY_ONBOARDING_DISMISSED, true)
+            .apply()
+        _state.value = _state.value.copy(
+            appMode = LocalProfileLogic.MODE_COMPANION,
+            setupCompleted = true,
+            onboardingDismissed = true,
+        )
+    }
+
+    fun setAppMode(mode: String) {
+        val safe = LocalProfileLogic.sanitizeMode(mode)
+        prefs.edit()
+            .putString(KEY_APP_MODE, safe)
+            .putBoolean(KEY_SETUP_COMPLETED, true)
+            .apply()
+        _state.value = _state.value.copy(appMode = safe, setupCompleted = true)
+    }
+
+    fun updateLocalProfile(displayName: String, username: String) {
+        val cleanName = LocalProfileLogic.sanitizeDisplayName(displayName)
+        val cleanUser = LocalProfileLogic.sanitizeUsername(username)
+        prefs.edit()
+            .putString(KEY_LOCAL_DISPLAY_NAME, cleanName)
+            .putString(KEY_LOCAL_USERNAME, cleanUser)
+            .apply()
+        _state.value = _state.value.copy(localDisplayName = cleanName, localUsername = cleanUser)
+    }
+
+    fun setLocalPin(pin: String): Boolean {
+        if (!LocalProfileLogic.isValidPin(pin)) return false
+        val salt = LocalProfileLogic.generateSaltBase64()
+        val hash = LocalProfileLogic.hashPinBase64(pin, salt)
+        prefs.edit()
+            .putString(KEY_LOCAL_PIN_SALT, salt)
+            .putString(KEY_LOCAL_PIN_HASH, hash)
+            .apply()
+        _state.value = _state.value.copy(hasPinLock = true)
+        return true
+    }
+
+    fun clearLocalPin() {
+        prefs.edit()
+            .remove(KEY_LOCAL_PIN_SALT)
+            .remove(KEY_LOCAL_PIN_HASH)
+            .apply()
+        _state.value = _state.value.copy(hasPinLock = false)
+    }
+
+    fun verifyLocalPin(pin: String): Boolean {
+        val salt = prefs.getString(KEY_LOCAL_PIN_SALT, null)
+        val hash = prefs.getString(KEY_LOCAL_PIN_HASH, null)
+        return LocalProfileLogic.verifyPin(pin, salt, hash)
+    }
+
     private fun saveReleaseAlerts(list: List<LocalReleaseAlert>) {
         prefs.edit().putString(KEY_RELEASE_ALERTS, json.encodeToString(list)).apply()
         _state.value = _state.value.copy(releaseAlerts = list)
@@ -522,6 +619,12 @@ class TrackingPrefsStore(private val context: Context) {
         private const val KEY_ONBOARDING_DISMISSED = "onboarding_dismissed"
         private const val KEY_FRANCHISES = "franchises_v53"
         private const val KEY_SMART_RULES = "smart_rules_v54"
+        private const val KEY_APP_MODE = "app_mode_v57"
+        private const val KEY_SETUP_COMPLETED = "setup_completed_v57"
+        private const val KEY_LOCAL_DISPLAY_NAME = "local_display_name_v57"
+        private const val KEY_LOCAL_USERNAME = "local_username_v57"
+        private const val KEY_LOCAL_PIN_SALT = "local_pin_salt_v57"
+        private const val KEY_LOCAL_PIN_HASH = "local_pin_hash_v57"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",
             "obsidian-blue",

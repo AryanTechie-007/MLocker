@@ -137,6 +137,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
 
     val allMedia by viewModel.allMedia.collectAsState()
+    val mediaLoaded by viewModel.mediaLoaded.collectAsState()
     val allSources by viewModel.allSources.collectAsState()
     val collections by viewModel.collections.collectAsState()
     val collectionItems by viewModel.allCollectionItems.collectAsState()
@@ -158,6 +159,7 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val appScope = rememberCoroutineScope()
     var availableUpdate by remember { mutableStateOf<AndroidReleaseInfo?>(null) }
     var updatingApk by remember { mutableStateOf(false) }
+    var pinUnlocked by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         when (val res = AndroidUpdateChecker.checkLatest()) {
@@ -212,7 +214,9 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         if (uri != null) {
-            val rawName = syncState.accountEmail?.substringBefore("@local.mlocker")?.ifBlank { null } ?: "MLocker User"
+            val rawName = trackingSettings.localDisplayName.ifBlank { null }
+                ?: syncState.accountEmail?.substringBefore("@local.mlocker")?.ifBlank { null }
+                ?: "MLocker User"
             viewModel.exportTasteJson(uri, rawName, allMedia)
         }
     }
@@ -229,6 +233,15 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val showChrome = currentRoute in BottomTab.entries.map { it.route }
+
+    if (trackingSettings.hasPinLock && !pinUnlocked) {
+        LocalPinLockScreen(
+            displayName = trackingSettings.localDisplayName,
+            onVerify = { pin -> viewModel.verifyLocalPin(pin) },
+            onUnlocked = { pinUnlocked = true },
+        )
+        return
+    }
 
     Box(
         modifier = Modifier
@@ -333,6 +346,8 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onStopSession = { sid -> viewModel.stopSession(sid) },
                     showOnboarding = !trackingSettings.onboardingDismissed && allMedia.isEmpty(),
                     onDismissOnboarding = { viewModel.dismissOnboarding() },
+                    appMode = trackingSettings.appMode,
+                    localDisplayName = trackingSettings.localDisplayName,
                 )
             }
             composable(BottomTab.LIBRARY.route) {
@@ -554,10 +569,31 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                         viewModel.startAppUsageTracking(context, mid, title, pkg, label)
                     },
                     onStopForegroundTracking = { viewModel.stopForegroundTracking(context) },
+                    onSetAppMode = { mode -> viewModel.setAppMode(mode) },
+                    onUpdateLocalProfile = { name, user -> viewModel.updateLocalProfile(name, user) },
+                    onSetLocalPin = { pin ->
+                        viewModel.setLocalPin(pin).also { ok ->
+                            if (ok) pinUnlocked = true
+                        }
+                    },
+                    onClearLocalPin = { viewModel.clearLocalPin() },
                 )
             }
         }
     }
+    }
+
+    if (mediaLoaded && !trackingSettings.setupCompleted && allMedia.isEmpty() && !syncState.paired && !trackingSettings.onboardingDismissed) {
+        FirstRunModeSetupDialog(
+            onChooseStandalone = { name, user, pin ->
+                viewModel.completeStandaloneSetup(name, user, pin)
+                pinUnlocked = true
+            },
+            onChooseCompanion = {
+                viewModel.completeCompanionSetup()
+                navController.navigate("settings")
+            },
+        )
     }
 
     // Option 4: Share-to-MLocker URL handler dialog

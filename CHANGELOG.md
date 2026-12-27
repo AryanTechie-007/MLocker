@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.7.0] — 2026-12-27 — *Standalone Android Mode*
+- **Two Setup Modes on Android (Main App vs. Desktop Companion):** Added `FirstRunModeSetupDialog` so new Android users without a laptop can start MLocker as a **Standalone Phone App** (local profile with Display Name, optional `@username`, and optional 4–8 digit App Lock PIN) or choose **Desktop Companion** (pair via QR / LAN / Syncthing folder). Users can switch modes anytime in **Settings → APP MODE & LOCAL PROFILE** without losing data.
+- **Salted PBKDF2 App Lock PIN:** Added pure-JVM `LocalProfileLogic.kt` (unit-tested in `LocalProfileLogicTest.kt`) using `PBKDF2WithHmacSHA256` (120,000 iterations, random 16-byte CSPRNG salt, constant-time `MessageDigest.isEqual`). Zero plaintext PINs are ever stored; raw hashes/salts remain private inside `TrackingPrefsStore`.
+- **Android Home & Profile Polish:** Updated `SyncStatusBanner` on `HomeScreen` to show `"Standalone · <name> (on-device)"` when unpaired in standalone mode, gated `FirstRunModeSetupDialog` behind `mediaLoaded` so existing upgraded users never see a setup flash, and used `localDisplayName` for `.mltaste.json` / `.mlstats.json` exports. Desktop/Web already operates standalone; versions bumped together to `5.7.0`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.6.0] — 2026-12-27 — *One-Click Rate on Platforms*
 - **Direct External Rating Navigation (TS + Kotlin):** Added `src/lib/domain/rate-platforms.ts` and `RatePlatforms.kt` (`shared/fixtures/rate-platforms-v56.json` verified identically in Vitest & JUnit) building safe HTTPS-only links to **IMDb**, **Letterboxd**, **Trakt**, **TMDB**, **TVMaze**, **AniList**, **MyAnimeList**, **Kitsu**, **Goodreads**, **The StoryGraph**, **Open Library**, **Steam**, **Backloggd**, and **IGDB**.
 - **Exact Title Links + Search Fallback:** Automatically navigates directly to the exact title page whenever a matching `MediaProviderRef` (or primary external ID like `tt1375666`, AniList/MAL ID, Steam AppID, or Open Library Work ID) exists, and safely falls back to the platform's search page otherwise. Rejects unsafe URL schemes (`javascript:`, `data:`).

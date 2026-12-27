@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — One-Click Rate on Platforms`;
+const releaseTitle = `Media Locker ${tagName} — Standalone Android Mode`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.6.0 (One-Click Rate on Platforms):",
-  "- **Direct Rating Links (TS + Kotlin):** Added `src/lib/domain/rate-platforms.ts` and `RatePlatforms.kt` (`shared/fixtures/rate-platforms-v56.json`) with safe HTTPS-only links to **IMDb**, **Letterboxd**, **Trakt**, **TMDB**, **TVMaze**, **AniList**, **MyAnimeList**, **Kitsu**, **Goodreads**, **The StoryGraph**, **Open Library**, **Steam**, **Backloggd**, and **IGDB**.",
-  "- **Exact Title Match + Search Fallback:** Jumps straight to the exact title page whenever a matching `MediaProviderRef` or primary external ID is saved; falls back cleanly to the platform's search page otherwise. Zero OAuth secrets, zero scraping.",
-  "- **Desktop & Android Parity:** Added `<RateOnPlatforms />` right under **Personal Rating** on `/media/[id]` and a matching **`RATE ON PLATFORM`** chip row under `Rating (0 - 10)` in Android `DetailScreen`. Stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.7.0 (Standalone Android Mode):",
+  "- **Standalone Phone App OR Desktop Companion:** First-run setup dialog lets Android users without a laptop run MLocker as a standalone main app (local profile + optional 4–8 digit App Lock PIN) or pair as a Desktop Companion over QR/LAN/Syncthing folder. Switch anytime in **Settings → APP MODE & LOCAL PROFILE**.",
+  "- **Salted PBKDF2-HMAC-SHA256 App Lock:** Pure-JVM `LocalProfileLogic.kt` (unit-tested in `LocalProfileLogicTest.kt`) hashes optional PINs with 120,000 iterations, random 16-byte CSPRNG salt, and constant-time verification — zero plaintext PINs stored.",
+  "- **Upgrade-Safe & Unified Versioning:** Existing users upgrading are never shown the first-run dialog (`mediaLoaded` gate). Standalone banner reads `Standalone · <name> (on-device)` and exports use your local display name. Desktop/Web already runs standalone and is bumped to `v5.7.0` together. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

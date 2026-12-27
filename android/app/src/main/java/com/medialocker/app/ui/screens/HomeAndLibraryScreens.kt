@@ -52,18 +52,26 @@ fun SyncStatusBanner(
     pendingCount: Int,
     onSyncClick: () -> Unit,
     onOpenSettings: () -> Unit,
+    appMode: String = "companion",
+    localDisplayName: String = "",
 ) {
-    val (label, color, icon) = when (syncState.badge) {
-        SyncBadgeState.UNPAIRED -> Triple("Local-only · Tap to pair Desktop", MLockerColors.TextSecondary, Icons.Default.QrCodeScanner)
-        SyncBadgeState.SYNCING -> Triple("Syncing…", MLockerColors.Accent, Icons.Default.Sync)
-        SyncBadgeState.LAN_LIVE -> Triple("Wi-Fi Live Sync (${syncState.desktopName ?: "Desktop"})", MLockerColors.StatusCompleted, Icons.Default.Wifi)
-        SyncBadgeState.FOLDER_READY -> Triple("Syncthing Folder Ready", MLockerColors.StatusCompleted, Icons.Default.Folder)
-        SyncBadgeState.OFFLINE_PENDING -> Triple(
+    val isStandaloneUnpaired = appMode == "standalone" && !syncState.paired
+    val (label, color, icon) = when {
+        isStandaloneUnpaired -> Triple(
+            "Standalone · ${localDisplayName.ifBlank { "Local Profile" }} (on-device)",
+            MLockerColors.Accent,
+            Icons.Default.PhoneAndroid,
+        )
+        syncState.badge == SyncBadgeState.UNPAIRED -> Triple("Local-only · Tap to pair Desktop", MLockerColors.TextSecondary, Icons.Default.QrCodeScanner)
+        syncState.badge == SyncBadgeState.SYNCING -> Triple("Syncing…", MLockerColors.Accent, Icons.Default.Sync)
+        syncState.badge == SyncBadgeState.LAN_LIVE -> Triple("Wi-Fi Live Sync (${syncState.desktopName ?: "Desktop"})", MLockerColors.StatusCompleted, Icons.Default.Wifi)
+        syncState.badge == SyncBadgeState.FOLDER_READY -> Triple("Syncthing Folder Ready", MLockerColors.StatusCompleted, Icons.Default.Folder)
+        syncState.badge == SyncBadgeState.OFFLINE_PENDING -> Triple(
             if (pendingCount > 0) "Offline · $pendingCount change(s) queued" else "Offline · Up to date",
             MLockerColors.StatusOnHold,
             Icons.Default.CloudOff,
         )
-        SyncBadgeState.ATTENTION_REQUIRED -> Triple(
+        else -> Triple(
             syncState.lastError ?: "Sync attention required",
             MLockerColors.StatusDropped,
             Icons.Default.Warning,
@@ -98,7 +106,11 @@ fun SyncStatusBanner(
                 )
             }
             Text(
-                text = if (syncState.paired) "Sync" else "Pair",
+                text = when {
+                    syncState.paired -> "Sync"
+                    isStandaloneUnpaired -> "Profile"
+                    else -> "Pair"
+                },
                 color = MLockerColors.Accent,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -125,6 +137,8 @@ fun HomeScreen(
     onStopSession: (String) -> Unit,
     showOnboarding: Boolean = false,
     onDismissOnboarding: () -> Unit = {},
+    appMode: String = "companion",
+    localDisplayName: String = "",
 ) {
     val inProgress = remember(allMedia) {
         allMedia.filter { it.status == MediaStatus.IN_PROGRESS.wire }
@@ -159,6 +173,8 @@ fun HomeScreen(
                 pendingCount = pendingCount,
                 onSyncClick = onSyncNow,
                 onOpenSettings = onOpenSettings,
+                appMode = appMode,
+                localDisplayName = localDisplayName,
             )
         }
 

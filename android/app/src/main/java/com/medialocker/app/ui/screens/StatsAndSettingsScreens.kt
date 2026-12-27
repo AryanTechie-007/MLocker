@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,6 +53,7 @@ import com.medialocker.app.core.domain.AppearanceLogic
 import com.medialocker.app.core.domain.BACKGROUND_TINT_SWATCHES
 import com.medialocker.app.core.domain.DuplicateMatchGroup
 import com.medialocker.app.core.domain.EcosystemEngine
+import com.medialocker.app.core.domain.LocalProfileLogic
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.ReaderTrackingRules
@@ -284,6 +288,10 @@ fun SettingsScreen(
     onRemoveApprovedApp: (String) -> Unit,
     onStartAppUsageTracking: (String, String, String, String) -> Unit,
     onStopForegroundTracking: () -> Unit,
+    onSetAppMode: (String) -> Unit = {},
+    onUpdateLocalProfile: (String, String) -> Unit = { _, _ -> },
+    onSetLocalPin: (String) -> Boolean = { false },
+    onClearLocalPin: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -336,6 +344,95 @@ fun SettingsScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MLockerColors.TextMain)
                 }
                 Text("Settings & Local Sync", color = MLockerColors.TextMain, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // App Mode & Standalone Local Profile (v5.7.0)
+        item {
+            var editName by remember(trackingSettings.localDisplayName) { mutableStateOf(trackingSettings.localDisplayName) }
+            var editUser by remember(trackingSettings.localUsername) { mutableStateOf(trackingSettings.localUsername) }
+            var newPin by remember { mutableStateOf("") }
+            SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "APP MODE & LOCAL PROFILE",
+                        color = MLockerColors.Accent,
+                        fontFamily = MonoFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        if (trackingSettings.appMode == LocalProfileLogic.MODE_STANDALONE)
+                            "Running standalone on this phone — no laptop or cloud server needed. Switch to Companion anytime to pair Desktop."
+                        else
+                            "Running as Desktop Companion — pair below via QR code, LAN IP, or Syncthing folder. Switch to Standalone if you use MLocker phone-only.",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = trackingSettings.appMode == LocalProfileLogic.MODE_STANDALONE,
+                            onClick = { onSetAppMode(LocalProfileLogic.MODE_STANDALONE) },
+                            label = { Text("Standalone Phone", fontSize = 11.sp) },
+                        )
+                        FilterChip(
+                            selected = trackingSettings.appMode != LocalProfileLogic.MODE_STANDALONE,
+                            onClick = { onSetAppMode(LocalProfileLogic.MODE_COMPANION) },
+                            label = { Text("Desktop Companion", fontSize = 11.sp) },
+                        )
+                    }
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        label = { Text("Local Display Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = editUser,
+                        onValueChange = { editUser = it },
+                        label = { Text("@username (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { onUpdateLocalProfile(editName, editUser) },
+                        colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Save Local Profile", color = MLockerColors.AccentContrast, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
+                    HorizontalDivider(color = MLockerColors.BorderSubtle)
+                    Text(
+                        if (trackingSettings.hasPinLock) "App Lock PIN: Enabled (salted PBKDF2 hash)" else "App Lock PIN: Off (optional 4–8 digits)",
+                        color = MLockerColors.TextSecondary,
+                        fontSize = 11.sp,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newPin,
+                            onValueChange = { if (it.length <= 8 && it.all { ch -> ch.isDigit() }) newPin = it },
+                            label = { Text("New PIN (4–8 digits)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(
+                            enabled = LocalProfileLogic.isValidPin(newPin),
+                            onClick = {
+                                if (onSetLocalPin(newPin)) newPin = ""
+                            },
+                        ) {
+                            Text("Set PIN", fontSize = 12.sp, color = MLockerColors.Accent)
+                        }
+                    }
+                    if (trackingSettings.hasPinLock) {
+                        TextButton(onClick = onClearLocalPin) {
+                            Text("Remove App Lock PIN", color = MLockerColors.StatusDropped, fontSize = 12.sp)
+                        }
+                    }
+                }
             }
         }
 
