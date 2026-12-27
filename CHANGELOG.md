@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.8.0] — 2026-12-27 — *Linux & macOS Desktop Builds*
+- **Native Linux Desktop Builds (`x64`):** Added `AppImage` and `deb` targets in `package.json` plus a dedicated `electron-linux` CI job that packages both installers and verifies clean SQLite **v11** startup and graceful shutdown under `xvfb-run`.
+- **Native macOS Desktop Builds (Apple Silicon `arm64` + Intel `x64`):** Added unsigned `dmg` and `zip` targets (`identity: null`) plus a matrix `electron-macos` CI job (`macos-latest` for `arm64`, `macos-15-intel` for `x64`) bundling each architecture's native Prisma query engine.
+- **Release Pipeline & Docs:** Extended `scripts/publish-release.mjs` to upload Linux (`.AppImage`, `.deb`, `latest-linux.yml`) and macOS (`arm64`/`x64` `.dmg`, `.zip`, `.zip.blockmap`, merged `latest-mac.yml`) assets alongside Windows, Android, and browser extensions, and updated `docs/index.html` with download links plus honest macOS Gatekeeper (`xattr -cr`) and Linux AppImage/deb setup instructions. Android version bumped to `5.8.0` (`versionCode = 57`) for unified alignment. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.7.0] — 2026-12-27 — *Standalone Android Mode*
 - **Two Setup Modes on Android (Main App vs. Desktop Companion):** Added `FirstRunModeSetupDialog` so new Android users without a laptop can start MLocker as a **Standalone Phone App** (local profile with Display Name, optional `@username`, and optional 4–8 digit App Lock PIN) or choose **Desktop Companion** (pair via QR / LAN / Syncthing folder). Users can switch modes anytime in **Settings → APP MODE & LOCAL PROFILE** without losing data.
 - **Salted PBKDF2 App Lock PIN:** Added pure-JVM `LocalProfileLogic.kt` (unit-tested in `LocalProfileLogicTest.kt`) using `PBKDF2WithHmacSHA256` (120,000 iterations, random 16-byte CSPRNG salt, constant-time `MessageDigest.isEqual`). Zero plaintext PINs are ever stored; raw hashes/salts remain private inside `TrackingPrefsStore`.

@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Standalone Android Mode`;
+const releaseTitle = `Media Locker ${tagName} — Linux & macOS Desktop Builds`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,15 +40,19 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.7.0 (Standalone Android Mode):",
-  "- **Standalone Phone App OR Desktop Companion:** First-run setup dialog lets Android users without a laptop run MLocker as a standalone main app (local profile + optional 4–8 digit App Lock PIN) or pair as a Desktop Companion over QR/LAN/Syncthing folder. Switch anytime in **Settings → APP MODE & LOCAL PROFILE**.",
-  "- **Salted PBKDF2-HMAC-SHA256 App Lock:** Pure-JVM `LocalProfileLogic.kt` (unit-tested in `LocalProfileLogicTest.kt`) hashes optional PINs with 120,000 iterations, random 16-byte CSPRNG salt, and constant-time verification — zero plaintext PINs stored.",
-  "- **Upgrade-Safe & Unified Versioning:** Existing users upgrading are never shown the first-run dialog (`mediaLoaded` gate). Standalone banner reads `Standalone · <name> (on-device)` and exports use your local display name. Desktop/Web already runs standalone and is bumped to `v5.7.0` together. Stays Desktop SQLite **v11** and Android Room **v2**.",
-  "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
+  "### Highlights in v5.8.0 (Linux & macOS Desktop Builds):",
+  "- **Native Linux Packaging (`x64`):** Added `.AppImage` and `.deb` targets in `package.json` and a new `electron-linux` CI job that builds both installers and verifies clean SQLite **v11** startup + graceful shutdown under `xvfb-run`.",
+  "- **Native macOS Packaging (Apple Silicon `arm64` + Intel `x64`):** Added `dmg` and `zip` targets (`identity: null`, unsigned) and a matrix `electron-macos` CI job building native `arm64` (`macos-latest`) and `x64` (`macos-15-intel`) packages with each architecture's native Prisma query engine.",
+  "- **Cross-Platform Notes:** macOS builds are **unsigned / un-notarized** (run `xattr -cr \"/Applications/Media Locker.app\"` or right-click → **Open** on first launch). On Linux, run `chmod +x Media-Locker-" + version + ".AppImage` or install `media-locker_" + version + "_amd64.deb` via `sudo dpkg -i`.",
+  "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v11).`,
-  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ companion APK (Room v2).`,
+  `- \`Media-Locker-${version}.AppImage\` — Linux x64 portable AppImage.`,
+  `- \`media-locker_${version}_amd64.deb\` — Debian/Ubuntu x64 package.`,
+  `- \`Media-Locker-${version}-mac-arm64.dmg\` / \`.zip\` — macOS Apple Silicon (unsigned).`,
+  `- \`Media-Locker-${version}-mac-x64.dmg\` / \`.zip\` — macOS Intel x64 (unsigned).`,
+  `- \`Media-Locker-Android-${version}.apk\` — Android 8.0+ app (Standalone or Companion; Room v2).`,
   `- \`media-locker-extension-${version}.zip\` — Chromium MV3 browser extension.`,
   `- \`media-locker-extension-firefox-${version}.zip\` — Firefox 121+ MV3 browser extension.`,
 ].join("\n");
@@ -132,6 +136,16 @@ async function main() {
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Setup-${version}.exe`), `Media-Locker-Setup-${version}.exe`, "application/octet-stream");
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Setup-${version}.exe.blockmap`), `Media-Locker-Setup-${version}.exe.blockmap`, "application/octet-stream");
   await uploadAsset(release, path.resolve("dist", channelYml), channelYml, "text/yaml");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}.AppImage`), `Media-Locker-${version}.AppImage`, "application/octet-stream");
+  await uploadAsset(release, path.resolve("dist", `media-locker_${version}_amd64.deb`), `media-locker_${version}_amd64.deb`, "application/vnd.debian.binary-package");
+  await uploadAsset(release, path.resolve("dist", "latest-linux.yml"), "latest-linux.yml", "text/yaml");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}-mac-arm64.dmg`), `Media-Locker-${version}-mac-arm64.dmg`, "application/x-apple-diskimage");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}-mac-arm64.zip`), `Media-Locker-${version}-mac-arm64.zip`, "application/zip");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}-mac-arm64.zip.blockmap`), `Media-Locker-${version}-mac-arm64.zip.blockmap`, "application/octet-stream");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}-mac-x64.dmg`), `Media-Locker-${version}-mac-x64.dmg`, "application/x-apple-diskimage");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}-mac-x64.zip`), `Media-Locker-${version}-mac-x64.zip`, "application/zip");
+  await uploadAsset(release, path.resolve("dist", `Media-Locker-${version}-mac-x64.zip.blockmap`), `Media-Locker-${version}-mac-x64.zip.blockmap`, "application/octet-stream");
+  await uploadAsset(release, path.resolve("dist", "latest-mac.yml"), "latest-mac.yml", "text/yaml");
   await uploadAsset(release, path.resolve("dist", `Media-Locker-Android-${version}.apk`), `Media-Locker-Android-${version}.apk`, "application/vnd.android.package-archive");
   await uploadAsset(release, path.resolve("dist", `media-locker-extension-${version}.zip`), `media-locker-extension-${version}.zip`, "application/zip");
   await uploadAsset(release, path.resolve("dist", `media-locker-extension-firefox-${version}.zip`), `media-locker-extension-firefox-${version}.zip`, "application/zip");

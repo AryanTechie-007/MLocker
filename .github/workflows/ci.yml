@@ -253,3 +253,146 @@ jobs:
           Write-Host "Graceful shutdown verified: application closed cleanly with exit code 0."
           Remove-Item -Recurse -Force $cleanDir -ErrorAction SilentlyContinue
           Write-Host "Packaged Electron runtime & graceful shutdown verification on Windows passed successfully."
+
+  electron-linux:
+    name: Electron Linux Package (AppImage & deb)
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: "file:./dev.db"
+      NEXTAUTH_SECRET: "ci-secret-key-for-build-and-tests-12345"
+      NEXTAUTH_URL: "http://localhost:3000"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client & apply SQLite migrations
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Build Next.js & package Linux AppImage + deb
+        run: npm run electron:dist:linux
+
+      - name: Verify Linux artifacts & clean-install runtime (xvfb)
+        run: |
+          ls -la dist/
+          test -f dist/Media-Locker-*.AppImage
+          test -f dist/media-locker_*_amd64.deb
+          test -f dist/latest-linux.yml
+          test -d dist/linux-unpacked/resources/standalone/node_modules/.prisma/client
+          ls dist/linux-unpacked/resources/standalone/node_modules/.prisma/client/*.node
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y xvfb
+          fi
+          CLEAN_DIR="$(mktemp -d)"
+          BIN="$(find dist/linux-unpacked -maxdepth 1 -type f -executable \( -name 'media-locker' -o -name 'Media Locker' \) | head -n 1)"
+          if [ -z "$BIN" ]; then
+            echo "Could not find unpacked Linux Electron binary"
+            exit 1
+          fi
+          xvfb-run -a "$BIN" --no-sandbox --user-data-dir="$CLEAN_DIR" --test-mode &
+          APP_PID=$!
+          for i in $(seq 1 20); do
+            if [ -f "$CLEAN_DIR/mlocker.db" ]; then break; fi
+            if ! kill -0 "$APP_PID" 2>/dev/null; then
+              echo "Linux Electron app exited prematurely"
+              exit 1
+            fi
+            sleep 1
+          done
+          test -f "$CLEAN_DIR/mlocker.db"
+          node -e "const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync('$CLEAN_DIR/mlocker.db'); const v = db.prepare('PRAGMA user_version').get(); if (!v || v.user_version !== 11) { console.error('Bad version', v); process.exit(1); } const chk = db.prepare('PRAGMA integrity_check').all(); if (!chk[0] || chk[0].integrity_check !== 'ok') { console.error('Bad integrity', chk); process.exit(1); } console.log('Linux SQLite v11 verified OK');"
+          touch "$CLEAN_DIR/shutdown.signal"
+          for i in $(seq 1 15); do
+            if ! kill -0 "$APP_PID" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          kill -0 "$APP_PID" 2>/dev/null && kill -9 "$APP_PID" && echo "Linux shutdown timed out" && exit 1 || true
+          rm -rf "$CLEAN_DIR"
+          echo "Linux packaging & runtime check passed."
+
+      - name: Upload Linux installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlocker-linux-installers
+          path: |
+            dist/Media-Locker-*.AppImage
+            dist/media-locker_*_amd64.deb
+            dist/latest-linux.yml
+          retention-days: 14
+
+  electron-macos:
+    name: Electron macOS Package (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.os }}
+
+    env:
+      DATABASE_URL: "file:./dev.db"
+      NEXTAUTH_SECRET: "ci-secret-key-for-build-and-tests-12345"
+      NEXTAUTH_URL: "http://localhost:3000"
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client & apply SQLite migrations
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+
+      - name: Build Next.js & package unsigned macOS dmg + zip (${{ matrix.arch }})
+        run: |
+          npm run electron:prepare
+          npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
+
+      - name: Verify macOS artifacts & Prisma native engine
+        run: |
+          ls -la dist/
+          test -f dist/Media-Locker-*-mac-${{ matrix.arch }}.dmg
+          test -f dist/Media-Locker-*-mac-${{ matrix.arch }}.zip
+          test -f dist/latest-mac.yml
+          APP_DIR="$(find dist -maxdepth 3 -name 'Media Locker.app' -type d | head -n 1)"
+          echo "Inspecting $APP_DIR"
+          test -n "$APP_DIR"
+          ls "$APP_DIR/Contents/Resources/standalone/node_modules/.prisma/client/"*.node
+          test -f "$APP_DIR/Contents/Resources/app/electron/vendor/electron-updater.js"
+          cat dist/latest-mac.yml
+
+      - name: Upload macOS installers (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlocker-macos-${{ matrix.arch }}
+          path: |
+            dist/Media-Locker-*-mac-${{ matrix.arch }}.dmg
+            dist/Media-Locker-*-mac-${{ matrix.arch }}.zip
+            dist/Media-Locker-*-mac-${{ matrix.arch }}.zip.blockmap
+            dist/latest-mac.yml
+          retention-days: 14

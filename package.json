@@ -1,6 +1,7 @@
 {
   "name": "media-locker",
-  "version": "5.7.0",
+  "version": "5.8.0",
+  "homepage": "https://github.com/AryanTechie-007/MLocker",
   "description": "Local-first personal archive for movies, TV shows, anime, manga, books, and video games.",
   "author": "AryanTechie-007",
   "private": true,
@@ -17,6 +18,8 @@
     "electron:prepare": "npm run build && node scripts/prepare-standalone.mjs && node scripts/bundle-updater.mjs",
     "electron:pack": "npm run electron:prepare && electron-builder --dir --publish never",
     "electron:dist": "npm run electron:prepare && electron-builder --publish never",
+    "electron:dist:linux": "npm run electron:prepare && electron-builder --linux AppImage deb --publish never",
+    "electron:dist:mac": "npm run electron:prepare && electron-builder --mac dmg zip --publish never",
     "extension:pack": "node scripts/pack-extension.mjs",
     "extension:pack:firefox": "node scripts/pack-extension-firefox.mjs"
   },
@@ -77,6 +80,31 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "artifactName": "Media-Locker-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
+      ],
+      "icon": "electron/assets/icon.png",
+      "category": "Utility",
+      "maintainer": "AryanTechie-007 <noreply@users.noreply.github.com>"
+    },
+    "appImage": {
+      "artifactName": "Media-Locker-${version}.${ext}"
+    },
+    "deb": {
+      "artifactName": "media-locker_${version}_amd64.${ext}"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg" },
+        { "target": "zip" }
+      ],
+      "icon": "electron/assets/icon.png",
+      "category": "public.app-category.entertainment",
+      "identity": null,
+      "artifactName": "Media-Locker-${version}-mac-${arch}.${ext}"
     },
     "publish": [
       {
