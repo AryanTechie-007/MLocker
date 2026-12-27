@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Shared Media History Model (M6.2 Pre-release)`;
+const releaseTitle = `Media Locker ${tagName} — Media Intelligence (Title–Unit–Event History)`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,11 +40,11 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v4.0.0-alpha.1 (M6.2):",
-  "- **Shared Title–Unit–Event Contract:** Added canonical pure-domain models in TypeScript (`src/lib/domain/media-history.ts`) and Kotlin (`MediaHistoryModel.kt`) — zero framework imports, keeping cached progress counters as fast projections derived from event history (and leaving `ActivityEvent` pulse auditing intact).",
-  "- **Multi-Provider References & Unit Natural Keys:** Deterministic case-insensitive provider ID merging (`mergeProviderRefs`) and cross-device unit keys (`makeDefaultUnitKey`, e.g. `anime:s3:episode:8`, `manga:chapter:105`, `game:milestone:2`).",
-  "- **Cross-Platform Shared Fixture Tests:** Added `shared/fixtures/media-history-v4.json`, verified identically by both Vitest (`media-history.test.ts`) and JUnit (`MediaHistoryModelTest.kt`) covering rewatches, per-unit rating revisions, tombstoned events, and uncompleted events.",
-  "- **Sequential Pre-release Pipeline:** Updated extension packers and release publisher to support semver prereleases safely without breaking MV3 numeric versions or triggering production auto-updaters.",
+  "### Highlights in v4.0.0 (Media Intelligence — M6.1 through M6.10):",
+  "- **Title–Unit–Event Architecture (SQLite v11 & Android Room v2):** Added `MediaProviderRef`, `MediaUnit`, and `MediaEvent` tables (keeping existing `ActivityEvent` pulse auditing and cached `UserMedia` counters intact, plus `repeatCount` and `lastActivityAt`). Ships with real exported Room v1/v2 schema JSONs, explicit `MIGRATION_1_2` (no destructive fallback), and full `v1 → v10 → v11` upgrade regression tests.",
+  "- **Unit-Level Tracking, Rewatches & Multi-Provider APIs:** Full tenant-isolated API suite (`/history`, `/units`, `/events`, `/rewatch`, `/providers`) and Android `MediaRepository` parity for seasons/episodes, chapters/volumes, game milestones, movie viewings, per-unit ratings, repeat cycles, and idempotent migration of legacy `ProgressLog`, `RatingHistory`, and primary provider IDs.",
+  "- **Portable Backups & Compatibility:** `.zip` exports now include optional `history.json` while keeping all v3.x exports and `SyncProtocol v1` LAN/folder peers 100% compatible.",
+  "- **Redesigned Detail History & 6-Section Navigation:** Added `MediaHistoryPanel` (Desktop/Web) and `MediaHistorySection` (Android), `×N` repeat badges on cards, and consolidated navigation (**Dashboard**, **Library**, **What Next?**, **Collections**, **Activity**, **Insights**) — while keeping **every custom theme, palette, GIF/video background (150 MB), tint swatch, slider, glassmorphism mode, and readable text override intact**.",
   "",
   "### Assets Included:",
   `- \`Media-Locker-Setup-${version}.exe\` — Windows 64-bit Installer (unsigned; local SQLite v10).`,

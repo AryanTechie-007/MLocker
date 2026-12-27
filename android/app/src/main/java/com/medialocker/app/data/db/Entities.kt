@@ -1,5 +1,6 @@
 package com.medialocker.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -32,6 +33,8 @@ data class UserMediaEntity(
     val totalChapters: Int? = null,
     val readChapters: Int? = 0,
     val hoursPlayed: Double? = 0.0,
+    @ColumnInfo(defaultValue = "0") val repeatCount: Int = 0,
+    val lastActivityAtMs: Long? = null,
     val startDateMs: Long? = null,
     val endDateMs: Long? = null,
     val tags: String? = null,
@@ -191,4 +194,101 @@ data class SyncIdAliasEntity(
     val aliasId: String,
     val canonicalId: String,
     val createdAtMs: Long,
+)
+
+@Entity(
+    tableName = "media_provider_refs",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserMediaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["userMediaId"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE,
+        )
+    ],
+    indices = [
+        Index(value = ["provider", "externalId"], unique = true),
+        Index(value = ["userMediaId"]),
+    ],
+)
+data class MediaProviderRefEntity(
+    @PrimaryKey val id: String,
+    val userMediaId: String,
+    val provider: String,
+    val externalId: String,
+    val url: String? = null,
+    val isPrimary: Boolean = false,
+    val createdAtMs: Long,
+    val updatedAtMs: Long,
+)
+
+@Entity(
+    tableName = "media_units",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserMediaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["userMediaId"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE,
+        )
+    ],
+    indices = [
+        Index(value = ["userMediaId", "unitKey"], unique = true),
+        Index(value = ["userMediaId", "kind", "number"]),
+    ],
+)
+data class MediaUnitEntity(
+    @PrimaryKey val id: String,
+    val userMediaId: String,
+    val unitKey: String,
+    val kind: String,
+    val number: Int,
+    val parentUnitId: String? = null,
+    val name: String? = null,
+    val releaseDateMs: Long? = null,
+    val durationMinutes: Int? = null,
+    val createdAtMs: Long,
+    val updatedAtMs: Long,
+    val deletedAtMs: Long? = null,
+)
+
+@Entity(
+    tableName = "media_events",
+    foreignKeys = [
+        ForeignKey(
+            entity = UserMediaEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["userMediaId"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = MediaUnitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["unitId"],
+            onDelete = ForeignKey.SET_NULL,
+            onUpdate = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["userMediaId", "occurredAtMs"]),
+        Index(value = ["occurredAtMs"]),
+        Index(value = ["unitId"]),
+    ],
+)
+data class MediaEventEntity(
+    @PrimaryKey val id: String,
+    val userMediaId: String,
+    val unitId: String? = null,
+    val type: String,
+    val cycle: Int = 1,
+    val rating: Double? = null,
+    val progressValue: Double? = null,
+    val note: String? = null,
+    val occurredAtMs: Long,
+    val originDeviceId: String = "android",
+    val createdAtMs: Long,
+    val deletedAtMs: Long? = null,
 )

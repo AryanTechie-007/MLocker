@@ -29,6 +29,7 @@ export const ARCHIVE_FILES = {
   collections: "collections.json",
   sessions: "sessions.json",
   preferences: "preferences.json",
+  history: "history.json",
   libraryCsv: "library.csv",
   readme: "README.txt",
 } as const;
@@ -40,6 +41,7 @@ export const IMPORT_LIMITS = {
   maxCollections: 2000,
   maxItemsPerCollection: 20000,
   maxSessions: 200000,
+  maxHistoryRecords: 200000,
   maxReportedProblems: 25,
 } as const;
 
@@ -452,11 +454,43 @@ export type ImportSource = z.infer<typeof ImportSourceSchema>;
 export type ImportCollection = z.infer<typeof ImportCollectionSchema>;
 export type ImportSession = z.infer<typeof ImportSessionSchema>;
 
+export interface ParsedHistoryDoc {
+  providerRefs: {
+    mediaRef: string;
+    provider: string;
+    externalId: string;
+    url: string | null;
+    isPrimary: boolean;
+  }[];
+  units: {
+    ref: string;
+    mediaRef: string;
+    unitKey: string;
+    kind: string;
+    number: number;
+    parentUnitRef: string | null;
+    name: string | null;
+    durationMinutes: number | null;
+  }[];
+  events: {
+    mediaRef: string;
+    unitRef: string | null;
+    type: string;
+    cycle: number;
+    rating: number | null;
+    progressValue: number | null;
+    note: string | null;
+    occurredAt: Date;
+    originDeviceId: string;
+  }[];
+}
+
 export interface ParsedImport {
   items: (ImportMediaItem & { validSources: ImportSource[] })[];
   collections: ImportCollection[];
   sessions: ImportSession[];
   trackingPreferences: unknown;
+  history?: ParsedHistoryDoc;
   problems: string[];
   skippedRecords: number;
 }
@@ -494,6 +528,7 @@ export function parseImportDocuments(docs: {
   collections?: unknown;
   sessions?: unknown;
   preferences?: unknown;
+  history?: unknown;
 }): ParsedImport {
   const manifest = ImportManifestSchema.safeParse(docs.manifest);
   if (!manifest.success) {
@@ -569,7 +604,59 @@ export function parseImportDocuments(docs: {
       ? (docs.preferences as Record<string, unknown>).trackingPreferences
       : undefined;
 
-  return { items, collections, sessions, trackingPreferences, problems, skippedRecords };
+  let history: ParsedHistoryDoc | undefined;
+  if (docs.history && typeof docs.history === "object") {
+    const h = docs.history as Record<string, unknown>;
+    const rawRefs = Array.isArray(h.providerRefs) ? h.providerRefs.slice(0, IMPORT_LIMITS.maxHistoryRecords) : [];
+    const rawUnits = Array.isArray(h.units) ? h.units.slice(0, IMPORT_LIMITS.maxHistoryRecords) : [];
+    const rawEvents = Array.isArray(h.events) ? h.events.slice(0, IMPORT_LIMITS.maxHistoryRecords) : [];
+    const providerRefs = rawRefs
+      .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === "object"))
+      .filter((r) => typeof r.mediaRef === "string" && typeof r.provider === "string" && typeof r.externalId === "string")
+      .map((r) => ({
+        mediaRef: String(r.mediaRef),
+        provider: String(r.provider).trim().toLowerCase().slice(0, 64),
+        externalId: String(r.externalId).trim().slice(0, 200),
+        url: typeof r.url === "string" && isValidSourceUrl(r.url) ? r.url : null,
+        isPrimary: Boolean(r.isPrimary),
+      }));
+    const units = rawUnits
+      .filter((u): u is Record<string, unknown> => Boolean(u && typeof u === "object"))
+      .filter((u) => typeof u.ref === "string" && typeof u.mediaRef === "string" && typeof u.unitKey === "string" && typeof u.kind === "string" && typeof u.number === "number")
+      .map((u) => ({
+        ref: String(u.ref),
+        mediaRef: String(u.mediaRef),
+        unitKey: String(u.unitKey).slice(0, 200),
+        kind: String(u.kind).slice(0, 32),
+        number: Math.max(0, Math.round(Number(u.number))),
+        parentUnitRef: typeof u.parentUnitRef === "string" ? u.parentUnitRef : null,
+        name: typeof u.name === "string" ? u.name.slice(0, 300) : null,
+        durationMinutes: typeof u.durationMinutes === "number" && Number.isFinite(u.durationMinutes) ? Math.max(0, Math.round(u.durationMinutes)) : null,
+      }));
+    const events = rawEvents
+      .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
+      .filter((e) => typeof e.mediaRef === "string" && typeof e.type === "string" && typeof e.occurredAt === "string")
+      .map((e) => {
+        const d = new Date(String(e.occurredAt));
+        return Number.isNaN(d.getTime())
+          ? null
+          : {
+              mediaRef: String(e.mediaRef),
+              unitRef: typeof e.unitRef === "string" ? e.unitRef : null,
+              type: String(e.type).slice(0, 32),
+              cycle: typeof e.cycle === "number" && Number.isFinite(e.cycle) ? Math.max(1, Math.round(e.cycle)) : 1,
+              rating: typeof e.rating === "number" && Number.isFinite(e.rating) ? Math.max(0, Math.min(10, e.rating)) : null,
+              progressValue: typeof e.progressValue === "number" && Number.isFinite(e.progressValue) ? Math.max(0, e.progressValue) : null,
+              note: typeof e.note === "string" ? e.note.slice(0, 4000) : null,
+              occurredAt: d,
+              originDeviceId: typeof e.originDeviceId === "string" ? e.originDeviceId.slice(0, 128) : "import",
+            };
+      })
+      .filter((e): e is NonNullable<typeof e> => e !== null);
+    history = { providerRefs, units, events };
+  }
+
+  return { items, collections, sessions, trackingPreferences, history, problems, skippedRecords };
 }
 
 // ---------------------------------------------------------------------------

@@ -29,6 +29,9 @@ model User {
   plannedEntries       PlannedEntry[]
   customAchievements   CustomAchievement[]
   progressLogs         ProgressLog[]
+  providerRefs         MediaProviderRef[]
+  mediaUnits           MediaUnit[]
+  mediaEvents          MediaEvent[]
   createdAt            DateTime          @default(now())
 }
 
@@ -55,12 +58,14 @@ model UserMedia {
   formatTag         String?         // Optional subtype: comic, webtoon, light_novel, visual_novel, audiobook, documentary
   isFavorite        Boolean         @default(false)
 
-  // Progress
+  // Progress (cached projections derived from MediaEvent history on v4.0+)
   totalEpisodes   Int?
   watchedEpisodes Int?
   totalChapters   Int?
   readChapters    Int?
   hoursPlayed     Float?
+  repeatCount     Int             @default(0)
+  lastActivityAt  DateTime?
 
   // Dates & Tags
   startDate       DateTime?
@@ -78,6 +83,9 @@ model UserMedia {
   franchiseLinks  FranchiseEntry[]
   plannedEntries  PlannedEntry[]
   progressLogs    ProgressLog[]
+  providerRefs    MediaProviderRef[]
+  mediaUnits      MediaUnit[]
+  mediaEvents     MediaEvent[]
 
   @@unique([userId, mediaType, externalId])
   @@unique([id, userId])
@@ -416,4 +424,72 @@ model ProgressLog {
 
   @@index([userId, userMediaId, recordedAt])
   @@index([userId, recordedAt])
+}
+
+/// v4.0: Multiple external provider references attached to one canonical UserMedia title.
+model MediaProviderRef {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId String
+  userMedia   UserMedia @relation(fields: [userMediaId, userId], references: [id, userId], onDelete: Cascade)
+  provider    String    // "anilist" | "mal" | "kitsu" | "tvmaze" | "itunes" | "steam" | "openlibrary" | "wikipedia" | "manual"
+  externalId  String
+  url         String?
+  isPrimary   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, provider, externalId])
+  @@index([userId, userMediaId])
+}
+
+/// v4.0: Granular unit hierarchy (season/episode, volume/chapter, part, milestone, movie).
+model MediaUnit {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId     String
+  userMedia       UserMedia    @relation(fields: [userMediaId, userId], references: [id, userId], onDelete: Cascade)
+  unitKey         String       // Deterministic natural key, e.g. "anime:s1:episode:3"
+  kind            String       // "season" | "episode" | "volume" | "chapter" | "part" | "milestone" | "movie"
+  number          Int
+  parentUnitId    String?
+  parentUnit      MediaUnit?   @relation("MediaUnitHierarchy", fields: [parentUnitId], references: [id], onDelete: SetNull)
+  childUnits      MediaUnit[]  @relation("MediaUnitHierarchy")
+  name            String?
+  releaseDate     DateTime?
+  durationMinutes Int?
+  events          MediaEvent[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  deletedAt       DateTime?
+
+  @@unique([userMediaId, unitKey])
+  @@index([userId, userMediaId, kind, number])
+}
+
+/// v4.0: Append-only consumption & repeat history (rewatches, rereads, replays, per-unit ratings).
+/// Distinct from `ActivityEvent`, which audits raw timed-session heartbeat pulses.
+model MediaEvent {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userMediaId    String
+  userMedia      UserMedia  @relation(fields: [userMediaId, userId], references: [id, userId], onDelete: Cascade)
+  unitId         String?
+  unit           MediaUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  type           String     // "completed" | "progressed" | "rated" | "started" | "restarted" | "dropped" | "uncompleted" | "note"
+  cycle          Int        @default(1)
+  rating         Float?     // 0..10
+  progressValue  Float?
+  note           String?
+  occurredAt     DateTime   @default(now())
+  originDeviceId String     @default("local")
+  createdAt      DateTime   @default(now())
+  deletedAt      DateTime?
+
+  @@index([userId, userMediaId, occurredAt])
+  @@index([userId, occurredAt])
+  @@index([unitId])
 }

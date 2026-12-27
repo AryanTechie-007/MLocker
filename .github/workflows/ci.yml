@@ -113,7 +113,8 @@ jobs:
       - name: Verify exported Room schema JSON exists
         run: |
           test -f android/app/schemas/com.medialocker.app.data.db.MLockerDatabase/1.json
-          echo "Verified Room schema export: 1.json"
+          test -f android/app/schemas/com.medialocker.app.data.db.MLockerDatabase/2.json
+          echo "Verified Room schema exports: 1.json, 2.json"
 
       - name: Upload Android debug APK artifact
         uses: actions/upload-artifact@v4
@@ -195,15 +196,15 @@ jobs:
           console.log('Version:', JSON.stringify(version));
           console.log('Integrity:', JSON.stringify(integrity));
           console.log('Tables:', JSON.stringify(tables));
-          if (!version || version.user_version !== 10) {
-            console.error('Invalid version: expected 10, got', version);
+          if (!version || version.user_version !== 11) {
+            console.error('Invalid version: expected 11, got', version);
             process.exit(1);
           }
           if (!integrity || integrity.length === 0 || integrity[0].integrity_check !== 'ok') {
             console.error('Integrity check failed:', integrity);
             process.exit(1);
           }
-          const required = ['User', 'UserMedia', 'Collection', 'CollectionItem', '_prisma_migrations', 'MediaSource', 'ActivitySession', 'ActivityEvent', 'Device', 'UserSyncConfig', 'SyncPeerCursor', 'SyncChange', 'SyncState', 'SyncTombstone', 'SyncIdAlias', 'RatingHistory', 'JournalEntry', 'SmartCollection', 'CustomAchievement', 'ProgressLog'];
+          const required = ['User', 'UserMedia', 'Collection', 'CollectionItem', '_prisma_migrations', 'MediaSource', 'ActivitySession', 'ActivityEvent', 'Device', 'UserSyncConfig', 'SyncPeerCursor', 'SyncChange', 'SyncState', 'SyncTombstone', 'SyncIdAlias', 'RatingHistory', 'JournalEntry', 'SmartCollection', 'CustomAchievement', 'ProgressLog', 'MediaProviderRef', 'MediaUnit', 'MediaEvent'];
           for (const req of required) {
             if (!tables.includes(req)) {
               console.error('Missing table:', req);

@@ -20,6 +20,7 @@ import StatusBadge from "@/components/StatusBadge";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ExternalSourceManager from "@/components/ExternalSourceManager";
 import ProgressHistoryPanel from "@/components/ProgressHistoryPanel";
+import MediaHistoryPanel from "@/components/MediaHistoryPanel";
 import ActiveSessionTracker from "@/components/ActiveSessionTracker";
 import ManualSessionModal from "@/components/ManualSessionModal";
 import SessionHistory from "@/components/SessionHistory";
@@ -919,6 +920,15 @@ export default function MediaDetailPage({
           mediaStatus={item.status}
           sources={item.sources || []}
           onSessionComplete={handleActiveSessionComplete}
+        />
+
+        <MediaHistoryPanel
+          mediaId={item.id}
+          mediaType={item.mediaType}
+          onChanged={() => {
+            setHistoryRefreshTrigger((prev) => prev + 1);
+            fetchData();
+          }}
         />
 
         <ProgressHistoryPanel userMediaId={item.id} refreshKey={historyRefreshTrigger} />

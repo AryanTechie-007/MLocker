@@ -27,7 +27,8 @@ import { TrackingPreferencesSchema } from "../domain/validation";
 type Db = Pick<
   PrismaClient,
   "user" | "userMedia" | "mediaSource" | "collection" | "collectionItem" | "activitySession" | "$transaction"
->;
+> &
+  Partial<Pick<PrismaClient, "mediaProviderRef" | "mediaUnit" | "mediaEvent">>;
 
 // ---------------------------------------------------------------------------
 // Export
@@ -39,35 +40,54 @@ export async function buildExportFiles(
   appVersion: string | null,
   now: Date = new Date()
 ): Promise<{ files: Record<string, string>; manifest: ExportManifest }> {
-  const [user, mediaRows, collectionRows, sessionRows] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { trackingPreferences: true } }),
-    db.userMedia.findMany({
-      where: { userId },
-      orderBy: { createdAt: "asc" },
-      include: {
-        sources: {
-          orderBy: { createdAt: "asc" },
-          select: { id: true, name: true, url: true, sourceType: true },
+  const [user, mediaRows, collectionRows, sessionRows, providerRefRows, unitRows, eventRows] =
+    await Promise.all([
+      db.user.findUnique({ where: { id: userId }, select: { trackingPreferences: true } }),
+      db.userMedia.findMany({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          sources: {
+            orderBy: { createdAt: "asc" },
+            select: { id: true, name: true, url: true, sourceType: true },
+          },
         },
-      },
-    }),
-    db.collection.findMany({
-      where: { userId },
-      orderBy: { createdAt: "asc" },
-      include: {
-        items: {
-          // Defence in depth: only items that point at this user's own media.
-          where: { userMedia: { userId } },
-          orderBy: { order: "asc" },
-          select: { userMediaId: true, order: true },
+      }),
+      db.collection.findMany({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          items: {
+            // Defence in depth: only items that point at this user's own media.
+            where: { userMedia: { userId } },
+            orderBy: { order: "asc" },
+            select: { userMediaId: true, order: true },
+          },
         },
-      },
-    }),
-    db.activitySession.findMany({
-      where: { userId },
-      orderBy: { startedAt: "asc" },
-    }),
-  ]);
+      }),
+      db.activitySession.findMany({
+        where: { userId },
+        orderBy: { startedAt: "asc" },
+      }),
+      db.mediaProviderRef
+        ? db.mediaProviderRef.findMany({
+            where: { userId },
+            orderBy: [{ isPrimary: "desc" }, { provider: "asc" }],
+          })
+        : Promise.resolve([]),
+      db.mediaUnit
+        ? db.mediaUnit.findMany({
+            where: { userId, deletedAt: null },
+            orderBy: [{ kind: "asc" }, { number: "asc" }],
+          })
+        : Promise.resolve([]),
+      db.mediaEvent
+        ? db.mediaEvent.findMany({
+            where: { userId, deletedAt: null },
+            orderBy: { occurredAt: "asc" },
+          })
+        : Promise.resolve([]),
+    ]);
 
   const items = mediaRows.map(mediaRowToExport);
 
@@ -118,6 +138,37 @@ export async function buildExportFiles(
 
   const json = (value: unknown) => JSON.stringify(value, null, 2);
 
+  const historyDoc = {
+    providerRefs: providerRefRows.map((r) => ({
+      mediaRef: r.userMediaId,
+      provider: r.provider,
+      externalId: r.externalId,
+      url: r.url,
+      isPrimary: r.isPrimary,
+    })),
+    units: unitRows.map((u) => ({
+      ref: u.id,
+      mediaRef: u.userMediaId,
+      unitKey: u.unitKey,
+      kind: u.kind,
+      number: u.number,
+      parentUnitRef: u.parentUnitId,
+      name: u.name,
+      durationMinutes: u.durationMinutes,
+    })),
+    events: eventRows.map((e) => ({
+      mediaRef: e.userMediaId,
+      unitRef: e.unitId,
+      type: e.type,
+      cycle: e.cycle,
+      rating: e.rating,
+      progressValue: e.progressValue,
+      note: e.note,
+      occurredAt: e.occurredAt.toISOString(),
+      originDeviceId: e.originDeviceId,
+    })),
+  };
+
   return {
     manifest,
     files: {
@@ -128,6 +179,7 @@ export async function buildExportFiles(
       [ARCHIVE_FILES.collections]: json({ collections }),
       [ARCHIVE_FILES.sessions]: json({ sessions }),
       [ARCHIVE_FILES.preferences]: json({ trackingPreferences }),
+      [ARCHIVE_FILES.history]: json(historyDoc),
     },
   };
 }
@@ -374,6 +426,101 @@ export async function importUserData(
         });
         fingerprints.add(fp);
         summary.sessionsAdded += 1;
+      }
+    }
+
+    // --- v4.0 Title-Unit-Event History (optional history.json) ----------------
+    if (data.history && tx.mediaProviderRef && tx.mediaUnit && tx.mediaEvent) {
+      for (const ref of data.history.providerRefs) {
+        const mediaId = mediaIdByRef.get(ref.mediaRef);
+        if (!mediaId) continue;
+        await tx.mediaProviderRef.upsert({
+          where: {
+            userId_provider_externalId: {
+              userId,
+              provider: ref.provider,
+              externalId: ref.externalId,
+            },
+          },
+          create: {
+            userId,
+            userMediaId: mediaId,
+            provider: ref.provider,
+            externalId: ref.externalId,
+            url: ref.url,
+            isPrimary: ref.isPrimary,
+          },
+          update: {},
+        });
+      }
+
+      const unitIdByRef = new Map<string, string>();
+      for (const unit of data.history.units) {
+        const mediaId = mediaIdByRef.get(unit.mediaRef);
+        if (!mediaId) continue;
+        const created = await tx.mediaUnit.upsert({
+          where: { userMediaId_unitKey: { userMediaId: mediaId, unitKey: unit.unitKey } },
+          create: {
+            userId,
+            userMediaId: mediaId,
+            unitKey: unit.unitKey,
+            kind: unit.kind,
+            number: unit.number,
+            parentUnitId: null,
+            name: unit.name,
+            durationMinutes: unit.durationMinutes,
+          },
+          update: { deletedAt: null },
+        });
+        unitIdByRef.set(unit.ref, created.id);
+      }
+
+      for (const unit of data.history.units) {
+        if (!unit.parentUnitRef) continue;
+        const childId = unitIdByRef.get(unit.ref);
+        const parentId = unitIdByRef.get(unit.parentUnitRef);
+        if (childId && parentId) {
+          await tx.mediaUnit.update({
+            where: { id: childId },
+            data: { parentUnitId: parentId },
+          });
+        }
+      }
+
+      const targetMediaIds = [...new Set(mediaIdByRef.values())];
+      const existingEvents = targetMediaIds.length
+        ? await tx.mediaEvent.findMany({
+            where: { userId, userMediaId: { in: targetMediaIds }, deletedAt: null },
+            select: { userMediaId: true, unitId: true, type: true, cycle: true, occurredAt: true },
+          })
+        : [];
+      const seenEventKeys = new Set(
+        existingEvents.map(
+          (e) => `${e.userMediaId}|${e.unitId ?? ""}|${e.type}|${e.cycle}|${e.occurredAt.toISOString()}`
+        )
+      );
+
+      for (const ev of data.history.events) {
+        const mediaId = mediaIdByRef.get(ev.mediaRef);
+        if (!mediaId) continue;
+        const unitId = ev.unitRef ? unitIdByRef.get(ev.unitRef) ?? null : null;
+        const key = `${mediaId}|${unitId ?? ""}|${ev.type}|${ev.cycle}|${ev.occurredAt.toISOString()}`;
+        if (seenEventKeys.has(key)) continue;
+        await tx.mediaEvent.create({
+          data: {
+            userId,
+            userMediaId: mediaId,
+            unitId,
+            type: ev.type,
+            cycle: ev.cycle,
+            rating: ev.rating,
+            progressValue: ev.progressValue,
+            note: ev.note,
+            occurredAt: ev.occurredAt,
+            originDeviceId: ev.originDeviceId,
+          },
+        });
+        seenEventKeys.add(key);
       }
     }
 

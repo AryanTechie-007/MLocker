@@ -68,6 +68,7 @@ export function readImportFile(bytes: Uint8Array, fileName = ""): { format: Impo
           collections: docs[ARCHIVE_FILES.collections],
           sessions: docs[ARCHIVE_FILES.sessions],
           preferences: docs[ARCHIVE_FILES.preferences],
+          history: docs[ARCHIVE_FILES.history],
         }),
       };
     }

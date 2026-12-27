@@ -77,6 +77,8 @@ export interface UserMediaItem {
   totalChapters: number | null;
   readChapters: number | null;
   hoursPlayed: number | null;
+  repeatCount?: number;
+  lastActivityAt?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   tags?: string | null;
@@ -146,4 +148,65 @@ export interface ActivitySessionItem {
   createdAt: string;
   updatedAt: string;
   source?: MediaSourceItem | null;
+}
+
+export interface MediaProviderRefItem {
+  id: string;
+  userId: string;
+  userMediaId: string;
+  provider: string;
+  externalId: string;
+  url: string | null;
+  isPrimary: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaUnitItem {
+  id: string;
+  userId: string;
+  userMediaId: string;
+  unitKey: string;
+  kind: "season" | "episode" | "volume" | "chapter" | "part" | "milestone" | "movie";
+  number: number;
+  parentUnitId: string | null;
+  name: string | null;
+  releaseDate: string | null;
+  durationMinutes: number | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+}
+
+export interface MediaEventItem {
+  id: string;
+  userId: string;
+  userMediaId: string;
+  unitId: string | null;
+  type: "completed" | "progressed" | "rated" | "started" | "restarted" | "dropped" | "uncompleted" | "note";
+  cycle: number;
+  rating: number | null;
+  progressValue: number | null;
+  note: string | null;
+  occurredAt: string;
+  originDeviceId: string;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+export interface TitleHistoryResponse {
+  providerRefs: MediaProviderRefItem[];
+  units: MediaUnitItem[];
+  events: MediaEventItem[];
+  summary: {
+    trackableUnitCount: number;
+    completedUniqueCount: number;
+    totalCompletionEvents: number;
+    repeatCount: number;
+    latestCycle: number;
+    lastActivityAtMs: number | null;
+    completionPercent: number;
+    averageUnitRating: number | null;
+    unitRatings: Record<string, number>;
+  };
 }

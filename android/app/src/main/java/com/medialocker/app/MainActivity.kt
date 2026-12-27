@@ -58,7 +58,7 @@ private enum class BottomTab(val route: String, val label: String, val icon: Ima
     LIBRARY("library", "Library", Icons.Default.VideoLibrary),
     SEARCH("search", "Search", Icons.Default.Search),
     LISTS("collections", "Lists", Icons.Default.FolderSpecial),
-    STATS("stats", "Stats", Icons.Default.BarChart),
+    STATS("stats", "Insights", Icons.Default.BarChart),
 }
 
 class MainActivity : ComponentActivity() {
@@ -389,6 +389,9 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                 val item by viewModel.mediaByIdFlow(mediaId).collectAsState(initial = null)
                 val sources by viewModel.sourcesForMediaFlow(mediaId).collectAsState(initial = emptyList())
                 val sessions by viewModel.sessionsForMediaFlow(mediaId).collectAsState(initial = emptyList())
+                val providerRefs by viewModel.providerRefsForMediaFlow(mediaId).collectAsState(initial = emptyList())
+                val units by viewModel.unitsForMediaFlow(mediaId).collectAsState(initial = emptyList())
+                val mediaEvents by viewModel.eventsForMediaFlow(mediaId).collectAsState(initial = emptyList())
                 DetailScreen(
                     item = item,
                     sources = sources,
@@ -413,6 +416,19 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onStopSession = { sid, discard -> viewModel.stopSession(sid, discard) },
                     onLogManualSession = { mid, mins, notes, prog -> viewModel.logManualSession(mid, mins, notes, prog) },
                     onDeleteSession = { sid -> viewModel.deleteSession(sid) },
+                    providerRefs = providerRefs,
+                    units = units,
+                    mediaEvents = mediaEvents,
+                    onGenerateUnits = { kind, count, start, parentSeason, labels ->
+                        viewModel.generateBatchUnits(mediaId, kind, count, start, parentSeason, labels)
+                    },
+                    onRecordMediaEvent = { type, unitId, cycle, rating, note ->
+                        viewModel.recordMediaEvent(mediaId, type, unitId, cycle, rating, note)
+                    },
+                    onDeleteMediaEvent = { eventId -> viewModel.deleteMediaEvent(mediaId, eventId) },
+                    onStartRepeatCycle = { verb -> viewModel.startNewRepeatCycle(mediaId, verb) },
+                    onAddProviderRef = { provider, extId -> viewModel.addProviderRef(mediaId, provider, extId) },
+                    onDeleteProviderRef = { refId -> viewModel.deleteProviderRef(refId) },
                 )
             }
             composable(

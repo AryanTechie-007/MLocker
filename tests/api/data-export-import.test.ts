@@ -142,6 +142,7 @@ describe("Library export / import (.zip)", () => {
       [
         "README.txt",
         "collections.json",
+        "history.json",
         "library.csv",
         "library.json",
         "manifest.json",

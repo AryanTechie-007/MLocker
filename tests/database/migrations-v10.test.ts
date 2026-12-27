@@ -39,7 +39,7 @@ describe("Schema version 10: ProgressLog and full v1 -> v10 upgrade integrity", 
   });
 
   it("registers migration v10 with authentic SHA-256 checksum", () => {
-    expect(LATEST_SCHEMA_VERSION).toBe(10);
+    expect(LATEST_SCHEMA_VERSION).toBeGreaterThanOrEqual(10);
     const m10 = MIGRATIONS.find((m) => m.version === 10);
     expect(m10?.name).toBe("20261225000000_progress_log");
     expect(m10?.checksum).toBe(getMigrationChecksum(PROGRESS_LOG_MIGRATION_SQL));

@@ -174,4 +174,47 @@ interface MLockerDao {
 
     @Query("UPDATE sync_outbox SET pushedToLan = 0 WHERE originDeviceId IS NULL")
     suspend fun markAllOutboxUnpushed()
+
+    // --- v4.0 Title-Unit-Event (MediaProviderRef, MediaUnit, MediaEvent) ---
+    @Query("SELECT * FROM media_provider_refs WHERE userMediaId = :mediaId ORDER BY isPrimary DESC, provider ASC")
+    fun observeProviderRefsForMedia(mediaId: String): Flow<List<MediaProviderRefEntity>>
+
+    @Query("SELECT * FROM media_provider_refs WHERE userMediaId = :mediaId ORDER BY isPrimary DESC, provider ASC")
+    suspend fun getProviderRefsForMedia(mediaId: String): List<MediaProviderRefEntity>
+
+    @Query("SELECT * FROM media_provider_refs WHERE provider = :provider AND externalId = :externalId LIMIT 1")
+    suspend fun getProviderRefByKey(provider: String, externalId: String): MediaProviderRefEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertProviderRef(entity: MediaProviderRefEntity)
+
+    @Query("DELETE FROM media_provider_refs WHERE id = :id")
+    suspend fun deleteProviderRefById(id: String)
+
+    @Query("SELECT * FROM media_units WHERE userMediaId = :mediaId AND deletedAtMs IS NULL ORDER BY kind ASC, number ASC")
+    fun observeUnitsForMedia(mediaId: String): Flow<List<MediaUnitEntity>>
+
+    @Query("SELECT * FROM media_units WHERE userMediaId = :mediaId AND deletedAtMs IS NULL ORDER BY kind ASC, number ASC")
+    suspend fun getUnitsForMedia(mediaId: String): List<MediaUnitEntity>
+
+    @Query("SELECT * FROM media_units WHERE userMediaId = :mediaId AND unitKey = :unitKey LIMIT 1")
+    suspend fun getUnitByKey(mediaId: String, unitKey: String): MediaUnitEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertUnit(entity: MediaUnitEntity)
+
+    @Query("UPDATE media_units SET deletedAtMs = :deletedAtMs, updatedAtMs = :deletedAtMs WHERE id = :id")
+    suspend fun tombstoneUnitById(id: String, deletedAtMs: Long)
+
+    @Query("SELECT * FROM media_events WHERE userMediaId = :mediaId AND deletedAtMs IS NULL ORDER BY occurredAtMs DESC, createdAtMs DESC")
+    fun observeEventsForMedia(mediaId: String): Flow<List<MediaEventEntity>>
+
+    @Query("SELECT * FROM media_events WHERE userMediaId = :mediaId ORDER BY occurredAtMs ASC, createdAtMs ASC")
+    suspend fun getAllEventsForMedia(mediaId: String): List<MediaEventEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMediaEvent(entity: MediaEventEntity)
+
+    @Query("UPDATE media_events SET deletedAtMs = :deletedAtMs WHERE id = :id")
+    suspend fun tombstoneMediaEventById(id: String, deletedAtMs: Long)
 }

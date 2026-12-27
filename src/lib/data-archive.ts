@@ -29,6 +29,7 @@ const READABLE_FILES: string[] = [
   ARCHIVE_FILES.collections,
   ARCHIVE_FILES.sessions,
   ARCHIVE_FILES.preferences,
+  ARCHIVE_FILES.history,
 ];
 
 export function buildArchive(files: Record<string, string>): Uint8Array {

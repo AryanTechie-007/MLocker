@@ -25,11 +25,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.medialocker.app.core.domain.DomainValidators
+import com.medialocker.app.core.domain.MediaEventSpec
+import com.medialocker.app.core.domain.MediaHistoryEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
+import com.medialocker.app.core.domain.MediaUnitSpec
 import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.db.ActivitySessionEntity
+import com.medialocker.app.data.db.MediaEventEntity
+import com.medialocker.app.data.db.MediaProviderRefEntity
 import com.medialocker.app.data.db.MediaSourceEntity
+import com.medialocker.app.data.db.MediaUnitEntity
 import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.ui.theme.*
 import java.text.SimpleDateFormat
@@ -55,6 +61,15 @@ fun DetailScreen(
     onStopSession: (String, Boolean) -> Unit,
     onLogManualSession: (String, Int, String?, Int?) -> Unit,
     onDeleteSession: (String) -> Unit,
+    providerRefs: List<MediaProviderRefEntity> = emptyList(),
+    units: List<MediaUnitEntity> = emptyList(),
+    mediaEvents: List<MediaEventEntity> = emptyList(),
+    onGenerateUnits: (String, Int, Int, Int?, List<String>?) -> Unit = { _, _, _, _, _ -> },
+    onRecordMediaEvent: (String, String?, Int, Double?, String?) -> Unit = { _, _, _, _, _ -> },
+    onDeleteMediaEvent: (String) -> Unit = {},
+    onStartRepeatCycle: (String) -> Unit = {},
+    onAddProviderRef: (String, String) -> Unit = { _, _ -> },
+    onDeleteProviderRef: (String) -> Unit = {},
 ) {
     if (item == null) {
         Box(Modifier.fillMaxSize().background(MLockerAppearance.screenBg(MLockerColors.BgMain)), contentAlignment = Alignment.Center) {
@@ -452,6 +467,23 @@ fun DetailScreen(
                 }
             }
         }
+
+        // v4.0 Title-Unit-Event History Section
+        item {
+            MediaHistorySection(
+                item = item,
+                mediaType = mediaType,
+                providerRefs = providerRefs,
+                units = units,
+                events = mediaEvents,
+                onGenerateUnits = onGenerateUnits,
+                onRecordEvent = onRecordMediaEvent,
+                onDeleteEvent = onDeleteMediaEvent,
+                onStartRepeatCycle = onStartRepeatCycle,
+                onAddProviderRef = onAddProviderRef,
+                onDeleteProviderRef = onDeleteProviderRef,
+            )
+        }
     }
 
     if (showDeleteConfirm) {
@@ -589,6 +621,293 @@ private fun ProgressStepperRow(
             }
             FilledTonalIconButton(onClick = onIncrement) {
                 Icon(Icons.Default.Add, contentDescription = "Increase")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaHistorySection(
+    item: UserMediaEntity,
+    mediaType: MediaType,
+    providerRefs: List<MediaProviderRefEntity>,
+    units: List<MediaUnitEntity>,
+    events: List<MediaEventEntity>,
+    onGenerateUnits: (String, Int, Int, Int?, List<String>?) -> Unit,
+    onRecordEvent: (String, String?, Int, Double?, String?) -> Unit,
+    onDeleteEvent: (String) -> Unit,
+    onStartRepeatCycle: (String) -> Unit,
+    onAddProviderRef: (String, String) -> Unit,
+    onDeleteProviderRef: (String) -> Unit,
+) {
+    val unitKind = when (mediaType) {
+        MediaType.ANIME, MediaType.TV -> "episode"
+        MediaType.MANGA, MediaType.NOVEL -> "chapter"
+        MediaType.GAME -> "milestone"
+        MediaType.MOVIE -> "movie"
+    }
+    val pluralLabel = when (unitKind) {
+        "episode" -> "Episodes"
+        "chapter" -> "Chapters"
+        "milestone" -> "Milestones"
+        else -> "Viewings"
+    }
+    val repeatVerb = when (unitKind) {
+        "episode", "movie" -> "Rewatch"
+        "chapter" -> "Reread"
+        else -> "Replay"
+    }
+
+    val summary = remember(units, events, item.repeatCount) {
+        val base = MediaHistoryEngine.deriveTitleHistorySummary(
+            units = units.map {
+                MediaUnitSpec(it.id, it.userMediaId, it.kind, it.number, it.parentUnitId, it.name, it.releaseDateMs, it.durationMinutes)
+            },
+            events = events.map {
+                MediaEventSpec(it.id, it.userMediaId, it.unitId, it.type, it.cycle, it.rating, it.progressValue, it.note, it.occurredAtMs, it.originDeviceId, it.deletedAtMs)
+            },
+        )
+        val restartRepeat = events.filter { it.deletedAtMs == null && it.type == "restarted" }
+            .maxOfOrNull { (it.cycle - 1).coerceAtLeast(0) } ?: 0
+        base.copy(repeatCount = maxOf(base.repeatCount, restartRepeat, item.repeatCount))
+    }
+
+    val activeCycle = maxOf(summary.latestCycle, summary.repeatCount + 1)
+    val trackableUnits = remember(units) { units.filter { it.kind != "season" && it.kind != "volume" } }
+    val completionMap = remember(events) {
+        val map = mutableMapOf<String, Pair<Boolean, Int>>()
+        for (ev in events.sortedBy { it.occurredAtMs }) {
+            val uid = ev.unitId ?: continue
+            val prev = map[uid] ?: (false to 0)
+            if (ev.type == "completed") map[uid] = true to (prev.second + 1)
+            else if (ev.type == "uncompleted") map[uid] = false to prev.second
+        }
+        map
+    }
+
+    var seasonText by remember(item.id) { mutableStateOf("1") }
+    var countText by remember(item.id) { mutableStateOf(if (unitKind == "episode") "12" else "10") }
+    var milestoneText by remember(item.id) { mutableStateOf("") }
+    var providerText by remember(item.id) { mutableStateOf("anilist") }
+    var extIdText by remember(item.id) { mutableStateOf("") }
+    val dateFmt = remember { SimpleDateFormat("MMM d", Locale.getDefault()) }
+
+    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "$pluralLabel & History" + if (summary.repeatCount > 0) " · ×${summary.repeatCount + 1}" else "",
+                        color = MLockerColors.TextMain,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "${summary.completedUniqueCount}/${summary.trackableUnitCount} done (${summary.completionPercent}%)" +
+                            (summary.averageUnitRating?.let { " · Avg ★ $it" } ?: "") +
+                            " · Cycle $activeCycle",
+                        color = MLockerColors.TextMuted,
+                        fontSize = 11.sp,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { onStartRepeatCycle(repeatVerb) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(repeatVerb, color = MLockerColors.TextMain, fontSize = 12.sp)
+                }
+            }
+
+            when (unitKind) {
+                "milestone" -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = milestoneText,
+                            onValueChange = { milestoneText = it },
+                            placeholder = { Text("Add milestone", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = {
+                                val label = milestoneText.trim()
+                                if (label.isNotEmpty()) {
+                                    onGenerateUnits("milestone", 1, trackableUnits.size + 1, null, listOf(label))
+                                    milestoneText = ""
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        ) { Text("Add", fontSize = 12.sp) }
+                    }
+                    if (trackableUnits.isEmpty()) {
+                        TextButton(onClick = {
+                            onGenerateUnits("milestone", 4, 1, null, listOf("Main Story", "Side Quests", "DLC", "100%"))
+                        }) {
+                            Text("Add Standard Milestones", color = MLockerColors.Accent, fontSize = 12.sp)
+                        }
+                    }
+                }
+                "movie" -> {
+                    OutlinedButton(onClick = { onRecordEvent("completed", null, activeCycle, null, "Watched movie (cycle $activeCycle)") }) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Log Viewing", color = MLockerColors.TextMain, fontSize = 12.sp)
+                    }
+                }
+                else -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (unitKind == "episode") {
+                            OutlinedTextField(
+                                value = seasonText,
+                                onValueChange = { seasonText = it.filter(Char::isDigit).take(3) },
+                                label = { Text("Season", fontSize = 10.sp) },
+                                singleLine = true,
+                                modifier = Modifier.width(72.dp),
+                            )
+                        }
+                        OutlinedTextField(
+                            value = countText,
+                            onValueChange = { countText = it.filter(Char::isDigit).take(3) },
+                            label = { Text("Count", fontSize = 10.sp) },
+                            singleLine = true,
+                            modifier = Modifier.width(76.dp),
+                        )
+                        Button(
+                            onClick = {
+                                val count = (countText.toIntOrNull() ?: 1).coerceIn(1, 200)
+                                val parentSeason = if (unitKind == "episode") (seasonText.toIntOrNull() ?: 1).coerceAtLeast(1) else null
+                                onGenerateUnits(unitKind, count, 1, parentSeason, null)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        ) { Text("Add $pluralLabel", fontSize = 12.sp) }
+                    }
+                }
+            }
+
+            if (trackableUnits.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (unit in trackableUnits.take(36)) {
+                        val st = completionMap[unit.id]
+                        val done = st?.first == true
+                        val cycleHits = st?.second ?: 0
+                        val unitRating = summary.unitRatings[unit.id]
+                        Surface(
+                            onClick = { onRecordEvent(if (done) "uncompleted" else "completed", unit.id, activeCycle, null, null) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (done) MLockerColors.Accent.copy(alpha = 0.14f) else MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = false),
+                            border = BorderStroke(1.dp, if (done) MLockerColors.Accent.copy(alpha = 0.45f) else MLockerColors.BorderSubtle),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                                    Icon(
+                                        if (done) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = if (done) MLockerColors.Accent else MLockerColors.TextMuted,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(unit.name ?: "${unit.kind} ${unit.number}", color = MLockerColors.TextMain, fontSize = 12.sp)
+                                    if (cycleHits > 1) {
+                                        Text("×$cycleHits", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp)
+                                    }
+                                }
+                                Text(
+                                    unitRating?.let { "★ $it" } ?: "Tap",
+                                    color = if (unitRating != null) MLockerColors.Accent else MLockerColors.TextMuted,
+                                    fontFamily = MonoFamily,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MLockerColors.BorderSubtle)
+            Text("Provider References", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            if (providerRefs.isNotEmpty()) {
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (ref in providerRefs) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MLockerAppearance.cardColor(MLockerColors.BgMain, elevated = false),
+                            border = BorderStroke(1.dp, if (ref.isPrimary) MLockerColors.Accent else MLockerColors.BorderSubtle),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text("${ref.provider}:${ref.externalId}", color = MLockerColors.TextMain, fontFamily = MonoFamily, fontSize = 10.sp)
+                                IconButton(onClick = { onDeleteProviderRef(ref.id) }, modifier = Modifier.size(16.dp)) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove provider", tint = MLockerColors.TextMuted, modifier = Modifier.size(12.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = providerText,
+                    onValueChange = { providerText = it },
+                    label = { Text("Source", fontSize = 10.sp) },
+                    singleLine = true,
+                    modifier = Modifier.width(104.dp),
+                )
+                OutlinedTextField(
+                    value = extIdText,
+                    onValueChange = { extIdText = it },
+                    label = { Text("External ID", fontSize = 10.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = {
+                        if (providerText.isNotBlank() && extIdText.isNotBlank()) {
+                            onAddProviderRef(providerText.trim(), extIdText.trim())
+                            extIdText = ""
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                ) { Text("Link", color = MLockerColors.TextMain, fontSize = 11.sp) }
+            }
+
+            if (events.isNotEmpty()) {
+                HorizontalDivider(color = MLockerColors.BorderSubtle)
+                Text("Recent Events (${events.size})", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                for (ev in events.take(12)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "${ev.type.uppercase()} · cycle ${ev.cycle}" +
+                                (ev.rating?.let { " · ★ $it" } ?: "") +
+                                (ev.note?.let { " · $it" } ?: ""),
+                            color = MLockerColors.TextSecondary,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(dateFmt.format(Date(ev.occurredAtMs)), color = MLockerColors.TextMuted, fontFamily = MonoFamily, fontSize = 10.sp)
+                            IconButton(onClick = { onDeleteEvent(ev.id) }, modifier = Modifier.size(24.dp)) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove event", tint = MLockerColors.TextMuted, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

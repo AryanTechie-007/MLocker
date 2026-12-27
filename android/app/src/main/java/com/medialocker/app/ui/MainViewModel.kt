@@ -407,6 +407,98 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun upsertApprovedApp(link: ApprovedAppLink) = app.trackingPrefs.upsertApprovedApp(link)
     fun removeApprovedApp(packageName: String) = app.trackingPrefs.removeApprovedApp(packageName)
 
+    // --- v4.0 Title-Unit-Event History Flows & Actions ---
+    fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =
+        repository.observeProviderRefsForMedia(mediaId)
+
+    fun unitsForMediaFlow(mediaId: String): Flow<List<MediaUnitEntity>> =
+        repository.observeUnitsForMedia(mediaId)
+
+    fun eventsForMediaFlow(mediaId: String): Flow<List<MediaEventEntity>> =
+        repository.observeEventsForMedia(mediaId)
+
+    fun generateBatchUnits(
+        mediaId: String,
+        kind: String,
+        count: Int,
+        startNumber: Int = 1,
+        parentSeasonNumber: Int? = null,
+        labels: List<String>? = null,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.generateBatchUnits(
+                    mediaId = mediaId,
+                    kind = kind,
+                    count = count,
+                    startNumber = startNumber,
+                    parentSeasonNumber = parentSeasonNumber,
+                    labels = labels,
+                )
+            }.onSuccess {
+                showToast("Updated units")
+            }.onFailure {
+                showToast(it.message ?: "Failed to create units")
+            }
+        }
+    }
+
+    fun recordMediaEvent(
+        mediaId: String,
+        type: String,
+        unitId: String? = null,
+        cycle: Int = 1,
+        rating: Double? = null,
+        note: String? = null,
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                repository.recordMediaEvent(
+                    mediaId = mediaId,
+                    type = type,
+                    unitId = unitId,
+                    cycle = cycle,
+                    rating = rating,
+                    note = note,
+                )
+            }.onFailure {
+                showToast(it.message ?: "Failed to record event")
+            }
+        }
+    }
+
+    fun deleteMediaEvent(mediaId: String, eventId: String) {
+        viewModelScope.launch {
+            runCatching { repository.tombstoneMediaEvent(mediaId, eventId) }
+                .onSuccess { showToast("Event removed") }
+                .onFailure { showToast(it.message ?: "Failed to remove event") }
+        }
+    }
+
+    fun startNewRepeatCycle(mediaId: String, verb: String) {
+        viewModelScope.launch {
+            runCatching { repository.startNewRepeatCycle(mediaId, "Started $verb") }
+                .onSuccess { cycle ->
+                    if (cycle != null) showToast("$verb cycle $cycle started — history preserved")
+                }
+                .onFailure { showToast(it.message ?: "Failed to start repeat cycle") }
+        }
+    }
+
+    fun addProviderRef(mediaId: String, provider: String, externalId: String) {
+        viewModelScope.launch {
+            runCatching { repository.addProviderRef(mediaId, provider, externalId) }
+                .onSuccess { showToast("Provider reference linked") }
+                .onFailure { showToast(it.message ?: "Failed to link provider") }
+        }
+    }
+
+    fun deleteProviderRef(refId: String) {
+        viewModelScope.launch {
+            runCatching { repository.deleteProviderRef(refId) }
+        }
+    }
+
     fun clearTasteComparison() {
         _tasteComparison.value = null
     }

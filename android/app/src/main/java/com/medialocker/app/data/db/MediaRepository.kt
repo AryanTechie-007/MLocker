@@ -1212,4 +1212,247 @@ class MediaRepository(
         dao.deleteTombstone(SyncEntity.ACTIVITY_SESSION.wire, targetId)
         return ApplyOutcome.APPLIED
     }
+
+    // -----------------------------------------------------------------------
+    // v4.0 Title-Unit-Event History (MediaProviderRef, MediaUnit, MediaEvent)
+    // -----------------------------------------------------------------------
+
+    fun observeProviderRefsForMedia(mediaId: String): Flow<List<MediaProviderRefEntity>> =
+        dao.observeProviderRefsForMedia(mediaId)
+
+    fun observeUnitsForMedia(mediaId: String): Flow<List<MediaUnitEntity>> =
+        dao.observeUnitsForMedia(mediaId)
+
+    fun observeEventsForMedia(mediaId: String): Flow<List<MediaEventEntity>> =
+        dao.observeEventsForMedia(mediaId)
+
+    suspend fun recomputeTitleCounters(mediaId: String): TitleHistorySummary? {
+        val media = dao.getMediaById(mediaId) ?: return null
+        val units = dao.getUnitsForMedia(mediaId).map {
+            MediaUnitSpec(
+                id = it.id,
+                titleId = it.userMediaId,
+                kind = it.kind,
+                number = it.number,
+                parentUnitId = it.parentUnitId,
+                name = it.name,
+                releaseDateMs = it.releaseDateMs,
+                durationMinutes = it.durationMinutes,
+            )
+        }
+        val events = dao.getAllEventsForMedia(mediaId).map {
+            MediaEventSpec(
+                id = it.id,
+                titleId = it.userMediaId,
+                unitId = it.unitId,
+                type = it.type,
+                cycle = it.cycle,
+                rating = it.rating,
+                progressValue = it.progressValue,
+                note = it.note,
+                occurredAtMs = it.occurredAtMs,
+                originDeviceId = it.originDeviceId,
+                deletedAtMs = it.deletedAtMs,
+            )
+        }
+        val summary = MediaHistoryEngine.deriveTitleHistorySummary(units, events)
+        val projected = MediaHistoryEngine.deriveProgressCounters(media.mediaType, units, events)
+        val maxRestartRepeat = events
+            .filter { it.deletedAtMs == null && it.type == "restarted" }
+            .maxOfOrNull { (it.cycle - 1).coerceAtLeast(0) } ?: 0
+        val effectiveRepeat = max(summary.repeatCount, maxRestartRepeat)
+        val hasTrackableUnits = summary.trackableUnitCount > 0
+
+        dao.upsertMedia(
+            media.copy(
+                watchedEpisodes = if (hasTrackableUnits && projected.watchedEpisodes != null) {
+                    projected.watchedEpisodes
+                } else {
+                    media.watchedEpisodes
+                },
+                totalEpisodes = if (hasTrackableUnits && projected.totalEpisodes != null) {
+                    max(media.totalEpisodes ?: 0, projected.totalEpisodes)
+                } else {
+                    media.totalEpisodes
+                },
+                readChapters = if (hasTrackableUnits && projected.readChapters != null) {
+                    projected.readChapters
+                } else {
+                    media.readChapters
+                },
+                totalChapters = if (hasTrackableUnits && projected.totalChapters != null) {
+                    max(media.totalChapters ?: 0, projected.totalChapters)
+                } else {
+                    media.totalChapters
+                },
+                repeatCount = effectiveRepeat,
+                lastActivityAtMs = summary.lastActivityAtMs ?: media.lastActivityAtMs,
+            )
+        )
+        return summary.copy(repeatCount = effectiveRepeat)
+    }
+
+    suspend fun generateBatchUnits(
+        mediaId: String,
+        kind: String,
+        count: Int,
+        startNumber: Int = 1,
+        parentSeasonNumber: Int? = null,
+        namePrefix: String? = null,
+        labels: List<String>? = null,
+    ) {
+        val media = dao.getMediaById(mediaId) ?: return
+        val safeCount = count.coerceIn(1, 200)
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            val parentId = if (parentSeasonNumber != null && (kind == "episode" || kind == "chapter")) {
+                val parentKind = if (kind == "episode") "season" else "volume"
+                val parentKey = MediaHistoryEngine.makeDefaultUnitKey(media.mediaType, parentKind, parentSeasonNumber)
+                val existingParent = dao.getUnitByKey(mediaId, parentKey)
+                val p = existingParent?.copy(deletedAtMs = null, updatedAtMs = now)
+                    ?: MediaUnitEntity(
+                        id = DomainValidators.newId("unit"),
+                        userMediaId = mediaId,
+                        unitKey = parentKey,
+                        kind = parentKind,
+                        number = parentSeasonNumber,
+                        name = if (parentKind == "season") "Season $parentSeasonNumber" else "Volume $parentSeasonNumber",
+                        createdAtMs = now,
+                        updatedAtMs = now,
+                    )
+                dao.upsertUnit(p)
+                p.id
+            } else {
+                null
+            }
+
+            for (i in 0 until safeCount) {
+                val num = startNumber + i
+                val unitKey = MediaHistoryEngine.makeDefaultUnitKey(media.mediaType, kind, num, parentSeasonNumber)
+                val label = labels?.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() }
+                val defaultName = label ?: if (!namePrefix.isNullOrBlank()) {
+                    "${namePrefix.trim()} $num"
+                } else {
+                    when (kind) {
+                        "episode" -> "Episode $num"
+                        "chapter" -> "Chapter $num"
+                        "volume" -> "Volume $num"
+                        "season" -> "Season $num"
+                        "milestone" -> "Milestone $num"
+                        "part" -> "Part $num"
+                        else -> "Feature"
+                    }
+                }
+                val existing = dao.getUnitByKey(mediaId, unitKey)
+                val unit = existing?.copy(
+                    deletedAtMs = null,
+                    name = label ?: existing.name ?: defaultName,
+                    parentUnitId = parentId ?: existing.parentUnitId,
+                    updatedAtMs = now,
+                ) ?: MediaUnitEntity(
+                    id = DomainValidators.newId("unit"),
+                    userMediaId = mediaId,
+                    unitKey = unitKey,
+                    kind = kind,
+                    number = num,
+                    parentUnitId = parentId,
+                    name = defaultName,
+                    createdAtMs = now,
+                    updatedAtMs = now,
+                )
+                dao.upsertUnit(unit)
+            }
+            recomputeTitleCounters(mediaId)
+        }
+    }
+
+    suspend fun recordMediaEvent(
+        mediaId: String,
+        type: String,
+        unitId: String? = null,
+        cycle: Int = 1,
+        rating: Double? = null,
+        progressValue: Double? = null,
+        note: String? = null,
+    ): MediaEventEntity? {
+        dao.getMediaById(mediaId) ?: return null
+        val now = System.currentTimeMillis()
+        val entity = MediaEventEntity(
+            id = DomainValidators.newId("mev"),
+            userMediaId = mediaId,
+            unitId = unitId,
+            type = type,
+            cycle = cycle.coerceAtLeast(1),
+            rating = rating?.coerceIn(0.0, 10.0),
+            progressValue = progressValue,
+            note = note?.trim()?.takeIf { it.isNotEmpty() },
+            occurredAtMs = now,
+            originDeviceId = "android",
+            createdAtMs = now,
+        )
+        db.withTransaction {
+            dao.upsertMediaEvent(entity)
+            recomputeTitleCounters(mediaId)
+        }
+        return entity
+    }
+
+    suspend fun tombstoneMediaEvent(mediaId: String, eventId: String) {
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            dao.tombstoneMediaEventById(eventId, now)
+            recomputeTitleCounters(mediaId)
+        }
+    }
+
+    suspend fun startNewRepeatCycle(mediaId: String, note: String? = null): Int? {
+        val media = dao.getMediaById(mediaId) ?: return null
+        val summary = recomputeTitleCounters(mediaId) ?: return null
+        val nextCycle = max(summary.latestCycle, max(summary.repeatCount, media.repeatCount) + 1) + 1
+        recordMediaEvent(
+            mediaId = mediaId,
+            type = "restarted",
+            cycle = nextCycle,
+            note = note?.trim()?.takeIf { it.isNotEmpty() } ?: "Started cycle $nextCycle",
+        )
+        return nextCycle
+    }
+
+    suspend fun addProviderRef(
+        mediaId: String,
+        provider: String,
+        externalId: String,
+        url: String? = null,
+        isPrimary: Boolean = false,
+    ) {
+        dao.getMediaById(mediaId) ?: return
+        val cleanProvider = provider.trim().lowercase()
+        val cleanExtId = externalId.trim()
+        if (cleanProvider.isEmpty() || cleanExtId.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val safeUrl = url?.trim()?.takeIf { DomainValidators.isValidSourceUrl(it) }
+        db.withTransaction {
+            val existing = dao.getProviderRefByKey(cleanProvider, cleanExtId)
+            val entity = existing?.copy(
+                userMediaId = mediaId,
+                url = safeUrl ?: existing.url,
+                isPrimary = isPrimary || existing.isPrimary,
+                updatedAtMs = now,
+            ) ?: MediaProviderRefEntity(
+                id = DomainValidators.newId("pref"),
+                userMediaId = mediaId,
+                provider = cleanProvider,
+                externalId = cleanExtId,
+                url = safeUrl,
+                isPrimary = isPrimary,
+                createdAtMs = now,
+                updatedAtMs = now,
+            )
+            dao.upsertProviderRef(entity)
+        }
+    }
+
+    suspend fun deleteProviderRef(refId: String) {
+        dao.deleteProviderRefById(refId)
+    }
 }

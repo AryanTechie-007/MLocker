@@ -276,6 +276,9 @@ const USERNAME_MIGRATION_CHECKSUM = getMigrationChecksum(USERNAME_MIGRATION_SQL)
 const PROGRESS_LOG_MIGRATION_SQL = resolveMigrationSql("20261225000000_progress_log");
 const PROGRESS_LOG_MIGRATION_CHECKSUM = getMigrationChecksum(PROGRESS_LOG_MIGRATION_SQL);
 
+const MEDIA_HISTORY_V4_MIGRATION_SQL = resolveMigrationSql("20261227000000_media_history_v4");
+const MEDIA_HISTORY_V4_MIGRATION_CHECKSUM = getMigrationChecksum(MEDIA_HISTORY_V4_MIGRATION_SQL);
+
 /**
  * Ordered registry of migrations.
  */
@@ -340,6 +343,12 @@ const MIGRATIONS = [
     sql: PROGRESS_LOG_MIGRATION_SQL,
     checksum: PROGRESS_LOG_MIGRATION_CHECKSUM,
   },
+  {
+    version: 11,
+    name: "20261227000000_media_history_v4",
+    sql: MEDIA_HISTORY_V4_MIGRATION_SQL,
+    checksum: MEDIA_HISTORY_V4_MIGRATION_CHECKSUM,
+  },
 ];
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -367,6 +376,8 @@ module.exports = {
   USERNAME_MIGRATION_CHECKSUM,
   PROGRESS_LOG_MIGRATION_SQL,
   PROGRESS_LOG_MIGRATION_CHECKSUM,
+  MEDIA_HISTORY_V4_MIGRATION_SQL,
+  MEDIA_HISTORY_V4_MIGRATION_CHECKSUM,
   resolveMigrationSql,
   getMigrationChecksum,
 };

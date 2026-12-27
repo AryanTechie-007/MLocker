@@ -194,6 +194,18 @@ export default function MediaCard({
                   ★ {item.rating}
                 </span>
               )}
+              {(item.repeatCount ?? 0) > 0 && (
+                <span
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: "0.64rem",
+                    color: "var(--accent)",
+                    fontWeight: 600,
+                  }}
+                >
+                  ×{(item.repeatCount ?? 0) + 1}
+                </span>
+              )}
             </div>
           </>
         ) : (

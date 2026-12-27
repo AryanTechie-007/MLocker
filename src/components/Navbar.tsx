@@ -105,17 +105,19 @@ export default function Navbar() {
 
   const navItems = [
     { name: "Dashboard", shortName: "Home", href: "/", icon: LayoutDashboard },
-    { name: "My Library", shortName: "Library", href: "/library", icon: Library },
-    { name: "Search & Add", shortName: "Search", href: "/search", icon: Search },
+    { name: "Library", shortName: "Library", href: "/library", icon: Library },
+    { name: "What Next?", shortName: "Next", href: "/discover", icon: Compass },
     { name: "Collections", shortName: "Lists", href: "/collections", icon: FolderHeart },
-    { name: "Analytics & Stats", shortName: "Stats", href: "/stats", icon: BarChart3 },
+    { name: "Activity", shortName: "Activity", href: "/timeline", icon: Clock },
+    { name: "Insights", shortName: "Insights", href: "/stats", icon: BarChart3 },
   ];
 
-  const exploreItems = [
-    { name: "Discover", href: "/discover", icon: Compass },
-    { name: "Taste Profile", href: "/taste", icon: Sparkles },
+  const mobileNavItems = navItems.slice(0, 5);
+
+  const quickItems = [
+    { name: "Search & Add", href: "/search", icon: Search },
     { name: "Backlog", href: "/backlog", icon: ListChecks },
-    { name: "Timeline", href: "/timeline", icon: Clock },
+    { name: "Taste Profile", href: "/taste", icon: Sparkles },
     { name: "Settings", href: "/settings", icon: Settings },
   ];
 
@@ -203,10 +205,10 @@ export default function Navbar() {
           })}
           {!collapsed && (
             <div style={{ fontSize: "0.66rem", fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)", padding: "12px 10px 4px" }}>
-              Explore · Ctrl+K
+              Workspace · Ctrl+K
             </div>
           )}
-          {exploreItems.map((item) => {
+          {quickItems.map((item) => {
             const Icon = item.icon;
             const active = isNavItemActive(item.href);
             return (
@@ -330,7 +332,7 @@ export default function Navbar() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        {navItems.map((item) => {
+        {mobileNavItems.map((item) => {
           const Icon = item.icon;
           const active = isNavItemActive(item.href);
           return (
