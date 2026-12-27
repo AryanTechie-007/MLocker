@@ -1,0 +1,69 @@
+{
+  "nowMs": 1798372800000,
+  "items": [
+    {
+      "id": "sc-1",
+      "title": "Attack on Titan",
+      "mediaType": "anime",
+      "status": "completed",
+      "year": 2013,
+      "rating": 9.5,
+      "isFavorite": true,
+      "genres": ["Action", "Drama"],
+      "tags": ["rewatch"],
+      "repeatCount": 2,
+      "hasProviderRef": true,
+      "lastActivityAtMs": 1798286400000
+    },
+    {
+      "id": "sc-2",
+      "title": "Forgotten RPG",
+      "mediaType": "game",
+      "status": "on_hold",
+      "year": 2019,
+      "rating": 8.0,
+      "isFavorite": false,
+      "genres": ["RPG", "Fantasy"],
+      "tags": [],
+      "repeatCount": 0,
+      "hasProviderRef": false,
+      "lastActivityAtMs": 1789732800000
+    },
+    {
+      "id": "sc-3",
+      "title": "Dune",
+      "mediaType": "movie",
+      "status": "completed",
+      "year": 2021,
+      "rating": 9.0,
+      "isFavorite": true,
+      "genres": ["Science Fiction", "Adventure"],
+      "tags": [],
+      "repeatCount": 1,
+      "hasProviderRef": true,
+      "lastActivityAtMs": 1798000000000
+    }
+  ],
+  "cases": [
+    {
+      "name": "AND rule: rewatched + hasProviderRef",
+      "filter": { "logicMode": "all", "minRepeatCount": 1, "hasProviderRef": true },
+      "expectedIds": ["sc-1", "sc-3"]
+    },
+    {
+      "name": "OR rule: game OR minRepeatCount 2",
+      "filter": { "logicMode": "any", "mediaTypes": ["game"], "minRepeatCount": 2 },
+      "expectedIds": ["sc-1", "sc-2"]
+    },
+    {
+      "name": "AND rule: inactive >= 60 days",
+      "filter": { "logicMode": "all", "inactiveDaysMin": 60 },
+      "expectedIds": ["sc-2"]
+    },
+    {
+      "name": "AND rule: anime + minRating 9 + favoriteOnly",
+      "filter": { "logicMode": "all", "mediaTypes": ["anime"], "minRating": 9, "favoriteOnly": true },
+      "expectedIds": ["sc-1"]
+    }
+  ]
+}

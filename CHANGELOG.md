@@ -2,6 +2,10 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.4.0] — 2026-12-27 — *Advanced Smart Collections*
+- **AND / OR Rule Engine (TS + Kotlin):** Upgraded `src/lib/domain/smart-collections.ts` and added `SmartCollectionsEngine.kt` (`shared/fixtures/smart-collections-v54.json` verified identically in Vitest & JUnit) supporting `logicMode: "all" | "any"`, `minRepeatCount`, `hasProviderRef`, and `inactiveDaysMin` alongside existing category/status/genre/rating/year/favorite rules.
+- **Desktop/Web & Android Rule Builder:** Enriched `GET /api/smart-collections` with `repeatCount`, `hasProviderRef`, and `lastActivityAt`, upgraded `SmartCollectionsPanel` with live match preview + AND/OR toggle, and added a matching **Smart** tab in Android `CollectionsScreen` persisted in `TrackingPrefsStore`. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.3.0] — 2026-12-27 — *Franchise Intelligence & Relationship Mapping*
 - **Franchise Domain Engine (TS + Kotlin):** Added `src/lib/domain/franchise-engine.ts` and `FranchiseEngine.kt` (`shared/fixtures/franchise-v53.json` verified identically in Vitest & JUnit) supporting `main`/`prequel`/`sequel`/`spinoff`/`adaptation`/`side_story` relationships, `recommended`/`chronological`/`release` sorting, canon completion %, and next unfinished entry lookup.
 - **Tenant-Isolated `/api/franchises` & `/api/franchises/[id]`:** Reuses existing Prisma `Franchise` + `FranchiseEntry` tables with zero DB migration, strict `401` auth, Zod payload validation, and `userMediaId` ownership verification (`404` on cross-user IDOR attempts).

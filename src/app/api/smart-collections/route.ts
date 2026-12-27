@@ -21,13 +21,34 @@ export async function GET() {
     const userId = await getUserId();
     if (!userId) return unauthorizedResponse();
 
-    const [saved, items] = await Promise.all([
+    const [saved, items, metaRows, refCounts] = await Promise.all([
       prisma.smartCollection.findMany({
         where: { userId },
         orderBy: { updatedAt: "desc" },
       }),
       loadUserMediaForDomain(userId),
+      prisma.userMedia.findMany({
+        where: { userId },
+        select: { id: true, repeatCount: true, lastActivityAt: true, updatedAt: true },
+      }),
+      prisma.mediaProviderRef.groupBy({
+        by: ["userMediaId"],
+        where: { userId },
+        _count: { _all: true },
+      }),
     ]);
+
+    const metaMap = new Map(metaRows.map((r) => [r.id, r]));
+    const refSet = new Set(refCounts.filter((r) => r._count._all > 0).map((r) => r.userMediaId));
+    const enrichedItems = items.map((item) => {
+      const m = metaMap.get(item.id);
+      return {
+        ...item,
+        repeatCount: m?.repeatCount ?? 0,
+        hasProviderRef: refSet.has(item.id),
+        lastActivityAtMs: (m?.lastActivityAt ?? m?.updatedAt)?.getTime() ?? null,
+      };
+    });
 
     const collections = saved.map((sc) => {
       let filters = {};
@@ -36,7 +57,7 @@ export async function GET() {
       } catch {
         filters = {};
       }
-      const matches = applySmartFilter(items, filters);
+      const matches = applySmartFilter(enrichedItems, filters);
       return {
         id: sc.id,
         name: sc.name,

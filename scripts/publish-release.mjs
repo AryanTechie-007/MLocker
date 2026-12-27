@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Franchise Intelligence & Relationship Mapping`;
+const releaseTitle = `Media Locker ${tagName} — Advanced Smart Collections`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,9 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.3.0 (Franchise Intelligence & Relationship Mapping):",
-  "- **Franchise Relationship Engine (TS + Kotlin):** Maps `main`, `prequel`, `sequel`, `spinoff`, `adaptation`, and `side_story` entries with `recommended`/`chronological`/`release` ordering, canon completion %, and next unfinished entry (`shared/fixtures/franchise-v53.json`).",
-  "- **Tenant-Isolated APIs:** Added `/api/franchises` and `/api/franchises/[id]` reusing existing Prisma `Franchise` + `FranchiseEntry` tables with `userId` ownership verification (`404` on cross-user IDOR attempts).",
-  "- **Desktop & Android UI:** `FranchisesPanel` on `/collections` and a dedicated **Franchises** tab in Android `CollectionsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.4.0 (Advanced Smart Collections):",
+  "- **AND / OR Rule Engine (TS + Kotlin):** Extended `src/lib/domain/smart-collections.ts` and added `SmartCollectionsEngine.kt` (`shared/fixtures/smart-collections-v54.json`) supporting `logicMode: \"all\" | \"any\"`, `minRepeatCount`, `hasProviderRef`, and `inactiveDaysMin`.",
+  "- **Live Rule Builder UI:** Enriched `GET /api/smart-collections` counts, upgraded Desktop `SmartCollectionsPanel` with live match preview, and added a matching **Smart** tab in Android `CollectionsScreen`. Zero DB migration — stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

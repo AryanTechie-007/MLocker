@@ -12,6 +12,7 @@ import com.medialocker.app.core.domain.RecommendationFeedbackEntry
 import com.medialocker.app.core.domain.ReleaseAlerts
 import com.medialocker.app.core.domain.SavedFranchise
 import com.medialocker.app.core.domain.SavedFranchiseEntry
+import com.medialocker.app.core.domain.SavedSmartCollectionRule
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +96,7 @@ data class TrackingSettingsState(
     val quietHours: QuietHoursConfig = QuietHoursConfig(),
     val onboardingDismissed: Boolean = false,
     val franchises: List<SavedFranchise> = emptyList(),
+    val smartRules: List<SavedSmartCollectionRule> = emptyList(),
 )
 
 /**
@@ -164,6 +166,10 @@ class TrackingPrefsStore(private val context: Context) {
         val franchises = if (!franchisesJson.isNullOrBlank()) {
             runCatching { json.decodeFromString<List<SavedFranchise>>(franchisesJson) }.getOrDefault(emptyList())
         } else emptyList()
+        val smartJson = prefs.getString(KEY_SMART_RULES, null)
+        val smartRules = if (!smartJson.isNullOrBlank()) {
+            runCatching { json.decodeFromString<List<SavedSmartCollectionRule>>(smartJson) }.getOrDefault(emptyList())
+        } else emptyList()
         return TrackingSettingsState(
             readerIdleCutoffSeconds = cutoff,
             keepScreenOnInReader = keepScreenOn,
@@ -179,6 +185,7 @@ class TrackingPrefsStore(private val context: Context) {
             quietHours = quietHours,
             onboardingDismissed = prefs.getBoolean(KEY_ONBOARDING_DISMISSED, false),
             franchises = franchises,
+            smartRules = smartRules,
         )
     }
 
@@ -480,6 +487,20 @@ class TrackingPrefsStore(private val context: Context) {
         _state.value = _state.value.copy(franchises = list)
     }
 
+    fun addSmartRule(rule: SavedSmartCollectionRule) {
+        val clean = rule.name.trim().take(120)
+        if (clean.isEmpty()) return
+        val next = _state.value.smartRules + rule.copy(id = UUID.randomUUID().toString(), name = clean)
+        prefs.edit().putString(KEY_SMART_RULES, json.encodeToString(next)).apply()
+        _state.value = _state.value.copy(smartRules = next)
+    }
+
+    fun deleteSmartRule(id: String) {
+        val next = _state.value.smartRules.filterNot { it.id == id }
+        prefs.edit().putString(KEY_SMART_RULES, json.encodeToString(next)).apply()
+        _state.value = _state.value.copy(smartRules = next)
+    }
+
     private fun saveReleaseAlerts(list: List<LocalReleaseAlert>) {
         prefs.edit().putString(KEY_RELEASE_ALERTS, json.encodeToString(list)).apply()
         _state.value = _state.value.copy(releaseAlerts = list)
@@ -500,6 +521,7 @@ class TrackingPrefsStore(private val context: Context) {
         private const val KEY_QUIET_HOURS = "quiet_hours"
         private const val KEY_ONBOARDING_DISMISSED = "onboarding_dismissed"
         private const val KEY_FRANCHISES = "franchises_v53"
+        private const val KEY_SMART_RULES = "smart_rules_v54"
         private val VALID_THEME_IDS = setOf(
             "midnight-amber",
             "obsidian-blue",

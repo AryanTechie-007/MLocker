@@ -550,6 +550,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showToast("Added franchise entry")
     }
 
+    fun addSmartRule(rule: com.medialocker.app.core.domain.SavedSmartCollectionRule) {
+        app.trackingPrefs.addSmartRule(rule)
+        showToast("Smart rule saved")
+    }
+
+    fun deleteSmartRule(id: String) {
+        app.trackingPrefs.deleteSmartRule(id)
+        showToast("Smart rule removed")
+    }
+
     // --- v4.0 Title-Unit-Event History Flows & Actions ---
     fun providerRefsForMediaFlow(mediaId: String): Flow<List<MediaProviderRefEntity>> =
         repository.observeProviderRefsForMedia(mediaId)

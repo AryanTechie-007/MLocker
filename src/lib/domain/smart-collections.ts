@@ -7,6 +7,7 @@ import { estimateItemHours, type DiscoveryItem } from "./discovery";
  */
 
 export const SmartFilterSchema = z.object({
+  logicMode: z.enum(["all", "any"]).optional(),
   mediaTypes: z.array(z.string()).optional(),
   statuses: z.array(z.string()).optional(),
   genres: z.array(z.string()).optional(),
@@ -16,8 +17,11 @@ export const SmartFilterSchema = z.object({
   maxYear: z.number().int().min(1800).max(2200).nullable().optional(),
   minRating: z.number().min(0).max(10).nullable().optional(),
   maxRating: z.number().min(0).max(10).nullable().optional(),
+  minRepeatCount: z.number().int().min(0).max(1000).nullable().optional(),
   maxEpisodes: z.number().int().min(0).max(10000).nullable().optional(),
   maxHours: z.number().min(0).max(1000).nullable().optional(),
+  hasProviderRef: z.boolean().nullable().optional(),
+  inactiveDaysMin: z.number().int().min(1).max(3650).nullable().optional(),
   favoriteOnly: z.boolean().optional(),
   textQuery: z.string().max(200).optional(),
 });
@@ -27,9 +31,19 @@ export type SmartFilter = z.infer<typeof SmartFilterSchema>;
 export interface FilterableMediaItem extends DiscoveryItem {
   review?: string | null;
   formatTag?: string | null;
+  repeatCount?: number;
+  hasProviderRef?: boolean;
+  lastActivityAtMs?: number | null;
 }
 
-export function applySmartFilter(items: FilterableMediaItem[], filter: SmartFilter): FilterableMediaItem[] {
+const MS_PER_DAY = 86_400_000;
+
+export function applySmartFilter(
+  items: FilterableMediaItem[],
+  filter: SmartFilter,
+  nowMs: number = Date.now()
+): FilterableMediaItem[] {
+  const mode = filter.logicMode === "any" ? "any" : "all";
   const types = filter.mediaTypes?.length ? new Set(filter.mediaTypes) : null;
   const statuses = filter.statuses?.length ? new Set(filter.statuses) : null;
   const genres = filter.genres?.length ? filter.genres.map((g) => g.toLowerCase()) : null;
@@ -38,30 +52,43 @@ export function applySmartFilter(items: FilterableMediaItem[], filter: SmartFilt
   const needle = filter.textQuery?.trim().toLowerCase() ?? "";
 
   return items.filter((item) => {
-    if (types && !types.has(item.mediaType)) return false;
-    if (statuses && !statuses.has(item.status)) return false;
-    if (filter.favoriteOnly && !item.isFavorite) return false;
-    if (formats && (!item.formatTag || !formats.has(item.formatTag))) return false;
-    if (filter.minYear != null && (item.year === null || item.year < filter.minYear)) return false;
-    if (filter.maxYear != null && (item.year === null || item.year > filter.maxYear)) return false;
-    if (filter.minRating != null && (item.rating === null || item.rating < filter.minRating)) return false;
-    if (filter.maxRating != null && (item.rating === null || item.rating > filter.maxRating)) return false;
-    if (filter.maxEpisodes != null && (item.totalEpisodes === null || item.totalEpisodes > filter.maxEpisodes)) return false;
-    if (filter.maxHours != null && estimateItemHours(item) > filter.maxHours) return false;
+    const checks: boolean[] = [];
+
+    if (types) checks.push(types.has(item.mediaType));
+    if (statuses) checks.push(statuses.has(item.status));
+    if (filter.favoriteOnly) checks.push(Boolean(item.isFavorite));
+    if (formats) checks.push(Boolean(item.formatTag && formats.has(item.formatTag)));
+    if (filter.minYear != null) checks.push(item.year !== null && item.year >= filter.minYear);
+    if (filter.maxYear != null) checks.push(item.year !== null && item.year <= filter.maxYear);
+    if (filter.minRating != null) checks.push(item.rating !== null && item.rating >= filter.minRating);
+    if (filter.maxRating != null) checks.push(item.rating !== null && item.rating <= filter.maxRating);
+    if (filter.minRepeatCount != null) checks.push((item.repeatCount ?? 0) >= filter.minRepeatCount);
+    if (filter.maxEpisodes != null) checks.push(item.totalEpisodes !== null && item.totalEpisodes <= filter.maxEpisodes);
+    if (filter.maxHours != null) checks.push(estimateItemHours(item) <= filter.maxHours);
+    if (filter.hasProviderRef != null) checks.push(Boolean(item.hasProviderRef) === filter.hasProviderRef);
+    if (filter.inactiveDaysMin != null) {
+      const refMs =
+        item.lastActivityAtMs ??
+        (item.updatedAt instanceof Date ? item.updatedAt.getTime() : Date.parse(String(item.updatedAt)));
+      const daysIdle = Number.isFinite(refMs) ? (nowMs - refMs) / MS_PER_DAY : 0;
+      checks.push(daysIdle >= filter.inactiveDaysMin);
+    }
 
     if (genres) {
       const lowerGenres = item.genres.map((g) => g.toLowerCase());
-      if (!genres.some((g) => lowerGenres.some((ig) => ig.includes(g)))) return false;
+      checks.push(genres.some((g) => lowerGenres.some((ig) => ig.includes(g))));
     }
     if (tags) {
       const lowerTags = item.tags.map((t) => t.toLowerCase());
-      if (!tags.some((t) => lowerTags.some((it) => it.includes(t)))) return false;
+      checks.push(tags.some((t) => lowerTags.some((it) => it.includes(t))));
     }
     if (needle) {
       const hay = `${item.title} ${item.overview ?? ""} ${item.review ?? ""} ${item.tags.join(" ")} ${item.genres.join(" ")}`.toLowerCase();
-      if (!hay.includes(needle) && !fuzzyIncludes(item.title.toLowerCase(), needle)) return false;
+      checks.push(hay.includes(needle) || fuzzyIncludes(item.title.toLowerCase(), needle));
     }
-    return true;
+
+    if (checks.length === 0) return true;
+    return mode === "any" ? checks.some(Boolean) : checks.every(Boolean);
   });
 }
 

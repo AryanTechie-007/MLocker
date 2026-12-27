@@ -21,10 +21,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.medialocker.app.core.domain.EcosystemEngine
 import com.medialocker.app.core.domain.FranchiseEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.SavedFranchise
+import com.medialocker.app.core.domain.SavedSmartCollectionRule
+import com.medialocker.app.core.domain.SmartCollectionsEngine
+import com.medialocker.app.core.domain.SmartFilterableItem
 import com.medialocker.app.data.db.CollectionEntity
 import com.medialocker.app.data.db.CollectionItemEntity
 import com.medialocker.app.data.db.UserMediaEntity
@@ -240,13 +244,17 @@ fun CollectionsScreen(
     onAddFranchise: (String) -> Unit = {},
     onDeleteFranchise: (String) -> Unit = {},
     onAddFranchiseEntry: (String, String, String) -> Unit = { _, _, _ -> },
+    smartRules: List<SavedSmartCollectionRule> = emptyList(),
+    onAddSmartRule: (SavedSmartCollectionRule) -> Unit = {},
+    onDeleteSmartRule: (String) -> Unit = {},
 ) {
     var selectedCollectionId by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showAddItemDialog by remember { mutableStateOf(false) }
-    var showFranchises by remember { mutableStateOf(false) }
+    var collectionsSection by remember { mutableIntStateOf(0) } // 0=Collections, 1=Franchises, 2=Smart Rules
     var newFranchiseName by remember { mutableStateOf("") }
     var orderMode by remember { mutableStateOf("recommended") }
+    val showFranchises = collectionsSection == 1
 
     val mediaById = remember(allMedia) { allMedia.associateBy { it.id } }
     val activeCollection = collections.firstOrNull { it.id == selectedCollectionId } ?: collections.firstOrNull()
@@ -267,19 +275,24 @@ fun CollectionsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     FilterChip(
-                        selected = !showFranchises,
-                        onClick = { showFranchises = false },
-                        label = { Text("Collections (${collections.size})", fontSize = 12.sp) },
+                        selected = collectionsSection == 0,
+                        onClick = { collectionsSection = 0 },
+                        label = { Text("Lists (${collections.size})", fontSize = 11.sp) },
                     )
                     FilterChip(
-                        selected = showFranchises,
-                        onClick = { showFranchises = true },
-                        label = { Text("Franchises (${franchises.size})", fontSize = 12.sp) },
+                        selected = collectionsSection == 1,
+                        onClick = { collectionsSection = 1 },
+                        label = { Text("Franchises (${franchises.size})", fontSize = 11.sp) },
+                    )
+                    FilterChip(
+                        selected = collectionsSection == 2,
+                        onClick = { collectionsSection = 2 },
+                        label = { Text("Smart (${smartRules.size})", fontSize = 11.sp) },
                     )
                 }
-                if (!showFranchises) {
+                if (collectionsSection == 0) {
                     Button(
                         onClick = { showCreateDialog = true },
                         colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
@@ -291,7 +304,91 @@ fun CollectionsScreen(
                     }
                 }
             }
-            if (showFranchises) {
+            if (collectionsSection == 2) {
+                var ruleName by remember { mutableStateOf("") }
+                var ruleMode by remember { mutableStateOf("all") }
+                var ruleType by remember { mutableStateOf("") }
+                var ruleFavOnly by remember { mutableStateOf(false) }
+                var ruleMinRepeat by remember { mutableStateOf("") }
+                val filterable = remember(allMedia) {
+                    allMedia.map { m ->
+                        SmartFilterableItem(
+                            id = m.id,
+                            title = m.title,
+                            mediaType = m.mediaType,
+                            status = m.status,
+                            year = m.year,
+                            rating = m.rating,
+                            isFavorite = m.isFavorite,
+                            genres = EcosystemEngine.parseList(m.genres),
+                            tags = EcosystemEngine.parseList(m.tags),
+                            repeatCount = m.repeatCount,
+                            hasProviderRef = false,
+                            lastActivityAtMs = m.lastActivityAtMs ?: m.updatedAtMs,
+                        )
+                    }
+                }
+                val draftRule = SavedSmartCollectionRule(
+                    id = "draft",
+                    name = ruleName,
+                    logicMode = ruleMode,
+                    mediaTypes = if (ruleType.isNotEmpty()) listOf(ruleType) else emptyList(),
+                    minRepeatCount = ruleMinRepeat.toIntOrNull(),
+                    favoriteOnly = ruleFavOnly,
+                )
+                val previewMatches = remember(filterable, draftRule) {
+                    SmartCollectionsEngine.apply(filterable, draftRule)
+                }
+                Spacer(Modifier.height(10.dp))
+                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("SMART RULE BUILDER", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${previewMatches.size} live match(es)", color = MLockerColors.StatusCompleted, fontFamily = MonoFamily, fontSize = 11.sp)
+                        }
+                        OutlinedTextField(value = ruleName, onValueChange = { ruleName = it }, label = { Text("Rule name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            FilterChip(selected = ruleMode == "all", onClick = { ruleMode = "all" }, label = { Text("Match ALL (AND)", fontSize = 11.sp) })
+                            FilterChip(selected = ruleMode == "any", onClick = { ruleMode = "any" }, label = { Text("Match ANY (OR)", fontSize = 11.sp) })
+                            FilterChip(selected = ruleFavOnly, onClick = { ruleFavOnly = !ruleFavOnly }, label = { Text("Favs", fontSize = 11.sp) })
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            FilterChip(selected = ruleType.isEmpty(), onClick = { ruleType = "" }, label = { Text("All types", fontSize = 11.sp) })
+                            for (t in MediaType.entries) {
+                                FilterChip(selected = ruleType == t.wire, onClick = { ruleType = t.wire }, label = { Text(t.label, fontSize = 11.sp) })
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = ruleMinRepeat, onValueChange = { ruleMinRepeat = it }, label = { Text("Min rewatches") }, singleLine = true, modifier = Modifier.weight(1f))
+                            Button(
+                                enabled = ruleName.trim().isNotEmpty(),
+                                onClick = {
+                                    onAddSmartRule(draftRule.copy(name = ruleName.trim()))
+                                    ruleName = ""
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = MLockerColors.Accent),
+                            ) { Text("Save", color = MLockerColors.AccentContrast, fontSize = 12.sp) }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                    items(smartRules, key = { it.id }) { sr ->
+                        val count = SmartCollectionsEngine.apply(filterable, sr).size
+                        SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(sr.name, color = MLockerColors.TextMain, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("${if (sr.logicMode == "any") "OR" else "AND"} · $count match(es)", color = MLockerColors.Accent, fontFamily = MonoFamily, fontSize = 11.sp)
+                                }
+                                IconButton(onClick = { onDeleteSmartRule(sr.id) }) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete smart rule", tint = MLockerColors.TextMuted)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (showFranchises) {
                 val statusMap = remember(allMedia) { allMedia.associate { it.id to it.status } }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

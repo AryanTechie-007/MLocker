@@ -373,6 +373,9 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     onAddFranchise = { name -> viewModel.addFranchise(name) },
                     onDeleteFranchise = { id -> viewModel.deleteFranchise(id) },
                     onAddFranchiseEntry = { fid, title, rel -> viewModel.addFranchiseEntry(fid, title, rel) },
+                    smartRules = trackingSettings.smartRules,
+                    onAddSmartRule = { rule -> viewModel.addSmartRule(rule) },
+                    onDeleteSmartRule = { id -> viewModel.deleteSmartRule(id) },
                 )
             }
             composable(BottomTab.STATS.route) {
