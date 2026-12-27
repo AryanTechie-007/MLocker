@@ -1,0 +1,61 @@
+{
+  "directCases": [
+    {
+      "name": "movie with IMDb and TMDB refs resolves direct links",
+      "mediaType": "movie",
+      "title": "Inception",
+      "providerRefs": [
+        { "provider": "imdb", "externalId": "tt1375666", "url": null },
+        { "provider": "tmdb", "externalId": "27205", "url": null }
+      ],
+      "expectedUrls": {
+        "imdb": "https://www.imdb.com/title/tt1375666/",
+        "letterboxd": "https://letterboxd.com/search/Inception/",
+        "trakt": "https://trakt.tv/search/movies?query=Inception",
+        "tmdb": "https://www.themoviedb.org/movie/27205"
+      }
+    },
+    {
+      "name": "anime with AniList and MAL refs resolves direct links",
+      "mediaType": "anime",
+      "title": "Attack on Titan",
+      "providerRefs": [
+        { "provider": "anilist", "externalId": "16498", "url": null },
+        { "provider": "mal", "externalId": "16498", "url": null }
+      ],
+      "expectedUrls": {
+        "anilist": "https://anilist.co/anime/16498",
+        "mal": "https://myanimelist.net/anime/16498",
+        "kitsu": "https://kitsu.app/anime?text=Attack%20on%20Titan",
+        "imdb": "https://www.imdb.com/find/?q=Attack%20on%20Titan"
+      }
+    },
+    {
+      "name": "game with Steam ref resolves direct store page",
+      "mediaType": "game",
+      "title": "Elden Ring",
+      "providerRefs": [
+        { "provider": "steam", "externalId": "1245620", "url": null }
+      ],
+      "expectedUrls": {
+        "steam": "https://store.steampowered.com/app/1245620",
+        "backloggd": "https://backloggd.com/search/games/Elden%20Ring/",
+        "igdb": "https://www.igdb.com/search?type=138&q=Elden%20Ring"
+      }
+    },
+    {
+      "name": "novel with Open Library ref resolves direct work link and ignores javascript url",
+      "mediaType": "novel",
+      "title": "Dune",
+      "providerRefs": [
+        { "provider": "openlibrary", "externalId": "OL1168083W", "url": null },
+        { "provider": "goodreads", "externalId": "44767458", "url": "javascript:alert(1)" }
+      ],
+      "expectedUrls": {
+        "goodreads": "https://www.goodreads.com/search?q=Dune",
+        "storygraph": "https://app.thestorygraph.com/browse?search_term=Dune",
+        "openlibrary": "https://openlibrary.org/works/OL1168083W"
+      }
+    }
+  ]
+}

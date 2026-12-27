@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Shareable Collections, Stats & Friend Comparisons`;
+const releaseTitle = `Media Locker ${tagName} — One-Click Rate on Platforms`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.5.0 (Shareable Collections, Stats & Friend Comparisons):",
-  "- **Portable `.mlcollection.json` & `.mlstats.json` (TS + Kotlin):** Export and share collections & stats snapshots 100% offline with Zod-validated parsers (`shared/fixtures/shareable-v55.json`).",
-  "- **Offline Friend Comparisons:** Compare `.mlstats.json` snapshots locally for overlap %, shared titles, shared backlog picks to watch/read together, and biggest rating splits.",
-  "- **Desktop & Android UI:** Added `.json` export on `/collections`, `.mlstats.json` export & compare on `/taste`, and native share intents in Android `CollectionsScreen` & `ExploreScreen`. Completes **v4.1.0–v5.5.0** while staying Desktop SQLite **v11** and Android Room **v2**.",
+  "### Highlights in v5.6.0 (One-Click Rate on Platforms):",
+  "- **Direct Rating Links (TS + Kotlin):** Added `src/lib/domain/rate-platforms.ts` and `RatePlatforms.kt` (`shared/fixtures/rate-platforms-v56.json`) with safe HTTPS-only links to **IMDb**, **Letterboxd**, **Trakt**, **TMDB**, **TVMaze**, **AniList**, **MyAnimeList**, **Kitsu**, **Goodreads**, **The StoryGraph**, **Open Library**, **Steam**, **Backloggd**, and **IGDB**.",
+  "- **Exact Title Match + Search Fallback:** Jumps straight to the exact title page whenever a matching `MediaProviderRef` or primary external ID is saved; falls back cleanly to the platform's search page otherwise. Zero OAuth secrets, zero scraping.",
+  "- **Desktop & Android Parity:** Added `<RateOnPlatforms />` right under **Personal Rating** on `/media/[id]` and a matching **`RATE ON PLATFORM`** chip row under `Rating (0 - 10)` in Android `DetailScreen`. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Desktop/Web and Android.",
   "",
   "### Assets Included:",

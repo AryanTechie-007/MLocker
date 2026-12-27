@@ -30,6 +30,8 @@ import com.medialocker.app.core.domain.MediaHistoryEngine
 import com.medialocker.app.core.domain.MediaStatus
 import com.medialocker.app.core.domain.MediaType
 import com.medialocker.app.core.domain.MediaUnitSpec
+import com.medialocker.app.core.domain.PlatformRefInput
+import com.medialocker.app.core.domain.RatePlatforms
 import com.medialocker.app.core.domain.SourceType
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.MediaEventEntity
@@ -261,6 +263,52 @@ fun DetailScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+
+                    val rateLinks = remember(item.id, item.mediaType, item.title, item.externalSource, item.externalId, providerRefs) {
+                        RatePlatforms.buildLinks(
+                            mediaType = item.mediaType,
+                            title = item.title,
+                            providerRefs = providerRefs.map { PlatformRefInput(it.provider, it.externalId, it.url) },
+                            primarySource = item.externalSource,
+                            primaryExternalId = item.externalId,
+                        )
+                    }
+                    if (rateLinks.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = MLockerColors.Accent, modifier = Modifier.size(13.dp))
+                                Text(
+                                    "RATE ON PLATFORM",
+                                    color = MLockerColors.TextMuted,
+                                    fontFamily = MonoFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                for (link in rateLinks) {
+                                    AssistChip(
+                                        onClick = { onLaunchUrl(context, link.url) },
+                                        label = { Text(link.label, fontSize = 11.sp) },
+                                        trailingIcon = {
+                                            Icon(
+                                                Icons.Default.OpenInNew,
+                                                contentDescription = null,
+                                                tint = if (link.isDirect) MLockerColors.Accent else MLockerColors.TextMuted,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     OutlinedTextField(
                         value = review,

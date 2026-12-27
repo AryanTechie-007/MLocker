@@ -25,6 +25,7 @@ import ActiveSessionTracker from "@/components/ActiveSessionTracker";
 import ManualSessionModal from "@/components/ManualSessionModal";
 import SessionHistory from "@/components/SessionHistory";
 import JournalAndRatingsSection from "@/components/JournalAndRatingsSection";
+import RateOnPlatforms from "@/components/RateOnPlatforms";
 import WatchProviderBadge, {
   getQuickSearchProviders,
 } from "@/components/WatchProviderBadge";
@@ -672,6 +673,15 @@ export default function MediaDetailPage({
                 }
                 style={{ width: "100%", accentColor: "var(--accent)", cursor: "pointer" }}
               />
+              <div style={{ marginTop: "10px" }}>
+                <RateOnPlatforms
+                  mediaId={item.id}
+                  title={item.title}
+                  mediaType={normalizedType}
+                  externalSource={item.externalSource}
+                  externalId={item.externalId}
+                />
+              </div>
             </div>
 
             {/* Media-specific progress controls */}

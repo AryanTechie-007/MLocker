@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.6.0] — 2026-12-27 — *One-Click Rate on Platforms*
+- **Direct External Rating Navigation (TS + Kotlin):** Added `src/lib/domain/rate-platforms.ts` and `RatePlatforms.kt` (`shared/fixtures/rate-platforms-v56.json` verified identically in Vitest & JUnit) building safe HTTPS-only links to **IMDb**, **Letterboxd**, **Trakt**, **TMDB**, **TVMaze**, **AniList**, **MyAnimeList**, **Kitsu**, **Goodreads**, **The StoryGraph**, **Open Library**, **Steam**, **Backloggd**, and **IGDB**.
+- **Exact Title Links + Search Fallback:** Automatically navigates directly to the exact title page whenever a matching `MediaProviderRef` (or primary external ID like `tt1375666`, AniList/MAL ID, Steam AppID, or Open Library Work ID) exists, and safely falls back to the platform's search page otherwise. Rejects unsafe URL schemes (`javascript:`, `data:`).
+- **Desktop/Web & Android UI:** Added `<RateOnPlatforms />` right beneath the **Personal Rating** slider on `/media/[id]` and a matching horizontal **`RATE ON PLATFORM`** chip row beneath `Rating (0 - 10)` in Android `DetailScreen` — zero OAuth secrets, zero scraping, zero ToS issues. Schema stays Desktop SQLite **v11** & Android Room **v2**.
+
 ## [5.5.0] — 2026-12-27 — *Shareable Collections, Stats & Friend Comparisons*
 - **Portable `.mlcollection.json` & `.mlstats.json` (TS + Kotlin):** Extended `src/lib/domain/collection-export.ts` and added `ShareableExport.kt` (`shared/fixtures/shareable-v55.json` verified identically in Vitest & JUnit) with Zod-validated portable collection & stats snapshot exporters/parsers.
 - **Offline Friend Library Comparison:** Added `compareStatsSnapshots` / `ShareableExport.compareStats` computing overlap %, shared titles, **shared backlog picks** to watch/read together, and biggest rating splits — 100% local, zero mandatory cloud.

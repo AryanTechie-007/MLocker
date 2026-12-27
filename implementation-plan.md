@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v5.5.0 (Shareable Collections, Stats & Friend Comparisons)  
+**Status:** Active — v5.6.0 (One-Click Rate on Platforms)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -745,7 +745,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v5.2.0** | **Advanced Personal Analytics & Annual Recap** | Completion velocity, active hours, unit completions, rewatch counts, rating drift, peak month, `GET /api/stats/recap?year=YYYY` (`annual-recap-v52.json`), Markdown/JSON export on `/stats`, and Android `AnnualRecapCard` share intent. |
 | **v5.3.0** | **Franchise Intelligence & Relationship Mapping** | Prequel/sequel/spin-off/adaptation relationship maps (`franchise-engine.ts` / `FranchiseEngine.kt`, `franchise-v53.json`), tenant-isolated `/api/franchises` APIs reusing existing Prisma tables, Desktop `FranchisesPanel`, and Android `CollectionsScreen` Franchises tab. |
 | **v5.4.0** | **Advanced Smart Collections** | AND/OR rule groups (`logicMode`, `minRepeatCount`, `hasProviderRef`, `inactiveDaysMin`, `smart-collections-v54.json`), live match preview builder in Desktop `SmartCollectionsPanel`, and Android `CollectionsScreen` Smart tab. |
-| **v5.5.0** *(current)* | **Shareable Collections, Stats & Friend Comparisons** | Portable `.mlcollection.json` & `.mlstats.json` snapshots + offline Friend Overlap, Shared Backlog & Rating Splits (`shareable-v55.json`) across Desktop `/collections` & `/taste` and Android `CollectionsScreen` & `ExploreScreen`. |
+| **v5.5.0** | **Shareable Collections, Stats & Friend Comparisons** | Portable `.mlcollection.json` & `.mlstats.json` snapshots + offline Friend Overlap, Shared Backlog & Rating Splits (`shareable-v55.json`) across Desktop `/collections` & `/taste` and Android `CollectionsScreen` & `ExploreScreen`. |
+| **v5.6.0** *(current)* | **One-Click Rate on Platforms** | Safe HTTPS-only direct links (with search fallback) to rate titles on IMDb, Letterboxd, Trakt, TMDB, TVMaze, AniList, MAL, Kitsu, Goodreads, StoryGraph, Open Library, Steam, Backloggd & IGDB (`rate-platforms-v56.json`) beneath the rating control on Desktop `/media/[id]` and Android `DetailScreen`. |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -765,4 +766,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v5.5.0):** Shipped **Shareable Collections, Stats & Friend Comparisons** across Desktop/Web and Android — completing the full **v4.1.0–v5.5.0** roadmap cycle! Schema remains Desktop SQLite **v11** & Android Room **v2**. Remaining future milestone: **v5.6.0 — Linux & macOS Packaging**.
+**Current position (v5.6.0):** Shipped **One-Click Rate on Platforms** across Desktop/Web and Android. Schema remains Desktop SQLite **v11** & Android Room **v2**. Remaining future milestone: **v5.7.0 — Linux & macOS Packaging**.
