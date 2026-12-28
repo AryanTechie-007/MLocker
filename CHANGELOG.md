@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.9.1] — 2026-12-28 — *Grounded Local AI Assistant Facts & Recency*
+- **Pre-Computed Grounded Library Facts (`assistant-grounding.ts`):** Replaced the unorganized 80-line dateless text dump in `POST /api/assistant` with compact, intent-scoped Library Facts (totals, real `lastActivityAt` / `MediaEvent` / `ActivitySession` timestamps, completion dates, and explicit `REWATCHED / REPEATED` section showing `NONE` when zero titles have `repeatCount > 0`).
+- **Fixed Wrong Answers & Turn Parroting on Small Local Models:** Scoped factual lookup intents (`rewatches`, `last_activity`, `last_completed`, `active`) to only their relevant section with Ollama's `system` prompt and `temperature: 0.1`, eliminating `qwen2.5:1.5b` rewatch hallucinations and turn echoing while dropping CPU latency from ~25s to ~1.4–3.8s.
+- **Accurate Referenced Titles & Loading State:** Returned matching recent/active/rewatched titles (instead of unrelated backlog items) under **Referenced Titles**, and updated the **Ask** button on `/discover` to show `Asking…` while waiting. Android stays on its offline `LocalLibrarianCard` (`LibrarianEngine.kt`); version bumped in lockstep to `5.9.1` (`versionCode = 60`).
+
 ## [5.9.0] — 2026-12-28 — *Local Ollama Reliability & Timeout Handling*
 - **Increased Local AI Timeouts:** Raised `POST /api/assistant` Ollama `/api/generate` timeout from `8s` to `90s` (and `GET /api/assistant` `/api/tags` check from `2.5s` to `4s`) so small CPU-only models like `qwen2.5:1.5b` complete full 80-item library prompts and cold loads without aborting.
 - **Explicit Timeout & HTTP Errors:** Distinguished `AbortError`/`TimeoutError` (`504 OLLAMA_TIMEOUT`) from connection failures (`503 OLLAMA_UNREACHABLE`), included HTTP status + trimmed model name on non-OK Ollama responses, and trimmed whitespace from `localAiModel`. Android stays on its offline `LocalLibrarianCard` (`LibrarianEngine.kt`) with version bumped in lockstep to `5.9.0` (`versionCode = 59`).

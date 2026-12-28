@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v5.9.0 (Local Ollama Reliability & Timeout Handling)  
+**Status:** Active — v5.9.1 (Grounded Local AI Assistant Facts & Recency)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -750,7 +750,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v5.7.0** | **Standalone Android Mode** | First-run Android setup choice (**Standalone Phone App** with local profile & optional salted PBKDF2 PIN lock, or **Desktop Companion**), Settings mode switcher/profile editor, and upgrade-safe `mediaLoaded` gating (no laptop required; Desktop/Web bumped in lockstep). |
 | **v5.8.0** | **Linux & macOS Desktop Builds** | Native Linux `x64` (`.AppImage`, `.deb`, `latest-linux.yml` with `xvfb-run` runtime check) and unsigned macOS `arm64` + `x64` (`.dmg`, `.zip`, `latest-mac.yml` built natively on `macos-latest` and `macos-15-intel`). |
 | **v5.8.1** | **Ecosystem Settings Save Changes** | Unified draft state, Enter-key submit, explicit **Save Changes** button, and dirty-guarded **Test Connection** in `EcosystemSettingsPanel`. |
-| **v5.9.0** *(current)* | **Local Ollama Reliability & Timeout Handling** | Raised `/api/assistant` generation timeout (`8s` → `90s`) and health check (`2.5s` → `4s`) for CPU-bound local models (verified with `qwen2.5:1.5b` warm 80-item benchmark at ~24.8s), plus explicit `504 OLLAMA_TIMEOUT` and HTTP status error reporting. |
+| **v5.9.0** | **Local Ollama Reliability & Timeout Handling** | Raised `/api/assistant` generation timeout (`8s` → `90s`) and health check (`2.5s` → `4s`) for CPU-bound local models (verified with `qwen2.5:1.5b` warm 80-item benchmark at ~24.8s), plus explicit `504 OLLAMA_TIMEOUT` and HTTP status error reporting. |
+| **v5.9.1** *(current)* | **Grounded Local AI Assistant Facts & Recency** | Added pure `assistant-grounding.ts` with real activity/event/session timestamps, intent-scoped Library Facts (explicit `NONE` for zero rewatches, `#1 MOST RECENT` ordering), `system` + `temperature: 0.1`, grounded Referenced Titles, and `Asking…` UI feedback. |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -770,4 +771,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v5.9.0):** Shipped **Local Ollama Reliability & Timeout Handling** (`90s` generation window, `4s` health check, `504 OLLAMA_TIMEOUT`, HTTP error diagnostics, trimmed model name) on top of **Ecosystem Settings Save Changes** (`v5.8.1`) and **Linux & macOS Desktop Builds** (`v5.8.0`). Schema remains Desktop SQLite **v11** & Android Room **v2**.
+**Current position (v5.9.1):** Shipped **Grounded Local AI Assistant Facts & Recency** (`assistant-grounding.ts`, real activity timestamps, intent-scoped prompts, `temperature: 0.1`, accurate Referenced Titles, `Asking…` button state) on top of **v5.9.0** timeout handling. Schema remains Desktop SQLite **v11** & Android Room **v2**.

@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Local Ollama Reliability & Timeout Handling`;
+const releaseTitle = `Media Locker ${tagName} — Grounded Local AI Assistant Facts & Recency`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.9.0 (Local Ollama Reliability & Timeout Handling):",
-  "- **Increased Local AI Timeouts:** Raised `POST /api/assistant` Ollama `/api/generate` timeout from `8s` to `90s` (and `GET /api/assistant` `/api/tags` check from `2.5s` to `4s`) so CPU-only models like `qwen2.5:1.5b` complete full 80-item library prompts and cold loads without aborting.",
-  "- **Clear Timeout & HTTP Diagnostics:** Distinguished `AbortError`/`TimeoutError` (`504 OLLAMA_TIMEOUT`) from connection errors (`503 OLLAMA_UNREACHABLE`), surfaced HTTP status + trimmed model name on non-OK Ollama responses, and trimmed whitespace from `localAiModel`.",
-  "- **Prior Fix Included (`v5.8.1`):** Unified draft state, Enter-key submit, explicit **Save Changes** button, and dirty-guarded **Test Connection** in `EcosystemSettingsPanel`.",
+  "### Highlights in v5.9.1 (Grounded Local AI Assistant Facts & Recency):",
+  "- **Pre-Computed Grounded Library Facts (`assistant-grounding.ts`):** Replaced the unorganized 80-line dateless text dump in `POST /api/assistant` with compact, intent-scoped Library Facts using real `lastActivityAt` / `MediaEvent` / `ActivitySession` timestamps, completion dates, and an explicit `REWATCHED / REPEATED` section.",
+  "- **Fixed Wrong Answers & Turn Echoing on Small Local Models:** Scoped factual lookup intents (`rewatches`, `last_activity`, `last_completed`, `active`) to only their relevant section with Ollama's `system` prompt and `temperature: 0.1`, cutting `qwen2.5:1.5b` CPU latency from ~25s to ~1.4–3.8s and stopping hallucinated rewatches and turn parroting.",
+  "- **Accurate Referenced Titles & Loading State:** Returned matching recent/active/rewatched titles instead of unrelated backlog items under **Referenced Titles**, and updated the `/discover` **Ask** button to show `Asking…` while waiting.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

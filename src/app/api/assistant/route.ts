@@ -9,10 +9,14 @@ import {
 } from "@/lib/domain/assistant";
 import {
   answerLibrarianQuery,
-  formatLibrarianHistoryLine,
   trimConversationHistory,
-  type LibrarianItem,
 } from "@/lib/domain/librarian";
+import {
+  buildOllamaPrompt,
+  buildOllamaSystemPrompt,
+  selectGroundedMatches,
+  type GroundedLibrarianItem,
+} from "@/lib/domain/assistant-grounding";
 import { isLoopbackHttpUrl } from "@/lib/domain/ecosystem-prefs";
 import {
   unauthorizedResponse,
@@ -132,33 +136,61 @@ export async function POST(req: Request) {
     }
 
     const items = await loadUserMediaForDomain(userId);
-    const relevantItems = selectRelevantAssistantContext(parsed.data.query, items, 80);
-    const relevantIds = relevantItems.map((i) => i.id);
+    const relevantItems = selectRelevantAssistantContext(parsed.data.query, items, 40);
 
-    const [mediaRows, unitCounts, eventCounts, recentNotes] = await Promise.all([
-      prisma.userMedia.findMany({
-        where: { userId, id: { in: relevantIds } },
-        select: { id: true, repeatCount: true },
-      }),
-      prisma.mediaUnit.groupBy({
-        by: ["userMediaId"],
-        where: { userId, userMediaId: { in: relevantIds }, deletedAt: null },
-        _count: { _all: true },
-      }),
-      prisma.mediaEvent.groupBy({
-        by: ["userMediaId"],
-        where: { userId, userMediaId: { in: relevantIds }, deletedAt: null },
-        _count: { _all: true },
-      }),
-      prisma.mediaEvent.findMany({
-        where: { userId, userMediaId: { in: relevantIds }, deletedAt: null, note: { not: null } },
-        orderBy: { occurredAt: "desc" },
-        select: { userMediaId: true, note: true },
-        take: 120,
-      }),
-    ]);
+    const [mediaRows, unitCounts, eventCounts, latestEvents, latestSessions, recentNotes] =
+      await Promise.all([
+        prisma.userMedia.findMany({
+          where: { userId },
+          select: { id: true, repeatCount: true, lastActivityAt: true, endDate: true },
+        }),
+        prisma.mediaUnit.groupBy({
+          by: ["userMediaId"],
+          where: { userId, deletedAt: null },
+          _count: { _all: true },
+        }),
+        prisma.mediaEvent.groupBy({
+          by: ["userMediaId"],
+          where: { userId, deletedAt: null },
+          _count: { _all: true },
+        }),
+        prisma.mediaEvent.groupBy({
+          by: ["userMediaId"],
+          where: { userId, deletedAt: null },
+          _max: { occurredAt: true },
+        }),
+        prisma.activitySession.groupBy({
+          by: ["userMediaId"],
+          where: { userId },
+          _max: { endedAt: true, lastHeartbeatAt: true, startedAt: true },
+        }),
+        prisma.mediaEvent.findMany({
+          where: { userId, deletedAt: null, note: { not: null } },
+          orderBy: { occurredAt: "desc" },
+          select: { userMediaId: true, note: true },
+          take: 150,
+        }),
+      ]);
 
     const repeatMap = new Map(mediaRows.map((r) => [r.id, r.repeatCount]));
+    const endDateMap = new Map(
+      mediaRows.map((r) => [r.id, r.endDate ? new Date(r.endDate).toISOString() : null])
+    );
+    const lastActivityMap = new Map<string, number>();
+    const bumpActivity = (id: string, dt: Date | string | null | undefined) => {
+      if (!dt) return;
+      const ms = new Date(dt).getTime();
+      if (!Number.isFinite(ms)) return;
+      if (ms > (lastActivityMap.get(id) ?? 0)) lastActivityMap.set(id, ms);
+    };
+    for (const r of mediaRows) bumpActivity(r.id, r.lastActivityAt);
+    for (const r of latestEvents) bumpActivity(r.userMediaId, r._max.occurredAt);
+    for (const r of latestSessions) {
+      bumpActivity(r.userMediaId, r._max.endedAt);
+      bumpActivity(r.userMediaId, r._max.lastHeartbeatAt);
+      bumpActivity(r.userMediaId, r._max.startedAt);
+    }
+
     const unitMap = new Map(unitCounts.map((r) => [r.userMediaId, r._count._all]));
     const eventMap = new Map(eventCounts.map((r) => [r.userMediaId, r._count._all]));
     const noteMap = new Map<string, string>();
@@ -168,38 +200,57 @@ export async function POST(req: Request) {
       }
     }
 
-    const librarianItems: LibrarianItem[] = relevantItems.map((i) => ({
-      id: i.id,
-      title: i.title,
-      mediaType: i.mediaType,
-      status: i.status,
-      rating: i.rating,
-      isFavorite: i.isFavorite,
-      genres: i.genres,
-      tags: i.tags,
-      watchedEpisodes: i.watchedEpisodes ?? 0,
-      totalEpisodes: i.totalEpisodes,
-      readChapters: i.readChapters ?? 0,
-      totalChapters: i.totalChapters,
-      hoursPlayed: i.hoursPlayed ?? 0,
-      repeatCount: repeatMap.get(i.id) ?? 0,
-      unitCount: unitMap.get(i.id) ?? 0,
-      eventCount: eventMap.get(i.id) ?? 0,
-      lastNote: noteMap.get(i.id) ?? null,
-    }));
+    const toGroundedItem = (i: (typeof items)[number]): GroundedLibrarianItem => {
+      const actMs = lastActivityMap.get(i.id);
+      return {
+        id: i.id,
+        title: i.title,
+        mediaType: i.mediaType,
+        status: i.status,
+        rating: i.rating,
+        isFavorite: i.isFavorite,
+        genres: i.genres,
+        tags: i.tags,
+        watchedEpisodes: i.watchedEpisodes ?? 0,
+        totalEpisodes: i.totalEpisodes,
+        readChapters: i.readChapters ?? 0,
+        totalChapters: i.totalChapters,
+        hoursPlayed: i.hoursPlayed ?? 0,
+        repeatCount: repeatMap.get(i.id) ?? 0,
+        unitCount: unitMap.get(i.id) ?? 0,
+        eventCount: eventMap.get(i.id) ?? 0,
+        lastNote: noteMap.get(i.id) ?? null,
+        lastActivityAt: actMs ? new Date(actMs).toISOString() : null,
+        endDate: endDateMap.get(i.id) ?? null,
+        updatedAt: new Date(i.updatedAt).toISOString(),
+      };
+    };
 
-    const librarianAnswer = answerLibrarianQuery(parsed.data.query, librarianItems);
-    const localContext =
+    const allGroundedItems = items.map(toGroundedItem);
+    const relevantGroundedIds = new Set(relevantItems.map((i) => i.id));
+    const relevantGroundedItems = allGroundedItems.filter((i) => relevantGroundedIds.has(i.id));
+
+    const librarianAnswer = answerLibrarianQuery(parsed.data.query, allGroundedItems);
+    const fallbackLocal =
       librarianAnswer.intent !== "general"
         ? { mode: "local_rules" as const, reply: librarianAnswer.reply, matches: librarianAnswer.matches }
         : answerLibraryQuery(parsed.data.query, items);
+    const groundedMatches = selectGroundedMatches(
+      parsed.data.query,
+      allGroundedItems,
+      fallbackLocal.matches
+    );
+    const localContext = { ...fallbackLocal, matches: groundedMatches };
 
     const endpoint = new URL("/api/generate", prefs.localAiUrl.trim()).toString();
-    const context = librarianItems.map(formatLibrarianHistoryLine).join("\n");
-    const turns = trimConversationHistory(parsed.data.history, 6);
-    const conversationBlock = turns.length
-      ? `\nRecent conversation:\n${turns.map((t) => `${t.role === "user" ? "User" : "Librarian"}: ${t.content}`).join("\n")}\n`
-      : "";
+    const turns = trimConversationHistory(parsed.data.history, 4);
+    const system = buildOllamaSystemPrompt();
+    const prompt = buildOllamaPrompt({
+      query: parsed.data.query,
+      allItems: allGroundedItems,
+      relevantItems: relevantGroundedItems,
+      history: turns,
+    });
 
     const model = resolveOllamaModel(prefs.localAiModel);
     const controller = new AbortController();
@@ -213,7 +264,9 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model,
           stream: false,
-          prompt: `You are MLocker's private local AI Media Librarian. Answer concisely using ONLY this library and Title-Unit-Event history (repeats, units, events, notes):\n${context}${conversationBlock}\nQuestion: ${parsed.data.query}`,
+          system,
+          prompt,
+          options: { temperature: 0.1 },
         }),
       });
       if (!res.ok) {

@@ -742,7 +742,7 @@ export default function DiscoverPage() {
             style={{ flex: 1 }}
           />
           <button type="submit" disabled={!ollamaConnected || assistantBusy || !assistantQ.trim()} className="btn-primary">
-            <Send size={14} /> Ask
+            <Send size={14} /> {assistantBusy ? "Asking…" : "Ask"}
           </button>
         </form>
         {ollamaConnected && assistantThread.length > 0 && (
