@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Linux & macOS Desktop Builds`;
+const releaseTitle = `Media Locker ${tagName} — Ecosystem Settings Save Changes`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,9 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.8.0 (Linux & macOS Desktop Builds):",
-  "- **Native Linux Packaging (`x64`):** Added `.AppImage` and `.deb` targets in `package.json` and a new `electron-linux` CI job that builds both installers and verifies clean SQLite **v11** startup + graceful shutdown under `xvfb-run`.",
-  "- **Native macOS Packaging (Apple Silicon `arm64` + Intel `x64`):** Added `dmg` and `zip` targets (`identity: null`, unsigned) and a matrix `electron-macos` CI job building native `arm64` (`macos-latest`) and `x64` (`macos-15-intel`) packages with each architecture's native Prisma query engine.",
-  "- **Cross-Platform Notes:** macOS builds are **unsigned / un-notarized** (run `xattr -cr \"/Applications/Media Locker.app\"` or right-click → **Open** on first launch). On Linux, run `chmod +x Media-Locker-" + version + ".AppImage` or install `media-locker_" + version + "_amd64.deb` via `sudo dpkg -i`.",
+  "### Highlights in v5.8.1 (Ecosystem Settings Save Changes):",
+  "- **Explicit Save Changes Form:** Replaced per-field auto-save / `onBlur` calls in `EcosystemSettingsPanel` with a unified draft state, Enter-key submit support, and a **Save Changes** button so toggling multiple Optional Ecosystem Features (Achievements, Local AI / Ollama, Discord RPC) and editing the Ollama URL or model name saves all changes atomically without overwriting each other.",
+  "- **Test Connection Guard:** Disabled **Test Connection** while unsaved changes exist so it always tests the saved configuration.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

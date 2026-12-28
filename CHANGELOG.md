@@ -2,6 +2,10 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.8.1] — 2026-12-28 — *Ecosystem Settings Save Changes*
+- **Explicit Save Changes Form:** Replaced per-field auto-save / `onBlur` calls in `EcosystemSettingsPanel` with a unified draft state, Enter-key submit support, and a **Save Changes** button so toggling multiple Optional Ecosystem Features (Achievements, Local AI / Ollama, Discord RPC) and editing the Ollama URL or model name saves all changes atomically without overwriting each other.
+- **Test Connection Guard:** Disabled **Test Connection** while unsaved changes exist so it always tests the saved configuration.
+
 ## [5.8.0] — 2026-12-27 — *Linux & macOS Desktop Builds*
 - **Native Linux Desktop Builds (`x64`):** Added `AppImage` and `deb` targets in `package.json` plus a dedicated `electron-linux` CI job that packages both installers and verifies clean SQLite **v11** startup and graceful shutdown under `xvfb-run`.
 - **Native macOS Desktop Builds (Apple Silicon `arm64` + Intel `x64`):** Added unsigned `dmg` and `zip` targets (`identity: null`) plus a matrix `electron-macos` CI job (`macos-latest` for `arm64`, `macos-15-intel` for `x64`) bundling each architecture's native Prisma query engine.
