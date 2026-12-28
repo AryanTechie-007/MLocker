@@ -2,6 +2,9 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [6.0.0] — 2026-12-28 — *Balanced Settings Layout*
+- **Balanced Settings Grid (`src/app/settings/page.tsx`):** Moved **Duplicate Merge** into the left column opposite **Metadata Refresh Manager** on the right, and spanned **Diagnostics** horizontally across the full bottom width as the final tile so both columns align cleanly. Android stays on its single-column scrollable settings layout and bumps to `6.0.0` (`versionCode = 62`) for unified multi-platform parity.
+
 ## [5.10.0] — 2026-12-28 — *Personal Knowledge Graph & GraphRAG*
 - **Full-Library Knowledge Graph Engine (`library-graph.ts` / `LibraryGraphEngine.kt`):** Pure, deterministic graph builder connecting **all** MLocker entities (`UserMedia`, `Genres`, `Tags`, `Collections`, `SmartCollections`, `Franchises` & relation orders, `JournalEntries`, `RatingHistory`, `ProgressLog`, `PlannedEntries`, `ActivitySessions`, `MediaUnits`, `MediaEvents`, `MediaProviderRefs`, and `CustomAchievements`), verified across TypeScript & Kotlin via `shared/fixtures/library-graph-v510.json`. Zero schema migrations (Desktop SQLite **v11** & Android Room **v2**).
 - **Ollama GraphRAG Integration (`POST /api/assistant`):** Replaced partial table reads with tenant-isolated `loadUserLibraryGraph(userId)` + 1-hop `retrieveRelevantSubgraph(...)`, keeping prompts compact for small CPU models (`qwen2.5:1.5b`) while surfacing spoiler-masked journal notes, franchises, collections, tracked hours, and upcoming releases — plus live `graphMeta` chips in `/discover`.

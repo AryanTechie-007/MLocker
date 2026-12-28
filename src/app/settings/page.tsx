@@ -265,6 +265,11 @@ export default function SettingsPage() {
               <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Optional Ecosystem Features</h2>
               <EcosystemSettingsPanel />
             </section>
+
+            <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
+              <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Duplicate Merge</h2>
+              <DuplicateMergePanel />
+            </section>
           </div>
 
           {/* Column 2: Sync, Extension, Data & Updates */}
@@ -285,11 +290,6 @@ export default function SettingsPage() {
             </section>
 
             <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Duplicate Merge</h2>
-              <DuplicateMergePanel />
-            </section>
-
-            <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
               <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Metadata Refresh Manager</h2>
               <MetadataRefreshPanel />
             </section>
@@ -297,13 +297,13 @@ export default function SettingsPage() {
             <section className="surface-card" style={{ padding: "18px" }}>
               <AppUpdatePanel />
             </section>
+          </div>
+          </div>
 
-            <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
-              <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Diagnostics</h2>
-              <DiagnosticsPanel />
-            </section>
-          </div>
-          </div>
+          <section className="surface-card" style={{ padding: "18px", display: "flex", flexDirection: "column", gap: "10px" }}>
+            <h2 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--text-main)" }}>Diagnostics</h2>
+            <DiagnosticsPanel />
+          </section>
         </div>
       )}
     </div>

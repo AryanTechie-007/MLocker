@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v5.10.0 (Personal Knowledge Graph & GraphRAG)  
+**Status:** Active — v6.0.0 (Balanced Settings Layout)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -752,7 +752,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v5.8.1** | **Ecosystem Settings Save Changes** | Unified draft state, Enter-key submit, explicit **Save Changes** button, and dirty-guarded **Test Connection** in `EcosystemSettingsPanel`. |
 | **v5.9.0** | **Local Ollama Reliability & Timeout Handling** | Raised `/api/assistant` generation timeout (`8s` → `90s`) and health check (`2.5s` → `4s`) for CPU-bound local models (verified with `qwen2.5:1.5b` warm 80-item benchmark at ~24.8s), plus explicit `504 OLLAMA_TIMEOUT` and HTTP status error reporting. |
 | **v5.9.1** | **Grounded Local AI Assistant Facts & Recency** | Added pure `assistant-grounding.ts` with real activity/event/session timestamps, intent-scoped Library Facts (explicit `NONE` for zero rewatches, `#1 MOST RECENT` ordering), `system` + `temperature: 0.1`, grounded Referenced Titles, and `Asking…` UI feedback. |
-| **v5.10.0** *(current)* | **Personal Knowledge Graph & GraphRAG** | Pure TS/Kotlin knowledge graph (`library-graph.ts` / `LibraryGraphEngine.kt`, `library-graph-v510.json`), full-table `loadUserLibraryGraph` GraphRAG for Ollama, tenant-isolated `GET /api/graph`, interactive force-directed `/graph` page, and Android Compose `LibraryGraphCard`. |
+| **v5.10.0** | **Personal Knowledge Graph & GraphRAG** | Pure TS/Kotlin knowledge graph (`library-graph.ts` / `LibraryGraphEngine.kt`, `library-graph-v510.json`), full-table `loadUserLibraryGraph` GraphRAG for Ollama, tenant-isolated `GET /api/graph`, interactive force-directed `/graph` page, and Android Compose `LibraryGraphCard`. |
+| **v6.0.0** *(current)* | **Balanced Settings Layout** | Balanced two-column Settings layout moving **Duplicate Merge** to the left column opposite **Metadata Refresh Manager**, with **Diagnostics** spanning full horizontal width as the bottom tile. |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -772,4 +773,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v5.10.0):** Shipped **Personal Knowledge Graph & GraphRAG** across Desktop/Web (`/graph`, `GET /api/graph`, GraphRAG in `POST /api/assistant`) and Android (`LibraryGraphEngine.kt`, Compose `LibraryGraphCard` in `ExploreScreen`) with zero schema migrations (Desktop SQLite **v11** & Android Room **v2**).
+**Current position (v6.0.0):** Shipped **Balanced Settings Layout** (Duplicate Merge left, Metadata Refresh Manager right, full-width bottom Diagnostics tile) on top of **Personal Knowledge Graph & GraphRAG** (`v5.10.0`). Schema remains Desktop SQLite **v11** & Android Room **v2**.
