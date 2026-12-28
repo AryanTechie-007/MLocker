@@ -2,6 +2,10 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [5.9.0] — 2026-12-28 — *Local Ollama Reliability & Timeout Handling*
+- **Increased Local AI Timeouts:** Raised `POST /api/assistant` Ollama `/api/generate` timeout from `8s` to `90s` (and `GET /api/assistant` `/api/tags` check from `2.5s` to `4s`) so small CPU-only models like `qwen2.5:1.5b` complete full 80-item library prompts and cold loads without aborting.
+- **Explicit Timeout & HTTP Errors:** Distinguished `AbortError`/`TimeoutError` (`504 OLLAMA_TIMEOUT`) from connection failures (`503 OLLAMA_UNREACHABLE`), included HTTP status + trimmed model name on non-OK Ollama responses, and trimmed whitespace from `localAiModel`. Android stays on its offline `LocalLibrarianCard` (`LibrarianEngine.kt`) with version bumped in lockstep to `5.9.0` (`versionCode = 59`).
+
 ## [5.8.1] — 2026-12-28 — *Ecosystem Settings Save Changes*
 - **Explicit Save Changes Form:** Replaced per-field auto-save / `onBlur` calls in `EcosystemSettingsPanel` with a unified draft state, Enter-key submit support, and a **Save Changes** button so toggling multiple Optional Ecosystem Features (Achievements, Local AI / Ollama, Discord RPC) and editing the Ollama URL or model name saves all changes atomically without overwriting each other.
 - **Test Connection Guard:** Disabled **Test Connection** while unsaved changes exist so it always tests the saved configuration.

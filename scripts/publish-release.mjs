@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Ecosystem Settings Save Changes`;
+const releaseTitle = `Media Locker ${tagName} — Local Ollama Reliability & Timeout Handling`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,9 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.8.1 (Ecosystem Settings Save Changes):",
-  "- **Explicit Save Changes Form:** Replaced per-field auto-save / `onBlur` calls in `EcosystemSettingsPanel` with a unified draft state, Enter-key submit support, and a **Save Changes** button so toggling multiple Optional Ecosystem Features (Achievements, Local AI / Ollama, Discord RPC) and editing the Ollama URL or model name saves all changes atomically without overwriting each other.",
-  "- **Test Connection Guard:** Disabled **Test Connection** while unsaved changes exist so it always tests the saved configuration.",
+  "### Highlights in v5.9.0 (Local Ollama Reliability & Timeout Handling):",
+  "- **Increased Local AI Timeouts:** Raised `POST /api/assistant` Ollama `/api/generate` timeout from `8s` to `90s` (and `GET /api/assistant` `/api/tags` check from `2.5s` to `4s`) so CPU-only models like `qwen2.5:1.5b` complete full 80-item library prompts and cold loads without aborting.",
+  "- **Clear Timeout & HTTP Diagnostics:** Distinguished `AbortError`/`TimeoutError` (`504 OLLAMA_TIMEOUT`) from connection errors (`503 OLLAMA_UNREACHABLE`), surfaced HTTP status + trimmed model name on non-OK Ollama responses, and trimmed whitespace from `localAiModel`.",
+  "- **Prior Fix Included (`v5.8.1`):** Unified draft state, Enter-key submit, explicit **Save Changes** button, and dirty-guarded **Test Connection** in `EcosystemSettingsPanel`.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

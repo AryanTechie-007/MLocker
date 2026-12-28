@@ -37,9 +37,16 @@ const AssistantQuerySchema = z.object({
     .optional(),
 });
 
+const OLLAMA_TAGS_TIMEOUT_MS = 4000;
+const OLLAMA_GENERATE_TIMEOUT_MS = 90_000;
+
 function hasConfiguredOllama(prefs: { localAiEnabled: boolean; localAiUrl: string }): boolean {
   const url = prefs.localAiUrl?.trim() ?? "";
   return Boolean(prefs.localAiEnabled && url && isLoopbackHttpUrl(url));
+}
+
+function resolveOllamaModel(raw: string | null | undefined): string {
+  return raw?.trim() || "llama3.2";
 }
 
 export async function GET() {
@@ -48,7 +55,7 @@ export async function GET() {
     if (!userId) return unauthorizedResponse();
 
     const prefs = await getUserEcosystemPreferences(userId);
-    const model = prefs.localAiModel || "llama3.2";
+    const model = resolveOllamaModel(prefs.localAiModel);
 
     if (!hasConfiguredOllama(prefs)) {
       return NextResponse.json({
@@ -66,7 +73,7 @@ export async function GET() {
       const res = await fetch(endpoint, {
         method: "GET",
         redirect: "error",
-        signal: AbortSignal.timeout(2500),
+        signal: AbortSignal.timeout(OLLAMA_TAGS_TIMEOUT_MS),
         headers: { Accept: "application/json" },
       });
       if (!res.ok) {
@@ -194,8 +201,9 @@ export async function POST(req: Request) {
       ? `\nRecent conversation:\n${turns.map((t) => `${t.role === "user" ? "User" : "Librarian"}: ${t.content}`).join("\n")}\n`
       : "";
 
+    const model = resolveOllamaModel(prefs.localAiModel);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), OLLAMA_GENERATE_TIMEOUT_MS);
     try {
       const res = await fetch(endpoint, {
         method: "POST",
@@ -203,14 +211,14 @@ export async function POST(req: Request) {
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
-          model: prefs.localAiModel || "llama3.2",
+          model,
           stream: false,
           prompt: `You are MLocker's private local AI Media Librarian. Answer concisely using ONLY this library and Title-Unit-Event history (repeats, units, events, notes):\n${context}${conversationBlock}\nQuestion: ${parsed.data.query}`,
         }),
       });
       if (!res.ok) {
         return apiError(
-          "Could not reach the configured local Ollama server. Verify Ollama is running in Settings.",
+          `Ollama returned an error (HTTP ${res.status}). Verify the selected model (${model}) is pulled and running in Settings.`,
           "OLLAMA_UNREACHABLE",
           503
         );
@@ -231,7 +239,16 @@ export async function POST(req: Request) {
           reply,
         },
       });
-    } catch {
+    } catch (err) {
+      const isTimeout =
+        err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+      if (isTimeout) {
+        return apiError(
+          `Ollama timed out after ${Math.round(OLLAMA_GENERATE_TIMEOUT_MS / 1000)}s. Your model (${model}) may still be loading or running slowly on CPU — try again in a moment.`,
+          "OLLAMA_TIMEOUT",
+          504
+        );
+      }
       return apiError(
         "Could not reach the configured local Ollama server. Verify Ollama is running in Settings.",
         "OLLAMA_UNREACHABLE",

@@ -173,4 +173,51 @@ describe("/api/assistant Ollama gating", () => {
     expect(body.answer.mode).toBe("local_ollama");
     expect(body.answer.reply).toBe("Try rewatching Interstellar!");
   });
+
+  it("returns 504 OLLAMA_TIMEOUT instead of OLLAMA_UNREACHABLE when generation aborts on timeout", async () => {
+    getUserIdMock.mockResolvedValue("u1");
+    getPrefsMock.mockResolvedValue({
+      localAiEnabled: true,
+      localAiUrl: "http://127.0.0.1:11434",
+      localAiModel: "qwen2.5:1.5b",
+    });
+    const abortErr = new Error("This operation was aborted");
+    abortErr.name = "AbortError";
+    global.fetch = vi.fn().mockRejectedValue(abortErr);
+
+    const p = await POST(
+      new Request("http://localhost/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "What was my last watch?" }),
+      })
+    );
+    expect(p.status).toBe(504);
+    expect(await p.json()).toMatchObject({
+      code: "OLLAMA_TIMEOUT",
+    });
+  });
+
+  it("reports HTTP status and model name when Ollama returns a non-OK response", async () => {
+    getUserIdMock.mockResolvedValue("u1");
+    getPrefsMock.mockResolvedValue({
+      localAiEnabled: true,
+      localAiUrl: "http://127.0.0.1:11434",
+      localAiModel: "  qwen2.5:1.5b  ",
+    });
+    global.fetch = vi.fn().mockResolvedValue(new Response("model not found", { status: 404 }));
+
+    const p = await POST(
+      new Request("http://localhost/api/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: "Hello" }),
+      })
+    );
+    expect(p.status).toBe(503);
+    const body = await p.json();
+    expect(body.code).toBe("OLLAMA_UNREACHABLE");
+    expect(body.error).toContain("HTTP 404");
+    expect(body.error).toContain("qwen2.5:1.5b");
+  });
 });
