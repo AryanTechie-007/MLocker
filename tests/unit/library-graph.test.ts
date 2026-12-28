@@ -1,0 +1,162 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  buildLibraryGraph,
+  computeGraphLayout,
+  filterLibraryGraph,
+  retrieveRelevantSubgraph,
+  type LibraryGraphInput,
+} from "@/lib/domain/library-graph";
+import type { GroundedLibrarianItem } from "@/lib/domain/assistant-grounding";
+
+const fixture = JSON.parse(
+  fs.readFileSync(path.resolve(process.cwd(), "shared/fixtures/library-graph-v510.json"), "utf-8")
+) as {
+  items: GroundedLibrarianItem[];
+  collections: { id: string; name: string; description: string | null; itemIds: string[] }[];
+  expected: {
+    mediaCount: number;
+    genreCount: number;
+    tagCount: number;
+    collectionCount: number;
+    nodeCount: number;
+    edgeCount: number;
+  };
+};
+
+function makeFullInput(): LibraryGraphInput {
+  return {
+    items: fixture.items,
+    collections: fixture.collections,
+    smartCollections: [{ id: "sc-1", name: "Short Favorites", description: "High rated" }],
+    franchises: [
+      {
+        id: "fr-aot",
+        name: "Attack on Titan Universe",
+        description: null,
+        entries: [
+          {
+            userMediaId: "m-aot",
+            title: "Attack on Titan",
+            mediaType: "anime",
+            relationType: "main",
+            chronologicalOrder: 1,
+            releaseOrder: 1,
+          },
+          {
+            userMediaId: null,
+            title: "AoT: Junior High",
+            mediaType: "anime",
+            relationType: "spinoff",
+            chronologicalOrder: 2,
+            releaseOrder: 2,
+          },
+        ],
+      },
+    ],
+    journalEntries: [
+      {
+        id: "j-1",
+        userMediaId: "m-frieren",
+        entryType: "note",
+        unitLabel: "Ep 14",
+        title: "Aura arc",
+        body: "Loved the quiet pacing and magic worldbuilding in episode 14.",
+        isSpoiler: false,
+        createdAt: "2026-12-27T00:00:00.000Z",
+      },
+      {
+        id: "j-2",
+        userMediaId: "m-aot",
+        entryType: "quote",
+        unitLabel: "Ep 89",
+        title: "Spoiler ending",
+        body: "Secret plot twist.",
+        isSpoiler: true,
+        createdAt: "2026-12-20T00:00:00.000Z",
+      },
+    ],
+    ratingHistory: [{ userMediaId: "m-aot", rating: 9.5, isRewatch: true, note: null, recordedAt: "2026-12-20T00:00:00.000Z" }],
+    progressLogs: [{ userMediaId: "m-frieren", field: "watchedEpisodes", previousValue: "13", newValue: "14", recordedAt: "2026-12-28T00:00:00.000Z" }],
+    plannedEntries: [
+      {
+        id: "p-1",
+        userMediaId: "m-frieren",
+        title: "Frieren Season 2",
+        mediaType: "anime",
+        scheduledAt: "2027-01-15T00:00:00.000Z",
+        label: "Premiere",
+        kind: "release",
+        completed: false,
+      },
+    ],
+    sessionSecondsByMedia: { "m-frieren": 7200, "m-aot": 1800 },
+    providersByMedia: { "m-frieren": ["anilist", "mal"] },
+    achievements: { total: 4, unlocked: 2, titles: ["10 Completed"] },
+  };
+}
+
+describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
+  it("matches shared/fixtures/library-graph-v510.json node/edge/stat counts identically", () => {
+    const graph = buildLibraryGraph({
+      items: fixture.items,
+      collections: fixture.collections,
+      smartCollections: [],
+      franchises: [],
+      journalEntries: [],
+      ratingHistory: [],
+      progressLogs: [],
+      plannedEntries: [],
+      sessionSecondsByMedia: {},
+      providersByMedia: {},
+    });
+    expect(graph.stats.mediaCount).toBe(fixture.expected.mediaCount);
+    expect(graph.stats.genreCount).toBe(fixture.expected.genreCount);
+    expect(graph.stats.tagCount).toBe(fixture.expected.tagCount);
+    expect(graph.stats.collectionCount).toBe(fixture.expected.collectionCount);
+    expect(graph.stats.nodeCount).toBe(fixture.expected.nodeCount);
+    expect(graph.stats.edgeCount).toBe(fixture.expected.edgeCount);
+  });
+
+  it("links franchises, collections, journal notes (masking spoilers), releases, and session hours", () => {
+    const input = makeFullInput();
+    const graph = buildLibraryGraph(input);
+    expect(graph.stats.franchiseCount).toBe(1);
+    expect(graph.stats.journalCount).toBe(2);
+    expect(graph.stats.plannedCount).toBe(1);
+    expect(graph.stats.totalSessionHours).toBe(2.5);
+
+    const spoilerNode = graph.nodes.find((n) => n.id === "jrn:j-2");
+    expect(spoilerNode?.snippet).toBe("[spoiler note stored]");
+
+    const subgraph = retrieveRelevantSubgraph(graph, input, "What did I write in my journal about Frieren magic?", 5);
+    expect(subgraph.sourcesUsed).toContain("Journal");
+    expect(subgraph.sourcesUsed).toContain("Collections");
+    expect(subgraph.sourcesUsed).toContain("Releases");
+    expect(subgraph.sourcesUsed).toContain("Sessions");
+    expect(subgraph.factLines.join("\n")).toContain("Frieren");
+    expect(subgraph.factLines.join("\n")).toContain("Top Anime");
+    expect(subgraph.factLines.join("\n")).not.toContain("Secret plot twist.");
+  });
+
+  it("computes reproducible bounded force-directed layouts and filters layers cleanly", () => {
+    const input = makeFullInput();
+    const graph = buildLibraryGraph(input);
+    const filtered = filterLibraryGraph(graph, {
+      allowedTypes: ["media", "franchise"],
+      maxNodes: 20,
+    });
+    expect(filtered.nodes.every((n) => n.type === "media" || n.type === "franchise")).toBe(true);
+
+    const posA = computeGraphLayout(filtered.nodes, filtered.edges, 800, 500, 40);
+    const posB = computeGraphLayout(filtered.nodes, filtered.edges, 800, 500, 40);
+    expect(posA).toEqual(posB);
+    for (const pt of Object.values(posA)) {
+      expect(pt.x).toBeGreaterThanOrEqual(42);
+      expect(pt.x).toBeLessThanOrEqual(758);
+      expect(pt.y).toBeGreaterThanOrEqual(42);
+      expect(pt.y).toBeLessThanOrEqual(458);
+    }
+  });
+});

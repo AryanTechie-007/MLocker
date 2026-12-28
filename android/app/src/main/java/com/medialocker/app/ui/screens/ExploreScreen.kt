@@ -1,6 +1,7 @@
 package com.medialocker.app.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -16,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.medialocker.app.core.domain.*
 import com.medialocker.app.data.db.ActivitySessionEntity
+import com.medialocker.app.data.db.CollectionEntity
+import com.medialocker.app.data.db.CollectionItemEntity
 import com.medialocker.app.data.db.UserMediaEntity
 import com.medialocker.app.data.tracking.LocalReleaseAlert
 import com.medialocker.app.ui.theme.*
@@ -43,6 +48,8 @@ fun ExploreScreen(
     allMedia: List<UserMediaEntity>,
     sealedSessions: List<ActivitySessionEntity>,
     comparison: TasteCompatibilityResult?,
+    collections: List<CollectionEntity> = emptyList(),
+    collectionItems: List<CollectionItemEntity> = emptyList(),
     feedback: List<RecommendationFeedbackEntry> = emptyList(),
     releaseAlerts: List<LocalReleaseAlert> = emptyList(),
     quietHours: QuietHoursConfig = QuietHoursConfig(),
@@ -116,6 +123,8 @@ fun ExploreScreen(
             )
             ExploreTab.DISCOVER -> DiscoverTabContent(
                 allMedia = allMedia,
+                collections = collections,
+                collectionItems = collectionItems,
                 feedback = feedback,
                 releaseAlerts = releaseAlerts,
                 quietHours = quietHours,
@@ -300,6 +309,8 @@ private fun TasteTabContent(
 @Composable
 private fun DiscoverTabContent(
     allMedia: List<UserMediaEntity>,
+    collections: List<CollectionEntity>,
+    collectionItems: List<CollectionItemEntity>,
     feedback: List<RecommendationFeedbackEntry>,
     releaseAlerts: List<LocalReleaseAlert>,
     quietHours: QuietHoursConfig,
@@ -511,6 +522,16 @@ private fun DiscoverTabContent(
                 onDismiss = onDismissReleaseAlert,
                 onResetFilters = onResetAlertFilters,
                 onUpdateQuietHours = onUpdateQuietHours,
+            )
+        }
+
+        item {
+            HorizontalDivider(color = MLockerColors.BorderSubtle)
+            LibraryGraphCard(
+                allMedia = allMedia,
+                collections = collections,
+                collectionItems = collectionItems,
+                onOpenMedia = onOpenMedia,
             )
         }
 
@@ -1047,6 +1068,175 @@ private fun ReleaseAlertsCard(
                             }
                             IconButton(onClick = { onRemove(alert.id) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Delete alert", tint = MLockerColors.TextMuted, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryGraphCard(
+    allMedia: List<UserMediaEntity>,
+    collections: List<CollectionEntity>,
+    collectionItems: List<CollectionItemEntity>,
+    onOpenMedia: (String) -> Unit,
+) {
+    var showGenres by remember { mutableStateOf(true) }
+    var showCollections by remember { mutableStateOf(true) }
+    var showTags by remember { mutableStateOf(false) }
+    var selectedNodeId by remember { mutableStateOf<String?>(null) }
+
+    val graph = remember(allMedia, collections, collectionItems) {
+        val mediaInputs = allMedia.take(40).map { m ->
+            GraphMediaNodeInput(
+                id = m.id,
+                title = m.title,
+                mediaType = m.mediaType,
+                status = m.status,
+                rating = m.rating,
+                repeatCount = m.repeatCount,
+                genres = EcosystemEngine.parseList(m.genres),
+                tags = EcosystemEngine.parseList(m.tags),
+            )
+        }
+        val itemsByCol = collectionItems.groupBy { it.collectionId }
+        val colInputs = collections.map { c ->
+            GraphCollectionNodeInput(
+                id = c.id,
+                name = c.name,
+                itemIds = itemsByCol[c.id].orEmpty().map { it.userMediaId },
+            )
+        }
+        LibraryGraphEngine.build(mediaInputs, colInputs)
+    }
+
+    val visibleNodes = remember(graph, showGenres, showCollections, showTags) {
+        graph.nodes.filter { n ->
+            when (n.type) {
+                "media" -> true
+                "genre" -> showGenres
+                "collection" -> showCollections
+                "tag" -> showTags
+                else -> false
+            }
+        }.take(48)
+    }
+    val visibleIds = remember(visibleNodes) { visibleNodes.map { it.id }.toSet() }
+    val visibleEdges = remember(graph, visibleIds) {
+        graph.edges.filter { it.source in visibleIds && it.target in visibleIds }
+    }
+    val layout = remember(visibleNodes) { LibraryGraphEngine.radialLayout(visibleNodes) }
+    val nodeById = remember(visibleNodes) { visibleNodes.associateBy { it.id } }
+    val selectedNode = selectedNodeId?.let { nodeById[it] }
+    val linkedNodes = remember(selectedNode, visibleEdges, nodeById) {
+        if (selectedNode == null) emptyList()
+        else visibleEdges.mapNotNull { e ->
+            when (selectedNode.id) {
+                e.source -> nodeById[e.target]
+                e.target -> nodeById[e.source]
+                else -> null
+            }
+        }.distinctBy { it.id }
+    }
+    val accentColor = MLockerColors.Accent
+    val mutedColor = MLockerColors.TextMuted
+
+    SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "LIBRARY GRAPH",
+                    color = MLockerColors.Accent,
+                    fontFamily = MonoFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "${graph.stats.nodeCount} NODES · ${graph.stats.edgeCount} LINKS",
+                    color = MLockerColors.TextMuted,
+                    fontFamily = MonoFamily,
+                    fontSize = 10.sp,
+                )
+            }
+            Text(
+                "On-device Room graph linking your titles, collections, genres, and tags. (Franchises, Journal & Ollama GraphRAG live on Desktop.)",
+                color = MLockerColors.TextSecondary,
+                fontSize = 12.sp,
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FilterChip(selected = showGenres, onClick = { showGenres = !showGenres }, label = { Text("Genres", fontSize = 11.sp) })
+                FilterChip(selected = showCollections, onClick = { showCollections = !showCollections }, label = { Text("Collections", fontSize = 11.sp) })
+                FilterChip(selected = showTags, onClick = { showTags = !showTags }, label = { Text("Tags", fontSize = 11.sp) })
+            }
+
+            if (visibleNodes.isNotEmpty()) {
+                val neighborIds = (linkedNodes.map { it.id } + listOfNotNull(selectedNode?.id)).toSet()
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .background(MLockerColors.BgSubtle, MaterialTheme.shapes.small),
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    for (edge in visibleEdges) {
+                        val p1 = layout[edge.source] ?: continue
+                        val p2 = layout[edge.target] ?: continue
+                        val hi = selectedNode == null || (edge.source in neighborIds && edge.target in neighborIds)
+                        drawLine(
+                            color = if (selectedNode != null && hi) accentColor else mutedColor.copy(alpha = if (hi) 0.35f else 0.08f),
+                            start = Offset(p1.x * w, p1.y * h),
+                            end = Offset(p2.x * w, p2.y * h),
+                            strokeWidth = if (selectedNode != null && hi) 2.5f else 1.2f,
+                        )
+                    }
+                    for (node in visibleNodes) {
+                        val p = layout[node.id] ?: continue
+                        val hi = selectedNode == null || node.id in neighborIds
+                        val color = when (node.type) {
+                            "media" -> accentColor
+                            "collection" -> Color(0xFF34D399)
+                            "genre" -> Color(0xFF60A5FA)
+                            else -> Color(0xFFFBBF24)
+                        }.copy(alpha = if (hi) 1f else 0.2f)
+                        val radius = if (node.id == selectedNode?.id) 13f else if (node.type == "collection") 11f else if (node.type == "media") 9f else 7f
+                        drawCircle(color = color, radius = radius, center = Offset(p.x * w, p.y * h))
+                    }
+                }
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (node in visibleNodes.take(18)) {
+                        FilterChip(
+                            selected = selectedNodeId == node.id,
+                            onClick = { selectedNodeId = if (selectedNodeId == node.id) null else node.id },
+                            label = { Text(node.label.take(18), fontSize = 11.sp) },
+                        )
+                    }
+                }
+                selectedNode?.let { node ->
+                    SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${node.type.uppercase()} · ${node.label}", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Connected to ${linkedNodes.size} node(s): ${linkedNodes.take(5).joinToString { it.label }}", color = MLockerColors.TextSecondary, fontSize = 11.sp)
+                            if (node.type == "media" && node.refId != null) {
+                                TextButton(
+                                    onClick = { onOpenMedia(node.refId) },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                ) {
+                                    Text("Open Title", color = MLockerColors.Accent, fontSize = 12.sp)
+                                }
                             }
                         }
                     }

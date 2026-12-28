@@ -18,6 +18,7 @@ import {
   Sparkles,
   ListChecks,
   Clock,
+  Network,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
@@ -116,6 +117,7 @@ export default function Navbar() {
 
   const quickItems = [
     { name: "Search & Add", href: "/search", icon: Search },
+    { name: "Library Graph", href: "/graph", icon: Network },
     { name: "Backlog", href: "/backlog", icon: ListChecks },
     { name: "Taste Profile", href: "/taste", icon: Sparkles },
     { name: "Settings", href: "/settings", icon: Settings },

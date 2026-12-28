@@ -407,6 +407,8 @@ private fun MLockerMobileApp(viewModel: MainViewModel) {
                     allMedia = allMedia,
                     sealedSessions = sealedSessions,
                     comparison = tasteComparison,
+                    collections = collections,
+                    collectionItems = collectionItems,
                     feedback = trackingSettings.recommendationFeedback,
                     releaseAlerts = trackingSettings.releaseAlerts,
                     quietHours = trackingSettings.quietHours,

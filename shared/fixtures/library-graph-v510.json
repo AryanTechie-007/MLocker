@@ -1,0 +1,64 @@
+{
+  "items": [
+    {
+      "id": "m-aot",
+      "title": "Attack on Titan",
+      "mediaType": "anime",
+      "status": "completed",
+      "rating": 9.5,
+      "isFavorite": true,
+      "genres": ["Action", "Drama"],
+      "tags": ["favorite"],
+      "watchedEpisodes": 89,
+      "totalEpisodes": 89,
+      "readChapters": 0,
+      "totalChapters": null,
+      "hoursPlayed": 0,
+      "repeatCount": 1,
+      "unitCount": 89,
+      "eventCount": 90,
+      "lastNote": "Peak finale",
+      "lastActivityAt": "2026-12-20T00:00:00.000Z",
+      "endDate": "2026-12-20T00:00:00.000Z",
+      "updatedAt": "2026-12-20T00:00:00.000Z"
+    },
+    {
+      "id": "m-frieren",
+      "title": "Frieren",
+      "mediaType": "anime",
+      "status": "in_progress",
+      "rating": 9.2,
+      "isFavorite": true,
+      "genres": ["Fantasy", "Drama"],
+      "tags": ["cozy"],
+      "watchedEpisodes": 14,
+      "totalEpisodes": 28,
+      "readChapters": 0,
+      "totalChapters": null,
+      "hoursPlayed": 0,
+      "repeatCount": 0,
+      "unitCount": 28,
+      "eventCount": 14,
+      "lastNote": null,
+      "lastActivityAt": "2026-12-28T00:00:00.000Z",
+      "endDate": null,
+      "updatedAt": "2026-12-28T00:00:00.000Z"
+    }
+  ],
+  "collections": [
+    {
+      "id": "c-top",
+      "name": "Top Anime",
+      "description": "All-time best",
+      "itemIds": ["m-aot", "m-frieren"]
+    }
+  ],
+  "expected": {
+    "mediaCount": 2,
+    "genreCount": 3,
+    "tagCount": 2,
+    "collectionCount": 1,
+    "nodeCount": 8,
+    "edgeCount": 8
+  }
+}

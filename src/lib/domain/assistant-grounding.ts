@@ -175,8 +175,9 @@ export function buildOllamaPrompt(args: {
   allItems: readonly GroundedLibrarianItem[];
   relevantItems: readonly GroundedLibrarianItem[];
   history: readonly LibrarianTurn[];
+  graphFacts?: readonly string[];
 }): string {
-  const { query, allItems, relevantItems, history } = args;
+  const { query, allItems, relevantItems, history, graphFacts } = args;
   const kind = detectAssistantQueryKind(query);
   const requestedType = detectRequestedMediaType(query);
 
@@ -271,10 +272,14 @@ export function buildOllamaPrompt(args: {
         ? recentActiveScoped.slice(0, 6).map((i) => formatCompactLine(i, getEffectiveActivityMs(i))).join("\n")
         : "NONE.",
       "",
-      "RELEVANT TITLES:",
-      relevantScoped.length > 0
-        ? relevantScoped.map((i) => formatCompactLine(i, getEffectiveActivityMs(i), true)).join("\n")
-        : "NONE."
+      graphFacts && graphFacts.length > 0
+        ? "GRAPH SUBGRAPH (titles + 1-hop collections, franchises, journal notes, sessions, releases):"
+        : "RELEVANT TITLES:",
+      graphFacts && graphFacts.length > 0
+        ? graphFacts.join("\n")
+        : relevantScoped.length > 0
+          ? relevantScoped.map((i) => formatCompactLine(i, getEffectiveActivityMs(i), true)).join("\n")
+          : "NONE."
     );
   }
 

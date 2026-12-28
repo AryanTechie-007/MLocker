@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Grounded Local AI Assistant Facts & Recency`;
+const releaseTitle = `Media Locker ${tagName} — Personal Knowledge Graph & GraphRAG`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v5.9.1 (Grounded Local AI Assistant Facts & Recency):",
-  "- **Pre-Computed Grounded Library Facts (`assistant-grounding.ts`):** Replaced the unorganized 80-line dateless text dump in `POST /api/assistant` with compact, intent-scoped Library Facts using real `lastActivityAt` / `MediaEvent` / `ActivitySession` timestamps, completion dates, and an explicit `REWATCHED / REPEATED` section.",
-  "- **Fixed Wrong Answers & Turn Echoing on Small Local Models:** Scoped factual lookup intents (`rewatches`, `last_activity`, `last_completed`, `active`) to only their relevant section with Ollama's `system` prompt and `temperature: 0.1`, cutting `qwen2.5:1.5b` CPU latency from ~25s to ~1.4–3.8s and stopping hallucinated rewatches and turn parroting.",
-  "- **Accurate Referenced Titles & Loading State:** Returned matching recent/active/rewatched titles instead of unrelated backlog items under **Referenced Titles**, and updated the `/discover` **Ask** button to show `Asking…` while waiting.",
+  "### Highlights in v5.10.0 (Personal Knowledge Graph & GraphRAG):",
+  "- **Full-Library Knowledge Graph (`library-graph.ts` / `LibraryGraphEngine.kt`):** Deterministic graph linking all MLocker entities (titles, genres, tags, collections, smart collections, franchises & watch orders, spoiler-masked journal notes, rating history, progress logs, planned releases, tracked session hours, units/events, provider refs, and goals). Shared TS/Kotlin parity fixture (`library-graph-v510.json`); zero schema changes (Desktop SQLite **v11** & Android Room **v2**).",
+  "- **Ollama GraphRAG (`POST /api/assistant`):** Feeds compact 1-hop graph subgraphs from all tables to local Ollama models so `qwen2.5:1.5b` answers accurately and fast, with live `graphMeta` chips showing nodes/links/sources consulted.",
+  "- **Interactive Library Graph (`/graph` + Android `LibraryGraphCard`):** Pan/zoom force-directed SVG graph with layer toggles, search, category filter, node cap, 1-hop highlight, and Node Inspector on Desktop/Web (linked in Sidebar, `Ctrl+K`, and `/discover`), plus a Room-backed Compose `Canvas` graph card on Android.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

@@ -147,6 +147,13 @@ interface AssistantAnswer {
   mode: "local_rules" | "local_ollama";
   reply: string;
   matches: { id: string; title: string; mediaType: string; reason: string }[];
+  graphMeta?: {
+    nodesConsulted: number;
+    edgesTraversed: number;
+    sourcesUsed: string[];
+    totalNodes: number;
+    totalEdges: number;
+  };
 }
 
 export default function DiscoverPage() {
@@ -669,16 +676,21 @@ export default function DiscoverPage() {
               MLocker Assistant (Ollama)
             </h2>
           </div>
-          <span
-            className={ollamaConnected ? "badge badge-completed" : "badge badge-plan"}
-            style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem" }}
-          >
-            {ollamaConnected
-              ? `Connected · ${assistantStatus?.model || "Ollama"}`
-              : assistantStatus?.reason === "unreachable"
-                ? "Ollama Unreachable"
-                : "Disabled"}
-          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <Link href="/graph" className="btn-secondary btn-sm" style={{ fontSize: "0.7rem", padding: "3px 8px" }}>
+              Explore Graph →
+            </Link>
+            <span
+              className={ollamaConnected ? "badge badge-completed" : "badge badge-plan"}
+              style={{ fontFamily: "var(--font-mono)", fontSize: "0.7rem" }}
+            >
+              {ollamaConnected
+                ? `Connected · ${assistantStatus?.model || "Ollama"}`
+                : assistantStatus?.reason === "unreachable"
+                  ? "Ollama Unreachable"
+                  : "Disabled"}
+            </span>
+          </div>
         </div>
         <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginBottom: "12px" }}>
           {ollamaConnected ? (
@@ -765,6 +777,11 @@ export default function DiscoverPage() {
                 {turn.content}
               </div>
             ))}
+          </div>
+        )}
+        {ollamaConnected && assistantAnswer?.graphMeta && (
+          <div style={{ marginTop: "8px", fontSize: "0.72rem", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+            GraphRAG: consulted {assistantAnswer.graphMeta.nodesConsulted} node(s) · {assistantAnswer.graphMeta.edgesTraversed} link(s) out of {assistantAnswer.graphMeta.totalNodes} nodes · Sources: {assistantAnswer.graphMeta.sourcesUsed.join(", ")}
           </div>
         )}
         {ollamaConnected && assistantAnswer && assistantAnswer.matches.length > 0 && (
