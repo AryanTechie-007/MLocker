@@ -153,10 +153,54 @@ describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
     const posB = computeGraphLayout(filtered.nodes, filtered.edges, 800, 500, 40);
     expect(posA).toEqual(posB);
     for (const pt of Object.values(posA)) {
-      expect(pt.x).toBeGreaterThanOrEqual(42);
-      expect(pt.x).toBeLessThanOrEqual(758);
-      expect(pt.y).toBeGreaterThanOrEqual(42);
-      expect(pt.y).toBeLessThanOrEqual(458);
+      expect(pt.x).toBeGreaterThanOrEqual(24);
+      expect(pt.x).toBeLessThanOrEqual(776);
+      expect(pt.y).toBeGreaterThanOrEqual(24);
+      expect(pt.y).toBeLessThanOrEqual(476);
     }
+  });
+
+  it("spreads unconnected media nodes in 2D instead of pinning them to border walls", () => {
+    const isolated = Array.from({ length: 24 }, (_, idx) => ({
+      id: `iso-${idx}`,
+      title: `Title ${idx + 1}`,
+      mediaType: "anime",
+      status: "in_progress",
+      rating: null,
+      isFavorite: false,
+      genres: [],
+      tags: [],
+      watchedEpisodes: 1,
+      totalEpisodes: 12,
+      readChapters: 0,
+      totalChapters: null,
+      hoursPlayed: 0,
+      repeatCount: 0,
+      unitCount: 0,
+      eventCount: 0,
+      lastNote: null,
+      posterUrl: `https://example.com/poster-${idx}.jpg`,
+      lastActivityAt: "2026-12-28T00:00:00.000Z",
+      endDate: null,
+      updatedAt: "2026-12-28T00:00:00.000Z",
+    }));
+    const graph = buildLibraryGraph({
+      items: isolated,
+      collections: [],
+      smartCollections: [],
+      franchises: [],
+      journalEntries: [],
+      ratingHistory: [],
+      progressLogs: [],
+      plannedEntries: [],
+      sessionSecondsByMedia: {},
+      providersByMedia: {},
+    });
+    expect(graph.nodes[0].posterUrl).toBe("https://example.com/poster-0.jpg");
+    const pos = computeGraphLayout(graph.nodes, graph.edges, 1200, 760, 60);
+    const xs = new Set(Object.values(pos).map((p) => Math.round(p.x / 20)));
+    const ys = new Set(Object.values(pos).map((p) => Math.round(p.y / 20)));
+    expect(xs.size).toBeGreaterThanOrEqual(5);
+    expect(ys.size).toBeGreaterThanOrEqual(3);
   });
 });

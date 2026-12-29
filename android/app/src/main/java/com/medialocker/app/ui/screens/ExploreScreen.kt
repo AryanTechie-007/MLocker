@@ -1142,7 +1142,7 @@ private fun LibraryGraphCard(
         }.distinctBy { it.id }
     }
     val accentColor = MLockerColors.Accent
-    val mutedColor = MLockerColors.TextMuted
+    val posterById = remember(allMedia) { allMedia.associate { it.id to it.posterUrl } }
 
     SurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1184,17 +1184,27 @@ private fun LibraryGraphCard(
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
-                        .background(MLockerColors.BgSubtle, MaterialTheme.shapes.small),
+                        .height(210.dp)
+                        .background(Color(0xFF050608), MaterialTheme.shapes.small),
                 ) {
                     val w = size.width
                     val h = size.height
+                    // Subtle constellation dot grid on constant black background
+                    var gx = 20f
+                    while (gx < w) {
+                        var gy = 20f
+                        while (gy < h) {
+                            drawCircle(color = Color.White.copy(alpha = 0.07f), radius = 1.2f, center = Offset(gx, gy))
+                            gy += 24f
+                        }
+                        gx += 24f
+                    }
                     for (edge in visibleEdges) {
                         val p1 = layout[edge.source] ?: continue
                         val p2 = layout[edge.target] ?: continue
                         val hi = selectedNode == null || (edge.source in neighborIds && edge.target in neighborIds)
                         drawLine(
-                            color = if (selectedNode != null && hi) accentColor else mutedColor.copy(alpha = if (hi) 0.35f else 0.08f),
+                            color = if (selectedNode != null && hi) accentColor else Color(0xFFCBD5E1).copy(alpha = if (hi) 0.35f else 0.07f),
                             start = Offset(p1.x * w, p1.y * h),
                             end = Offset(p2.x * w, p2.y * h),
                             strokeWidth = if (selectedNode != null && hi) 2.5f else 1.2f,
@@ -1204,11 +1214,11 @@ private fun LibraryGraphCard(
                         val p = layout[node.id] ?: continue
                         val hi = selectedNode == null || node.id in neighborIds
                         val color = when (node.type) {
-                            "media" -> accentColor
+                            "media" -> Color(0xFFFBBF24)
                             "collection" -> Color(0xFF34D399)
                             "genre" -> Color(0xFF60A5FA)
-                            else -> Color(0xFFFBBF24)
-                        }.copy(alpha = if (hi) 1f else 0.2f)
+                            else -> Color(0xFFF59E0B)
+                        }.copy(alpha = if (hi) 1f else 0.18f)
                         val radius = if (node.id == selectedNode?.id) 13f else if (node.type == "collection") 11f else if (node.type == "media") 9f else 7f
                         drawCircle(color = color, radius = radius, center = Offset(p.x * w, p.y * h))
                     }
@@ -1227,15 +1237,28 @@ private fun LibraryGraphCard(
                 }
                 selectedNode?.let { node ->
                     SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${node.type.uppercase()} · ${node.label}", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Connected to ${linkedNodes.size} node(s): ${linkedNodes.take(5).joinToString { it.label }}", color = MLockerColors.TextSecondary, fontSize = 11.sp)
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
                             if (node.type == "media" && node.refId != null) {
-                                TextButton(
-                                    onClick = { onOpenMedia(node.refId) },
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                ) {
-                                    Text("Open Title", color = MLockerColors.Accent, fontSize = 12.sp)
+                                MediaPoster(
+                                    posterUrl = posterById[node.refId],
+                                    title = node.label,
+                                    modifier = Modifier.width(44.dp).aspectRatio(2f / 3f),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${node.type.uppercase()} · ${node.label}", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Connected to ${linkedNodes.size} node(s): ${linkedNodes.take(5).joinToString { it.label }}", color = MLockerColors.TextSecondary, fontSize = 11.sp)
+                                if (node.type == "media" && node.refId != null) {
+                                    TextButton(
+                                        onClick = { onOpenMedia(node.refId) },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                    ) {
+                                        Text("Open Title", color = MLockerColors.Accent, fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }

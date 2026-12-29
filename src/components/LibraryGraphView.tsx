@@ -28,16 +28,24 @@ interface GraphApiResponse {
 
 const NODE_META: Record<
   GraphNodeType,
-  { label: string; color: string; radius: number }
+  { label: string; color: string; bg: string }
 > = {
-  media: { label: "Titles", color: "var(--accent)", radius: 11 },
-  franchise: { label: "Franchises", color: "#a78bfa", radius: 14 },
-  collection: { label: "Collections", color: "#34d399", radius: 13 },
-  smart_collection: { label: "Smart Lists", color: "#2dd4bf", radius: 11 },
-  genre: { label: "Genres", color: "#60a5fa", radius: 9 },
-  tag: { label: "Tags", color: "#fbbf24", radius: 8 },
-  journal: { label: "Journal", color: "#f472b6", radius: 8 },
-  release: { label: "Releases", color: "#fb923c", radius: 9 },
+  media: { label: "Titles", color: "#fbbf24", bg: "#1a1f2e" },
+  franchise: { label: "Franchises", color: "#a78bfa", bg: "#1f1533" },
+  collection: { label: "Collections", color: "#34d399", bg: "#0f2722" },
+  smart_collection: { label: "Smart Lists", color: "#2dd4bf", bg: "#0e2629" },
+  genre: { label: "Genres", color: "#60a5fa", bg: "#101f36" },
+  tag: { label: "Tags", color: "#f59e0b", bg: "#291e0c" },
+  journal: { label: "Journal", color: "#f472b6", bg: "#2b1322" },
+  release: { label: "Releases", color: "#fb923c", bg: "#2b190d" },
+};
+
+const STATUS_RING: Record<string, string> = {
+  completed: "#34d399",
+  in_progress: "#fbbf24",
+  plan_to_consume: "#60a5fa",
+  on_hold: "#a78bfa",
+  dropped: "#f87171",
 };
 
 const ALL_LAYER_TYPES: GraphNodeType[] = [
@@ -60,8 +68,28 @@ const MEDIA_FILTER_OPTIONS = [
   { value: "novel", label: "Books / Novels" },
 ];
 
-const CANVAS_W = 920;
-const CANVAS_H = 560;
+const CANVAS_W = 1200;
+const CANVAS_H = 760;
+
+function toCachedPosterSrc(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (/^https?:\/\//.test(raw)) return `/api/posters?url=${encodeURIComponent(raw)}`;
+  if (raw.startsWith("/")) return raw;
+  return null;
+}
+
+function getInitials(label: string): string {
+  const words = label
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !/^(the|a|an)$/i.test(w));
+  const picks = (words.length > 0 ? words : label.trim().split(/\s+/)).slice(0, 2);
+  return picks.map((w) => w[0]?.toUpperCase() ?? "").join("") || "?";
+}
+
+function safeClipId(nodeId: string): string {
+  return `clip-${nodeId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
 
 export default function LibraryGraphView() {
   const [enabledLayers, setEnabledLayers] = useState<GraphNodeType[]>([
@@ -74,8 +102,10 @@ export default function LibraryGraphView() {
   ]);
   const [mediaType, setMediaType] = useState("");
   const [query, setQuery] = useState("");
-  const [maxNodes, setMaxNodes] = useState(90);
+  const [maxNodes, setMaxNodes] = useState(60);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [brokenPosters, setBrokenPosters] = useState<Record<string, "direct" | "hidden">>({});
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
@@ -105,26 +135,28 @@ export default function LibraryGraphView() {
   const stats = data?.stats;
 
   const positions = useMemo(
-    () => computeGraphLayout(nodes, edges, CANVAS_W, CANVAS_H, 85),
+    () => computeGraphLayout(nodes, edges, CANVAS_W, CANVAS_H, 60),
     [nodes, edges]
   );
 
   const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
 
   const selectedNode = selectedId ? nodeById.get(selectedId) ?? null : null;
+  const focusId = selectedId ?? hoveredId;
+  const focusNode = focusId ? nodeById.get(focusId) ?? null : null;
 
-  const ego = useMemo(() => {
-    if (!selectedNode) return null;
-    const neighborIds = new Set<string>([selectedNode.id]);
+  const buildEgo = (center: GraphNode | null) => {
+    if (!center) return null;
+    const neighborIds = new Set<string>([center.id]);
     const linked: { node: GraphNode; edge: GraphEdge }[] = [];
     for (const edge of edges) {
-      if (edge.source === selectedNode.id) {
+      if (edge.source === center.id) {
         const nb = nodeById.get(edge.target);
         if (nb) {
           neighborIds.add(nb.id);
           linked.push({ node: nb, edge });
         }
-      } else if (edge.target === selectedNode.id) {
+      } else if (edge.target === center.id) {
         const nb = nodeById.get(edge.source);
         if (nb) {
           neighborIds.add(nb.id);
@@ -133,7 +165,30 @@ export default function LibraryGraphView() {
       }
     }
     return { neighborIds, linked };
-  }, [selectedNode, edges, nodeById]);
+  };
+
+  const ego = useMemo(() => buildEgo(focusNode), [focusNode, edges, nodeById]); // eslint-disable-line react-hooks/exhaustive-deps
+  const selectedEgo = useMemo(() => buildEgo(selectedNode), [selectedNode, edges, nodeById]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const resolvePosterSrc = (node: GraphNode): string | null => {
+    const raw = node.posterUrl;
+    if (!raw) return null;
+    const failState = brokenPosters[node.id];
+    if (failState === "hidden") return null;
+    if (failState === "direct") return /^https?:\/\//.test(raw) ? raw : null;
+    return toCachedPosterSrc(raw);
+  };
+
+  const handlePosterError = (node: GraphNode) => {
+    setBrokenPosters((prev) => {
+      const cur = prev[node.id];
+      if (!cur && node.posterUrl && /^https?:\/\//.test(node.posterUrl)) {
+        return { ...prev, [node.id]: "direct" };
+      }
+      if (cur === "hidden") return prev;
+      return { ...prev, [node.id]: "hidden" };
+    });
+  };
 
   const toggleLayer = (layer: GraphNodeType) => {
     setEnabledLayers((prev) => {
@@ -149,6 +204,7 @@ export default function LibraryGraphView() {
     setZoom(1);
     setPan({ x: 0, y: 0 });
     setSelectedId(null);
+    setHoveredId(null);
   };
 
   return (
@@ -172,11 +228,7 @@ export default function LibraryGraphView() {
             { label: "Tracked Hours", value: `${stats.totalSessionHours}h` },
             { label: "Rewatches", value: stats.totalRewatches },
           ].map((stat) => (
-            <div
-              key={stat.label}
-              className="surface-card"
-              style={{ padding: "10px 12px" }}
-            >
+            <div key={stat.label} className="surface-card" style={{ padding: "10px 12px" }}>
               <div style={{ fontSize: "0.68rem", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
                 {stat.label}
               </div>
@@ -189,15 +241,7 @@ export default function LibraryGraphView() {
       )}
 
       {/* Filter Toolbar */}
-      <div
-        className="surface-card"
-        style={{
-          padding: "12px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-        }}
-      >
+      <div className="surface-card" style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
           <div style={{ position: "relative", flex: "1 1 220px", minWidth: "180px" }}>
             <Search
@@ -238,20 +282,20 @@ export default function LibraryGraphView() {
             value={maxNodes}
             onChange={(e) => setMaxNodes(Number(e.target.value))}
             className="input-control"
-            style={{ fontSize: "0.82rem", width: "130px" }}
+            style={{ fontSize: "0.82rem", width: "136px" }}
             aria-label="Maximum visible nodes"
           >
-            <option value={50}>Up to 50 nodes</option>
-            <option value={90}>Up to 90 nodes</option>
-            <option value={150}>Up to 150 nodes</option>
-            <option value={220}>Up to 220 nodes</option>
+            <option value={30}>Up to 30 nodes</option>
+            <option value={60}>Up to 60 nodes</option>
+            <option value={100}>Up to 100 nodes</option>
+            <option value={160}>Up to 160 nodes</option>
           </select>
 
           <div style={{ display: "flex", gap: "4px", marginLeft: "auto" }}>
             <button
               type="button"
               className="btn-secondary btn-sm"
-              onClick={() => setZoom((z) => Math.min(2.6, Math.round((z + 0.25) * 100) / 100))}
+              onClick={() => setZoom((z) => Math.min(2.8, Math.round((z + 0.25) * 100) / 100))}
               title="Zoom in"
               aria-label="Zoom in"
             >
@@ -260,7 +304,7 @@ export default function LibraryGraphView() {
             <button
               type="button"
               className="btn-secondary btn-sm"
-              onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}
+              onClick={() => setZoom((z) => Math.max(0.45, Math.round((z - 0.25) * 100) / 100))}
               title="Zoom out"
               aria-label="Zoom out"
             >
@@ -278,7 +322,6 @@ export default function LibraryGraphView() {
           </div>
         </div>
 
-        {/* Layer pills */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" }}>
           {ALL_LAYER_TYPES.map((layer) => {
             const active = enabledLayers.includes(layer);
@@ -302,8 +345,8 @@ export default function LibraryGraphView() {
                     width: "8px",
                     height: "8px",
                     borderRadius: "50%",
-                    background: active ? "#fff" : meta.color,
-                    opacity: active ? 0.92 : 0.75,
+                    background: meta.color,
+                    border: active ? "1px solid rgba(0,0,0,0.35)" : "none",
                   }}
                 />
                 {meta.label}
@@ -320,23 +363,29 @@ export default function LibraryGraphView() {
         </div>
       </div>
 
-      {/* Main Canvas + Inspector Grid */}
+      {/* Main Black Observatory Canvas + Inspector */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) 300px",
+          gridTemplateColumns: "minmax(0, 1fr) 310px",
           gap: "12px",
           alignItems: "stretch",
         }}
         className="graph-workspace-grid"
       >
         <div
-          className="surface-card"
           style={{
             position: "relative",
             overflow: "hidden",
-            minHeight: "480px",
-            height: "560px",
+            minHeight: "520px",
+            height: "620px",
+            borderRadius: "12px",
+            backgroundColor: "#050608",
+            backgroundImage:
+              "radial-gradient(circle at 50% 45%, rgba(99, 102, 241, 0.08), transparent 62%), radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 28px 28px",
+            border: "1px solid rgba(255, 255, 255, 0.14)",
+            boxShadow: "inset 0 0 60px rgba(0, 0, 0, 0.85)",
             cursor: "grab",
             userSelect: "none",
           }}
@@ -362,24 +411,25 @@ export default function LibraryGraphView() {
           }}
           onPointerLeave={() => {
             dragRef.current.active = false;
+            setHoveredId(null);
           }}
           onWheel={(e) => {
             e.preventDefault();
             const delta = e.deltaY < 0 ? 0.12 : -0.12;
-            setZoom((z) => Math.max(0.5, Math.min(2.6, Math.round((z + delta) * 100) / 100)));
+            setZoom((z) => Math.max(0.45, Math.min(2.8, Math.round((z + delta) * 100) / 100)));
           }}
         >
           {loading && !data ? (
-            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: "0.86rem" }}>
+            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#9ca3af", fontSize: "0.88rem" }}>
               Building library knowledge graph…
             </div>
           ) : error ? (
-            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--status-dropped)", fontSize: "0.86rem" }}>
+            <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#f87171", fontSize: "0.88rem" }}>
               {getErrorMessage(error, "Failed to load library graph")}
             </div>
           ) : nodes.length === 0 ? (
-            <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px", color: "var(--text-muted)", fontSize: "0.86rem" }}>
-              <Network size={28} />
+            <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px", color: "#9ca3af", fontSize: "0.88rem" }}>
+              <Network size={30} />
               <span>No nodes match your current filters.</span>
             </div>
           ) : (
@@ -389,12 +439,29 @@ export default function LibraryGraphView() {
               role="img"
               aria-label="Interactive library knowledge graph"
             >
+              <defs>
+                {nodes
+                  .filter((n) => n.type === "media")
+                  .map((n) => {
+                    const isFocused = focusId === n.id;
+                    const pw = isFocused ? 46 : 38;
+                    const ph = isFocused ? 64 : 52;
+                    return (
+                      <clipPath key={n.id} id={safeClipId(n.id)}>
+                        <rect x={-pw / 2} y={-ph / 2} width={pw} height={ph} rx={7} ry={7} />
+                      </clipPath>
+                    );
+                  })}
+              </defs>
+
               <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
                 {/* Edges */}
                 {edges.map((edge) => {
                   const p1 = positions[edge.source];
                   const p2 = positions[edge.target];
                   if (!p1 || !p2) return null;
+                  const targetNode = nodeById.get(edge.target);
+                  const edgeColor = targetNode ? NODE_META[targetNode.type].color : "#94a3b8";
                   const highlighted =
                     !ego ||
                     (ego.neighborIds.has(edge.source) && ego.neighborIds.has(edge.target));
@@ -405,120 +472,252 @@ export default function LibraryGraphView() {
                       y1={p1.y}
                       x2={p2.x}
                       y2={p2.y}
-                      stroke={highlighted && ego ? "var(--accent)" : "var(--text-muted)"}
-                      strokeOpacity={ego ? (highlighted ? 0.85 : 0.08) : 0.28}
-                      strokeWidth={highlighted && ego ? 1.8 : 1}
+                      stroke={highlighted && ego ? edgeColor : "#cbd5e1"}
+                      strokeOpacity={ego ? (highlighted ? 0.85 : 0.06) : 0.28}
+                      strokeWidth={highlighted && ego ? 2.2 : 1.15}
                     />
                   );
                 })}
 
-                {/* Nodes */}
-                {nodes.map((node) => {
-                  const p = positions[node.id];
-                  if (!p) return null;
-                  const meta = NODE_META[node.type];
-                  const isSelected = selectedNode?.id === node.id;
-                  const isNeighbor = !ego || ego.neighborIds.has(node.id);
-                  const r = meta.radius + Math.min(6, Math.floor(node.degree / 3));
-                  const shortLabel =
-                    node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label;
-                  const showLabel = isSelected || (ego && isNeighbor) || nodes.length <= 55 || node.degree >= 4;
+                {/* Non-media hub pills first (so media posters layer neatly above thin stems) */}
+                {nodes
+                  .filter((n) => n.type !== "media")
+                  .map((node) => {
+                    const p = positions[node.id];
+                    if (!p) return null;
+                    const meta = NODE_META[node.type];
+                    const isSelected = selectedId === node.id;
+                    const isNeighbor = !ego || ego.neighborIds.has(node.id);
+                    const text = node.label.length > 16 ? `${node.label.slice(0, 15)}…` : node.label;
+                    const pillW = Math.max(66, Math.min(138, text.length * 6.8 + 20));
+                    const pillH = node.type === "franchise" || node.type === "collection" ? 26 : 22;
 
-                  return (
-                    <g
-                      key={node.id}
-                      data-node-id={node.id}
-                      transform={`translate(${p.x} ${p.y})`}
-                      style={{ cursor: "pointer", opacity: isNeighbor ? 1 : 0.18 }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedId((prev) => (prev === node.id ? null : node.id));
-                      }}
-                    >
-                      {isSelected && (
-                        <circle
-                          r={r + 6}
-                          fill="none"
-                          stroke="var(--accent)"
-                          strokeWidth={2}
-                          strokeOpacity={0.9}
+                    return (
+                      <g
+                        key={node.id}
+                        data-node-id={node.id}
+                        transform={`translate(${p.x} ${p.y})`}
+                        style={{ cursor: "pointer", opacity: isNeighbor ? 1 : 0.16, transition: "opacity 140ms ease" }}
+                        onMouseEnter={() => setHoveredId(node.id)}
+                        onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId((prev) => (prev === node.id ? null : node.id));
+                        }}
+                      >
+                        <rect
+                          x={-pillW / 2}
+                          y={-pillH / 2}
+                          width={pillW}
+                          height={pillH}
+                          rx={pillH / 2}
+                          fill={meta.bg}
+                          stroke={meta.color}
+                          strokeWidth={isSelected ? 2.4 : 1.4}
                         />
-                      )}
-                      <circle
-                        r={r}
-                        fill={meta.color}
-                        stroke="var(--bg-main)"
-                        strokeWidth={1.6}
-                      />
-                      {showLabel && (
+                        <circle
+                          cx={-pillW / 2 + 10}
+                          cy={0}
+                          r={3.5}
+                          fill={meta.color}
+                        />
                         <text
-                          y={r + 12}
+                          x={5}
+                          y={3.8}
                           textAnchor="middle"
-                          fontSize={isSelected ? 11.5 : 9.5}
-                          fontWeight={isSelected ? 700 : 500}
-                          fill="var(--text-main)"
+                          fontSize={10}
+                          fontWeight={600}
+                          fill="#f8fafc"
                           style={{ pointerEvents: "none" }}
                         >
-                          {shortLabel}
+                          {text}
                         </text>
-                      )}
-                    </g>
-                  );
-                })}
+                      </g>
+                    );
+                  })}
+
+                {/* Media nodes with Title Posters */}
+                {nodes
+                  .filter((n) => n.type === "media")
+                  .map((node) => {
+                    const p = positions[node.id];
+                    if (!p) return null;
+                    const isSelected = selectedId === node.id;
+                    const isFocused = focusId === node.id;
+                    const isNeighbor = !ego || ego.neighborIds.has(node.id);
+                    const pw = isFocused ? 46 : 38;
+                    const ph = isFocused ? 64 : 52;
+                    const ringColor = isSelected
+                      ? "#fbbf24"
+                      : (node.status && STATUS_RING[node.status]) || NODE_META.media.color;
+                    const posterSrc = resolvePosterSrc(node);
+                    const shortLabel =
+                      node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label;
+                    const pillW = Math.max(54, Math.min(132, shortLabel.length * 6.0 + 12));
+                    const showLabel = isFocused || (ego && isNeighbor) || nodes.length <= 48 || zoom >= 0.9;
+
+                    return (
+                      <g
+                        key={node.id}
+                        data-node-id={node.id}
+                        transform={`translate(${p.x} ${p.y})`}
+                        style={{ cursor: "pointer", opacity: isNeighbor ? 1 : 0.16, transition: "opacity 140ms ease" }}
+                        onMouseEnter={() => setHoveredId(node.id)}
+                        onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId((prev) => (prev === node.id ? null : node.id));
+                        }}
+                      >
+                        {isFocused && (
+                          <rect
+                            x={-pw / 2 - 4}
+                            y={-ph / 2 - 4}
+                            width={pw + 8}
+                            height={ph + 8}
+                            rx={10}
+                            fill="none"
+                            stroke={ringColor}
+                            strokeWidth={2.2}
+                            strokeOpacity={0.75}
+                          />
+                        )}
+                        <rect
+                          x={-pw / 2}
+                          y={-ph / 2}
+                          width={pw}
+                          height={ph}
+                          rx={7}
+                          fill="#131620"
+                          stroke={ringColor}
+                          strokeWidth={isFocused ? 2.4 : 1.5}
+                        />
+                        {posterSrc ? (
+                          <image
+                            href={posterSrc}
+                            x={-pw / 2}
+                            y={-ph / 2}
+                            width={pw}
+                            height={ph}
+                            preserveAspectRatio="xMidYMid slice"
+                            clipPath={`url(#${safeClipId(node.id)})`}
+                            onError={() => handlePosterError(node)}
+                          />
+                        ) : (
+                          <text
+                            y={4}
+                            textAnchor="middle"
+                            fontSize={12}
+                            fontWeight={700}
+                            fill="#e2e8f0"
+                            style={{ pointerEvents: "none" }}
+                          >
+                            {getInitials(node.label)}
+                          </text>
+                        )}
+                        {showLabel && (
+                          <g transform={`translate(0 ${ph / 2 + 11})`}>
+                            <rect
+                              x={-pillW / 2}
+                              y={-8.5}
+                              width={pillW}
+                              height={16}
+                              rx={8}
+                              fill="rgba(5, 6, 8, 0.9)"
+                              stroke="rgba(255, 255, 255, 0.14)"
+                              strokeWidth={0.8}
+                            />
+                            <text
+                              y={3.2}
+                              textAnchor="middle"
+                              fontSize={9.2}
+                              fontWeight={isFocused ? 700 : 500}
+                              fill="#f8fafc"
+                              style={{ pointerEvents: "none" }}
+                            >
+                              {shortLabel}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
               </g>
             </svg>
           )}
           <div
             style={{
               position: "absolute",
-              bottom: "8px",
-              left: "10px",
+              bottom: "10px",
+              left: "12px",
               fontSize: "0.7rem",
-              color: "var(--text-muted)",
+              color: "#cbd5e1",
               pointerEvents: "none",
-              background: "var(--bg-elevated)",
-              padding: "3px 8px",
+              background: "rgba(5, 6, 8, 0.88)",
+              padding: "4px 10px",
               borderRadius: "999px",
-              border: "1px solid var(--border-subtle)",
+              border: "1px solid rgba(255, 255, 255, 0.14)",
             }}
           >
-            Showing {nodes.length} nodes · {edges.length} links · Drag to pan · Scroll to zoom · Click a node to inspect
+            {nodes.length} nodes · {edges.length} links · Drag to pan · Scroll to zoom · Hover or click any poster
           </div>
         </div>
 
         {/* Inspector Sidebar */}
         <aside
-          className="surface-card"
           style={{
             padding: "14px",
             display: "flex",
             flexDirection: "column",
             gap: "10px",
-            maxHeight: "560px",
+            maxHeight: "620px",
             overflowY: "auto",
+            borderRadius: "12px",
+            backgroundColor: "#0a0c12",
+            border: "1px solid rgba(255, 255, 255, 0.14)",
+            color: "#f8fafc",
           }}
         >
           {!selectedNode ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", color: "var(--text-secondary)", fontSize: "0.82rem" }}>
-              <div style={{ fontWeight: 700, color: "var(--text-main)", fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "6px" }}>
-                <Network size={16} style={{ color: "var(--accent)" }} /> Node Inspector
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px", color: "#cbd5e1", fontSize: "0.82rem" }}>
+              <div style={{ fontWeight: 700, color: "#ffffff", fontSize: "0.94rem", display: "flex", alignItems: "center", gap: "6px" }}>
+                <Network size={16} style={{ color: "#fbbf24" }} /> Node Inspector
               </div>
-              <p style={{ margin: 0 }}>
-                Click any node in the graph to highlight its direct 1-hop neighborhood across titles, franchises, collections, genres, tags, journal notes, and release reminders.
+              <p style={{ margin: 0, lineHeight: 1.45 }}>
+                Hover any poster or hub pill to preview its links. Click to pin its 1-hop neighborhood and inspect details.
               </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "4px" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "2px" }}>
                 {ALL_LAYER_TYPES.map((t) => (
                   <div key={t} style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.76rem" }}>
                     <span style={{ width: "10px", height: "10px", borderRadius: "50%", background: NODE_META[t].color, flexShrink: 0 }} />
-                    <span style={{ color: "var(--text-main)" }}>{NODE_META[t].label}</span>
+                    <span style={{ color: "#f1f5f9" }}>{NODE_META[t].label}</span>
                   </div>
                 ))}
+              </div>
+              <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: "8px", fontSize: "0.74rem", color: "#94a3b8" }}>
+                Poster ring colors: Completed (green) · In Progress (amber) · Backlog (blue) · On Hold (violet) · Dropped (red)
               </div>
             </div>
           ) : (
             <>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "8px" }}>
-                <div>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
+                {selectedNode.type === "media" && resolvePosterSrc(selectedNode) && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={resolvePosterSrc(selectedNode)!}
+                    alt={selectedNode.label}
+                    onError={() => handlePosterError(selectedNode)}
+                    style={{
+                      width: "54px",
+                      height: "76px",
+                      objectFit: "cover",
+                      borderRadius: "6px",
+                      border: `1.5px solid ${(selectedNode.status && STATUS_RING[selectedNode.status]) || NODE_META.media.color}`,
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <span
                     style={{
                       display: "inline-block",
@@ -531,21 +730,28 @@ export default function LibraryGraphView() {
                   >
                     {NODE_META[selectedNode.type].label.replace(/s$/, "")}
                   </span>
-                  <h3 style={{ margin: "2px 0 0", fontSize: "1rem", fontWeight: 700, color: "var(--text-main)" }}>
+                  <h3 style={{ margin: "2px 0 0", fontSize: "0.98rem", fontWeight: 700, color: "#ffffff" }}>
                     {selectedNode.label}
                   </h3>
                 </div>
                 <button
                   type="button"
-                  className="btn-ghost btn-sm"
                   onClick={() => setSelectedId(null)}
-                  style={{ padding: "4px", fontSize: "0.72rem" }}
+                  style={{
+                    background: "rgba(255,255,255,0.08)",
+                    color: "#e2e8f0",
+                    border: "1px solid rgba(255,255,255,0.14)",
+                    borderRadius: "6px",
+                    padding: "4px 8px",
+                    fontSize: "0.7rem",
+                    cursor: "pointer",
+                  }}
                 >
                   Clear
                 </button>
               </div>
 
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "0.74rem", color: "var(--text-secondary)" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", fontSize: "0.72rem" }}>
                 {selectedNode.mediaType && <span className="badge badge-plan">{selectedNode.mediaType}</span>}
                 {selectedNode.status && <span className="badge badge-watching">{selectedNode.status.replace(/_/g, " ")}</span>}
                 {selectedNode.progressLabel && <span className="badge badge-plan">{selectedNode.progressLabel}</span>}
@@ -560,20 +766,18 @@ export default function LibraryGraphView() {
               </div>
 
               {selectedNode.subtitle && (
-                <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
-                  {selectedNode.subtitle}
-                </div>
+                <div style={{ fontSize: "0.76rem", color: "#94a3b8" }}>{selectedNode.subtitle}</div>
               )}
 
               {selectedNode.snippet && (
                 <div
                   style={{
                     fontSize: "0.78rem",
-                    color: "var(--text-secondary)",
-                    background: "var(--bg-subtle)",
+                    color: "#e2e8f0",
+                    background: "rgba(255, 255, 255, 0.05)",
                     padding: "8px 10px",
                     borderRadius: "6px",
-                    border: "1px solid var(--border-subtle)",
+                    border: "1px solid rgba(255, 255, 255, 0.1)",
                   }}
                 >
                   {selectedNode.snippet}
@@ -590,33 +794,38 @@ export default function LibraryGraphView() {
                 </Link>
               )}
 
-              <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: "8px" }}>
-                <div style={{ fontSize: "0.7rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)", marginBottom: "6px" }}>
-                  Connected Nodes ({ego?.linked.length ?? 0})
+              <div style={{ borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: "8px" }}>
+                <div style={{ fontSize: "0.68rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#94a3b8", marginBottom: "6px" }}>
+                  Connected Nodes ({selectedEgo?.linked.length ?? 0})
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
-                  {(ego?.linked ?? []).slice(0, 30).map(({ node: nb, edge }) => (
+                  {(selectedEgo?.linked ?? []).slice(0, 30).map(({ node: nb, edge }) => (
                     <button
                       key={edge.id}
                       type="button"
-                      className="btn-ghost"
                       onClick={() => setSelectedId(nb.id)}
                       style={{
+                        display: "flex",
+                        alignItems: "center",
                         justifyContent: "space-between",
-                        padding: "5px 8px",
+                        gap: "8px",
+                        padding: "6px 8px",
                         fontSize: "0.78rem",
                         textAlign: "left",
-                        border: "1px solid var(--border-subtle)",
+                        background: "rgba(255,255,255,0.04)",
+                        border: "1px solid rgba(255,255,255,0.1)",
                         borderRadius: "6px",
+                        color: "#f8fafc",
+                        cursor: "pointer",
                       }}
                     >
                       <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
                         <span style={{ width: "7px", height: "7px", borderRadius: "50%", background: NODE_META[nb.type].color, flexShrink: 0 }} />
-                        <span style={{ color: "var(--text-main)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {nb.label}
                         </span>
                       </span>
-                      <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", flexShrink: 0 }}>
+                      <span style={{ fontSize: "0.68rem", color: "#94a3b8", flexShrink: 0 }}>
                         {edge.label || nb.type}
                       </span>
                     </button>

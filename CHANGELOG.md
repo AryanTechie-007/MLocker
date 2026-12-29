@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [6.0.1] — 2026-12-29 — *Library Graph Constellation Redesign & Poster Nodes*
+- **Fixed Wall-Clamping Layout Bug (`library-graph.ts`):** Replaced the repulsive force loop that pinned unconnected nodes against canvas borders with a deterministic connected-component constellation + starfield grid + collision-resolution layout so posters and hubs always spread cleanly in 2D.
+- **Constant Deep Black Observatory Canvas & Title Posters (`LibraryGraphView.tsx`):** Gave the `/graph` canvas and Node Inspector a constant opaque black background (`#050608` / `#0a0c12`) with a subtle dot grid so links and labels stay crisp over any wallpaper or glassmorphism slider; rendered offline-cached title posters (`/api/posters?url=...` with monogram fallback) inside rounded media nodes with status-colored rings, dark-backed pill labels, hover link previews, and poster previews inside the Node Inspector.
+- **Android Companion Parity:** Updated `LibraryGraphCard` in `ExploreScreen.kt` to use the same constant solid black (`#050608`) canvas with a subtle constellation dot grid and poster thumbnail in the selected Node Inspector; bumped to `6.0.1` (`versionCode = 63`).
+
 ## [6.0.0] — 2026-12-28 — *Balanced Settings Layout*
 - **Balanced Settings Grid (`src/app/settings/page.tsx`):** Moved **Duplicate Merge** into the left column opposite **Metadata Refresh Manager** on the right, and spanned **Diagnostics** horizontally across the full bottom width as the final tile so both columns align cleanly. Android stays on its single-column scrollable settings layout and bumps to `6.0.0` (`versionCode = 62`) for unified multi-platform parity.
 

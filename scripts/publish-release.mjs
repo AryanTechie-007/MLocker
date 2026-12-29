@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Balanced Settings Layout`;
+const releaseTitle = `Media Locker ${tagName} — Library Graph Redesign & Poster Nodes`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,9 +40,9 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v6.0.0 (Balanced Settings Layout):",
-  "- **Balanced Settings Grid:** Moved **Duplicate Merge** into the left column opposite **Metadata Refresh Manager** on the right, and placed **Diagnostics** horizontally across the full bottom width as the final tile.",
-  "- **Builds on v5.10.0:** Includes the full **Personal Knowledge Graph & GraphRAG** (`/graph`, `GET /api/graph`, full-library Ollama subgraph retrieval, and Android Compose `LibraryGraphCard`).",
+  "### Highlights in v6.0.1 (Library Graph Constellation Redesign & Poster Nodes):",
+  "- **Fixed Wall-Clamping Layout Bug:** Replaced the old repulsive force loop that pinned nodes along borders with a connected-component constellation + balanced starfield grid + collision-resolution layout.",
+  "- **Constant Black Canvas & Title Posters:** Gave `/graph` and Android's `LibraryGraphCard` a constant opaque black (`#050608`) background with a subtle dot grid so links and labels are always crisp over any custom wallpaper or glassmorphism slider; added rounded **title posters** (offline-cached via `/api/posters?url=...` with monogram fallback), status-colored rings, dark-backed pill labels, hover link previews, and poster previews inside the Node Inspector.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

@@ -12,6 +12,8 @@
 import type { LibrarianItem, LibrarianTurn } from "./librarian";
 
 export interface GroundedLibrarianItem extends LibrarianItem {
+  /** Optional cover poster URL for visual graph & UI cards. */
+  posterUrl?: string | null;
   /** Latest real consumption activity (MediaEvent / ActivitySession / UserMedia.lastActivityAt). */
   lastActivityAt: string | null;
   /** Completion date (UserMedia.endDate). */

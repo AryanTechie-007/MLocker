@@ -238,6 +238,7 @@ export async function loadUserLibraryGraph(userId: string): Promise<LoadedLibrar
       unitCount: unitMap.get(i.id) ?? 0,
       eventCount: eventMap.get(i.id) ?? 0,
       lastNote: noteMap.get(i.id) ?? null,
+      posterUrl: i.posterUrl ?? null,
       lastActivityAt: actMs ? new Date(actMs).toISOString() : null,
       endDate: endDateMap.get(i.id) ?? null,
       updatedAt: new Date(i.updatedAt).toISOString(),
