@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Living Library Graph, Full Node View & Larger Posters`;
+const releaseTitle = `Media Locker ${tagName} — Library-Sized 180×270 Graph Poster Nodes & All Titles Visible`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,10 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v6.2.0 (Living Library Graph, Full Node View & Larger Posters):",
-  "- **Show Every Node Directly:** Defaulted the Library Graph to **All nodes** with **Tags** enabled and removed the hidden `120`/`300` API and Android `40`-title caps so your entire constellation renders directly on load.",
-  "- **Larger Posters & Wide Open Space:** Scaled poster cards to **`92×130` px** (with `68×96` Node Inspector previews, bolder hub pills, and Android halo nodes), paired with wider `computeGraphWorldSize` spacing so every card breathes cleanly.",
-  "- **Constantly Moving & Mouse-Responsive:** Added 60fps zero-re-render orbital drift, a cursor-tracking ambient nebula glow, magnetic cursor-wake ripples, elastic node dragging with coupled edge tethers, hover stabilization for easy clicking, and a **`Live` / `Paused`** toggle (`Space`). Android mirrors with `withFrameNanos` orbital drift.",
+  "### Highlights in v6.3.0 (Library-Sized 180×270 Graph Poster Nodes & All Titles Visible):",
+  "- **Exact Library Poster Size (`180×270` px):** Every media node now matches the desktop Library poster card dimensions (`2:3` aspect ratio), paired with larger hub pills (`20–24px`), eager poster loading, and a `1×1` overflow-visible SVG edge layer.",
+  "- **All Titles Shown & Opens at True 100% Scale:** Opens and resets directly at `100%` zoom centered on the densest cluster with **`Labels: All`** enabled by default so every title is immediately legible alongside wide open spacing (`285,000 px²/node`). Press **`Fit All (0)`** anytime to zoom out over the entire constellation (`minZoom = 0.05`).",
+  "- **Android Parity:** Scaled Android's constellation world (`88,000 px²/node`), larger halo nodes (`38f`/`42f`/`28f`), and `1.0f` opening scale with labels visible.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

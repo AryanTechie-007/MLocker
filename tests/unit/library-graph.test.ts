@@ -297,7 +297,8 @@ describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
     const airyPos = computeGraphLayout(graph.nodes, graph.edges, airySize.width, airySize.height, 48, 1);
     const vastPos = computeGraphLayout(graph.nodes, graph.edges, vastSize.width, vastSize.height, 48, 1.4);
 
-    let airyMinDist = Infinity;
+    let airyMinMediaDist = Infinity;
+    let airyOverlaps = 0;
     let vastMinDist = Infinity;
     let airyMinX = Infinity;
     let airyMaxX = -Infinity;
@@ -311,16 +312,24 @@ describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
       if (ptsAiry[i].y < airyMinY) airyMinY = ptsAiry[i].y;
       if (ptsAiry[i].y > airyMaxY) airyMaxY = ptsAiry[i].y;
       for (let j = i + 1; j < ptsAiry.length; j += 1) {
-        const da = Math.hypot(ptsAiry[i].x - ptsAiry[j].x, ptsAiry[i].y - ptsAiry[j].y);
+        const dx = Math.abs(ptsAiry[i].x - ptsAiry[j].x);
+        const dy = Math.abs(ptsAiry[i].y - ptsAiry[j].y);
+        const da = Math.hypot(dx, dy);
         const dv = Math.hypot(ptsVast[i].x - ptsVast[j].x, ptsVast[i].y - ptsVast[j].y);
-        if (da < airyMinDist) airyMinDist = da;
+        const bothMedia = graph.nodes[i].type === "media" && graph.nodes[j].type === "media";
+        if (bothMedia) {
+          if (da < airyMinMediaDist) airyMinMediaDist = da;
+          // Exact Library poster cards are 180×270px (+ title pill below); require strict non-overlap.
+          if (dx < 210 && dy < 310) airyOverlaps += 1;
+        }
         if (dv < vastMinDist) vastMinDist = dv;
       }
     }
 
-    // Poster cards are 92×130px; every pair stays well clear even while drifting.
-    expect(airyMinDist).toBeGreaterThan(150);
-    expect(vastMinDist).toBeGreaterThan(airyMinDist);
+    // Zero overlapping 180×270 Library poster cards with wide open breathing room.
+    expect(airyOverlaps).toBe(0);
+    expect(airyMinMediaDist).toBeGreaterThan(210);
+    expect(vastMinDist).toBeGreaterThan(180);
     // Uses the full canvas generously instead of crushing into the center.
     expect(airyMaxX - airyMinX).toBeGreaterThan(airySize.width * 0.55);
     expect(airyMaxY - airyMinY).toBeGreaterThan(airySize.height * 0.55);

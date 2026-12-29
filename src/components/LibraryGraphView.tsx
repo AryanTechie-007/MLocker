@@ -100,10 +100,11 @@ const SPACING_MULTIPLIER: Record<SpacingMode, number> = {
   vast: 1.42,
 };
 
-const MIN_ZOOM = 0.08;
-const MAX_ZOOM = 2.6;
-const MEDIA_CARD_W = 92;
-const MEDIA_CARD_H = 130;
+const MIN_ZOOM = 0.05;
+const MAX_ZOOM = 2.4;
+// Exact desktop Library poster card size (minmax(175px, 1fr) at 2:3 ratio ≈ 180×270px).
+const MEDIA_CARD_W = 180;
+const MEDIA_CARD_H = 270;
 
 function clampZoom(z: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
@@ -151,8 +152,8 @@ function computeFitCamera(
   for (const node of nodes) {
     const p = positions[node.id];
     if (!p) continue;
-    const hw = node.type === "media" ? MEDIA_CARD_W * 0.72 : 112;
-    const hh = node.type === "media" ? MEDIA_CARD_H * 0.78 : 38;
+    const hw = node.type === "media" ? MEDIA_CARD_W * 0.65 : 160;
+    const hh = node.type === "media" ? MEDIA_CARD_H * 0.72 : 52;
     if (p.x - hw < minX) minX = p.x - hw;
     if (p.x + hw > maxX) maxX = p.x + hw;
     if (p.y - hh < minY) minY = p.y - hh;
@@ -175,6 +176,33 @@ function computeFitCamera(
     x: viewW / 2 - midX * zoom,
     y: centerY - midY * zoom,
     zoom,
+  };
+}
+
+function computeInitialCamera(
+  positions: Record<string, GraphPoint>,
+  nodes: readonly GraphNode[],
+  viewW: number,
+  viewH: number,
+  topInset = 24
+): CameraState {
+  if (nodes.length === 0 || viewW <= 0 || viewH <= 0) {
+    return { x: 0, y: 0, zoom: 1 };
+  }
+  // Open at 100% zoom so every media poster matches the Library card size (180×270px) directly,
+  // centered on the highest-degree hub or densest constellation center.
+  let anchor = nodes[0];
+  for (const node of nodes) {
+    if (node.degree > anchor.degree) anchor = node;
+  }
+  const p = positions[anchor.id];
+  if (!p) return computeFitCamera(positions, nodes, viewW, viewH, topInset);
+  const availH = Math.max(180, viewH - topInset);
+  const centerY = topInset + availH / 2;
+  return {
+    x: viewW / 2 - p.x,
+    y: centerY - p.y,
+    zoom: 1,
   };
 }
 
@@ -281,7 +309,7 @@ const GraphMediaNode = memo(function GraphMediaNode({
   const ringColor = isSelected
     ? "#fbbf24"
     : (node.status && STATUS_RING[node.status]) || NODE_META.media.color;
-  const shortLabel = node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label;
+  const shortLabel = node.label.length > 26 ? `${node.label.slice(0, 25)}…` : node.label;
   const bindRef = useCallback(
     (el: HTMLButtonElement | null) => registerEl(node.id, el),
     [node.id, registerEl]
@@ -329,7 +357,7 @@ const GraphMediaNode = memo(function GraphMediaNode({
             alt={node.label}
             width={MEDIA_CARD_W}
             height={MEDIA_CARD_H}
-            loading="lazy"
+            loading="eager"
             decoding="async"
             draggable={false}
             className="mlg-poster-img"
@@ -376,7 +404,7 @@ export default function LibraryGraphView() {
   const [query, setQuery] = useState("");
   const [maxNodes, setMaxNodes] = useState<MaxNodesOption>("all");
   const [spacingMode, setSpacingMode] = useState<SpacingMode>("airy");
-  const [labelMode, setLabelMode] = useState<LabelMode>("auto");
+  const [labelMode, setLabelMode] = useState<LabelMode>("all");
   const [motionEnabled, setMotionEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -565,7 +593,7 @@ export default function LibraryGraphView() {
       phase[i] = seedA * Math.PI * 2;
       freqX[i] = 0.28 + seedB * 0.34;
       freqY[i] = 0.22 + ((seedB * 1.618) % 1) * 0.3;
-      const baseAmp = isHub ? 14 + seedC * 12 : 24 + seedC * 22;
+      const baseAmp = isHub ? 18 + seedC * 16 : 30 + seedC * 28;
       amp[i] = baseAmp * Math.max(0.8, Math.min(1.35, spacingMultiplier));
       const el = nodeElsRef.current.get(node.id);
       if (el) {
@@ -631,7 +659,7 @@ export default function LibraryGraphView() {
       const hoverIdx = activeFocus ? idxById.get(activeFocus) ?? -1 : -1;
 
       const camZoom = cameraRef.current.zoom;
-      const cursorRadius = Math.max(280, Math.min(760, 260 / Math.max(0.26, Math.min(1.2, camZoom))));
+      const cursorRadius = Math.max(380, Math.min(980, 360 / Math.max(0.26, Math.min(1.2, camZoom))));
       const cursorRadiusSq = cursorRadius * cursorRadius;
       const damp = Math.exp(-5.2 * dt);
 
@@ -896,15 +924,28 @@ export default function LibraryGraphView() {
     [cancelAnimation, scheduleTransform]
   );
 
-  // Auto-fit when graph data, layout, spacing, or fullscreen state changes
-  const autoFitKey = `${apiUrl}|${spacingMode}|${nodes.length}|${worldSize.width}x${worldSize.height}|${isFullscreen}`;
+  const openAtLibraryScale = useCallback(
+    (animate = false) => {
+      const vp = viewportRef.current;
+      if (!vp || nodes.length === 0) return;
+      const rect = vp.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const next = computeInitialCamera(positions, nodes, rect.width, rect.height, getTopInset());
+      if (animate) animateCameraTo(next);
+      else setCameraImmediate(next);
+    },
+    [nodes, positions, getTopInset, animateCameraTo, setCameraImmediate]
+  );
+
+  // Open at exact 100% Library poster scale when graph data or spacing loads/changes
+  const initViewKey = `${apiUrl}|${spacingMode}|${nodes.length}|${worldSize.width}x${worldSize.height}`;
   useEffect(() => {
     if (nodes.length === 0) return;
-    const id = window.requestAnimationFrame(() => fitToViewport(false));
+    const id = window.requestAnimationFrame(() => openAtLibraryScale(false));
     return () => window.cancelAnimationFrame(id);
-  }, [autoFitKey, nodes.length, fitToViewport]);
+  }, [initViewKey, nodes.length, openAtLibraryScale]);
 
-  // Keep camera synced when container resizes
+  // Keep current camera center anchored smoothly across fullscreen/window resizes
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp || typeof ResizeObserver === "undefined") return;
@@ -916,14 +957,21 @@ export default function LibraryGraphView() {
       const { width, height } = entry.contentRect;
       if (width <= 0 || height <= 0) return;
       if (Math.abs(width - prevW) > 12 || Math.abs(height - prevH) > 12) {
+        const cur = cameraRef.current;
+        const centerWX = (prevW / 2 - cur.x) / cur.zoom;
+        const centerWY = (prevH / 2 - cur.y) / cur.zoom;
         prevW = width;
         prevH = height;
-        fitToViewport(false);
+        setCameraImmediate({
+          x: width / 2 - centerWX * cur.zoom,
+          y: height / 2 - centerWY * cur.zoom,
+          zoom: cur.zoom,
+        });
       }
     });
     ro.observe(vp);
     return () => ro.disconnect();
-  }, [fitToViewport]);
+  }, [setCameraImmediate]);
 
   // Fullscreen exit & keyboard shortcuts + scroll lock
   useEffect(() => {
@@ -1128,8 +1176,8 @@ export default function LibraryGraphView() {
   const resetView = useCallback(() => {
     setSelectedId(null);
     setHoveredId(null);
-    fitToViewport(true);
-  }, [fitToViewport]);
+    openAtLibraryScale(true);
+  }, [openAtLibraryScale]);
 
   const updateMouseWorld = useCallback((clientX: number, clientY: number) => {
     const vp = viewportRef.current;
@@ -1766,11 +1814,10 @@ export default function LibraryGraphView() {
                 height: `${worldSize.height}px`,
               }}
             >
-              {/* Single batched SVG for all moving edges + highlighted ego overlay */}
+              {/* Single batched SVG (1x1 overflow-visible avoids massive bitmap allocation on 10k+ world canvases) */}
               <svg
-                width={worldSize.width}
-                height={worldSize.height}
-                viewBox={`0 0 ${worldSize.width} ${worldSize.height}`}
+                width={1}
+                height={1}
                 className="mlg-edges-svg"
                 aria-hidden="true"
               >
@@ -2040,7 +2087,8 @@ export default function LibraryGraphView() {
         }
         .mlg-edges-svg {
           position: absolute;
-          inset: 0;
+          top: 0;
+          left: 0;
           pointer-events: none;
           overflow: visible;
         }
@@ -2067,29 +2115,29 @@ export default function LibraryGraphView() {
         .mlg-nodes-layer :global(.mlg-hub) {
           display: inline-flex;
           align-items: center;
-          gap: 9px;
-          padding: 9px 18px;
+          gap: 11px;
+          padding: 12px 24px;
           border-radius: 999px;
-          border-width: 2px;
+          border-width: 2.5px;
           border-style: solid;
           color: #f8fafc;
-          font-size: 16px;
+          font-size: 20px;
           font-weight: 600;
           white-space: nowrap;
-          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62);
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
         }
         .mlg-nodes-layer :global(.mlg-hub-major) {
-          padding: 10px 22px;
-          font-size: 18px;
+          padding: 14px 28px;
+          font-size: 24px;
           font-weight: 700;
         }
         .mlg-nodes-layer :global(.mlg-hub.mlg-selected) {
-          border-width: 3px;
-          box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.26), 0 14px 32px rgba(0, 0, 0, 0.78);
+          border-width: 3.5px;
+          box-shadow: 0 0 0 6px rgba(251, 191, 36, 0.28), 0 16px 38px rgba(0, 0, 0, 0.8);
         }
         .mlg-nodes-layer :global(.mlg-hub-dot) {
-          width: 10px;
-          height: 10px;
+          width: 12px;
+          height: 12px;
           border-radius: 50%;
           flex-shrink: 0;
         }
@@ -2099,8 +2147,8 @@ export default function LibraryGraphView() {
           align-items: center;
         }
         .mlg-nodes-layer :global(.mlg-poster-frame) {
-          border-radius: 10px;
-          border-width: 2.2px;
+          border-radius: 12px;
+          border-width: 2.5px;
           border-style: solid;
           background: #131620;
           overflow: hidden;
@@ -2111,7 +2159,7 @@ export default function LibraryGraphView() {
         }
         .mlg-nodes-layer :global(.mlg-media.mlg-focused .mlg-poster-frame),
         .mlg-nodes-layer :global(.mlg-media:hover .mlg-poster-frame) {
-          transform: scale(1.16);
+          transform: scale(1.08);
         }
         .mlg-nodes-layer :global(.mlg-poster-img) {
           width: 100%;
@@ -2121,23 +2169,26 @@ export default function LibraryGraphView() {
           pointer-events: none;
         }
         .mlg-nodes-layer :global(.mlg-poster-fallback) {
-          font-size: 24px;
+          font-size: 42px;
           font-weight: 800;
           color: #e2e8f0;
           letter-spacing: 0.04em;
         }
         .mlg-nodes-layer :global(.mlg-media-label) {
           position: absolute;
-          top: calc(100% + 7px);
+          top: calc(100% + 9px);
           left: 50%;
           transform: translateX(-50%);
-          padding: 3px 10px;
+          padding: 4px 12px;
           border-radius: 999px;
           background: rgba(5, 6, 8, 0.92);
-          border: 1px solid rgba(255, 255, 255, 0.16);
+          border: 1px solid rgba(255, 255, 255, 0.18);
           color: #f8fafc;
-          font-size: 13px;
-          font-weight: 500;
+          font-size: 15px;
+          font-weight: 600;
+          max-width: 220px;
+          overflow: hidden;
+          text-overflow: ellipsis;
           white-space: nowrap;
           pointer-events: none;
         }

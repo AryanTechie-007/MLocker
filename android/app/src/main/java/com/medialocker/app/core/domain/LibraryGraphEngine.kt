@@ -189,9 +189,9 @@ object LibraryGraphEngine {
         val s = spacingMultiplier.coerceIn(0.7f, 1.6f)
         val n = nodes.size
         val aspect = 1.25f
-        val areaPerNode = 52000f * s * s
-        val worldW = max(900f * s, min(5200f, sqrt(n * areaPerNode * aspect)))
-        val worldH = max(720f * s, min(4160f, worldW / aspect))
+        val areaPerNode = 88000f * s * s
+        val worldW = max(1200f * s, min(8600f, sqrt(n * areaPerNode * aspect)))
+        val worldH = max(960f * s, min(6880f, worldW / aspect))
         val cx = worldW / 2f
         val cy = worldH / 2f
 
@@ -318,7 +318,7 @@ object LibraryGraphEngine {
         }
 
         // Guarantee non-overlapping generous separation between every node pair.
-        val minSep = max(62f, min(140f, targetSpacing * 0.72f))
+        val minSep = max(92f, min(240f, targetSpacing * 0.72f))
         val minBx = pad
         val maxBx = worldW - pad
         val minBy = pad

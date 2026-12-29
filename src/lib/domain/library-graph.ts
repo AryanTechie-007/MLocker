@@ -545,11 +545,11 @@ export function computeGraphWorldSize(
   const count = Math.max(1, nodeCount);
   const s = Math.min(1.8, Math.max(0.65, Number.isFinite(spacing) ? spacing : 1));
   const aspect = 1.55;
-  // Sized generously for large 92×130 poster cards plus gentle ambient orbital motion.
-  const areaPerNode = 138000 * s * s;
+  // Sized generously for exact Library poster cards (180×270px) + labels + orbital motion.
+  const areaPerNode = 285000 * s * s;
   const totalArea = count * areaPerNode;
-  const width = Math.max(1800, Math.min(14000, Math.round(Math.sqrt(totalArea * aspect))));
-  const height = Math.max(1160, Math.min(9000, Math.round(width / aspect)));
+  const width = Math.max(2600, Math.min(20000, Math.round(Math.sqrt(totalArea * aspect))));
+  const height = Math.max(1680, Math.min(13000, Math.round(width / aspect)));
   return { width, height };
 }
 
@@ -628,11 +628,11 @@ export function computeGraphLayout(
   multiComponents.sort((a, b) => b.length - a.length || a[0].label.localeCompare(b[0].label));
   singletons.sort((a, b) => a.label.localeCompare(b.label));
 
-  // Visual half-extents (large 92×130 poster cards + labels + orbital drift room)
-  const rawRxMedia = Math.min(118, Math.max(22, targetSpacing * 0.42));
-  const rawRyMedia = Math.min(114, Math.max(22, targetSpacing * 0.38));
-  const rawRxHub = Math.min(124, Math.max(24, targetSpacing * 0.44));
-  const rawRyHub = Math.min(68, Math.max(16, targetSpacing * 0.25));
+  // Visual half-extents (exact 180×270 Library poster cards + title label + drift room)
+  const rawRxMedia = Math.min(220, Math.max(22, targetSpacing * 0.42));
+  const rawRyMedia = Math.min(255, Math.max(22, targetSpacing * 0.44));
+  const rawRxHub = Math.min(220, Math.max(24, targetSpacing * 0.44));
+  const rawRyHub = Math.min(115, Math.max(16, targetSpacing * 0.25));
   const fitFactor = Math.max(0.58, Math.min(1, avgCell / Math.max(1, rawRxMedia * 2.1)));
   const extXOf = (node: GraphNode) => (isHubNode(node) ? rawRxHub : rawRxMedia) * fitFactor;
   const extYOf = (node: GraphNode) => (isHubNode(node) ? rawRyHub : rawRyMedia) * fitFactor;
@@ -949,7 +949,7 @@ export function computeGraphLayout(
   const minBoundY = Math.max(24, pad * 0.55);
   const maxBoundY = height - minBoundY;
 
-  for (let pass = 0; pass < 18; pass += 1) {
+  for (let pass = 0; pass < 48; pass += 1) {
     let moved = false;
     for (let i = 0; i < n; i += 1) {
       for (let j = i + 1; j < n; j += 1) {
@@ -964,8 +964,8 @@ export function computeGraphLayout(
           dx = (i % 2 === 0 ? 1 : -1) * 0.5;
           dy = (j % 2 === 0 ? 0.5 : -0.5);
         }
-        const ox = (sepX - adx) * 0.45;
-        const oy = (sepY - ady) * 0.45;
+        const ox = (sepX - adx) * 0.54;
+        const oy = (sepY - ady) * 0.54;
         // Push gently along the shallower overlap axis to preserve organic shape
         if (ox / sepX <= oy / sepY) {
           const sign = dx >= 0 ? 1 : -1;

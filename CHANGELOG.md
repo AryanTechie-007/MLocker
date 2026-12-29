@@ -2,6 +2,11 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [6.3.0] — 2026-12-29 — *Library-Sized 180×270 Graph Poster Nodes & All Titles Visible*
+- **Exact Library Poster Size (`180×270` px, 2:3 ratio):** Scaled every media node in `LibraryGraphView.tsx` to match the desktop Library poster card dimensions (`minmax(175px, 1fr)` at `aspect-ratio: 2/3` ≈ **`180×270` px**), switched poster loading to `eager` so off-origin posters render immediately while zoomed out, expanded hub pills (`20–24px`) and title pills (`15px`), and used a `1×1 overflow-visible` SVG edge layer to avoid massive bitmap allocations on large worlds.
+- **Opens at True 100% Scale with All Titles Shown:** Defaulted the initial camera (and **Reset**) to **`100%` zoom** centered on the densest hub so you immediately see full Library-sized drifting posters with **`Labels: All`** enabled by default — while keeping **Fit All (`0`)** (`minZoom = 0.05`) to frame every node across the expanded `285,000 px²/node` world canvas (`20,000×13,000` cap).
+- **Android Parity (`LibraryGraphEngine.kt`, `ExploreScreen.kt`):** Increased Android world spacing (`88,000 px²/node`, `minSep` up to `240f`), enlarged node radii (`38f`/`42f`/`28f`), opened at `1.0f` default scale with labels visible, and bumped to `6.3.0` (`versionCode = 67`).
+
 ## [6.2.0] — 2026-12-29 — *Living Library Graph, Full Node View & Larger Posters*
 - **Show Every Node Directly (`api/graph`, `library-graph.ts`, `LibraryGraphView.tsx`, `ExploreScreen.kt`):** Defaulted the graph view to **All nodes** with **Tags** enabled by default and removed the silent `120`-node / `300`-node / Android `40`-title caps so every node in the library appears immediately on load (`maxNodes` remains validated `10..2000` when explicitly passed).
 - **Larger Posters & Expanded Breathing Room:** Increased media poster cards from `52×74` to **`92×130` px** (with larger `68×96` Node Inspector previews, bolder hub pills, and matching Android node radii with soft glow halos), scaling `computeGraphWorldSize` (`138,000 px²/node`) and box-aware collision extents so big posters keep wide open free space even while moving.

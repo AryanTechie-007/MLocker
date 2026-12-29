@@ -1455,13 +1455,24 @@ private fun InteractiveLibraryGraphCanvas(
         )
     }
 
+    fun openAtDefaultScale(size: IntSize) {
+        if (size.width <= 0 || size.height <= 0 || visibleNodes.isEmpty()) return
+        val anchor = visibleNodes.maxByOrNull { it.degree } ?: visibleNodes.first()
+        val p = layout.positions[anchor.id] ?: GraphPoint(layout.width / 2f, layout.height / 2f)
+        scale = 1.0f
+        offset = Offset(
+            x = size.width / 2f - p.x,
+            y = size.height / 2f - p.y,
+        )
+    }
+
     fun fitCamera(size: IntSize) {
         if (size.width <= 0 || size.height <= 0 || visibleNodes.isEmpty()) return
-        val pad = 42f
+        val pad = 48f
         val fitScale = min(
             1.1f,
             min((size.width - pad * 2f) / layout.width, (size.height - pad * 2f) / layout.height)
-        ).coerceIn(0.14f, 2.2f)
+        ).coerceIn(0.08f, 2.2f)
         scale = fitScale
         offset = Offset(
             x = size.width / 2f - (layout.width / 2f) * fitScale,
@@ -1470,7 +1481,7 @@ private fun InteractiveLibraryGraphCanvas(
     }
 
     LaunchedEffect(viewSize, layout, visibleNodes.size) {
-        if (viewSize.width > 0 && viewSize.height > 0) fitCamera(viewSize)
+        if (viewSize.width > 0 && viewSize.height > 0) openAtDefaultScale(viewSize)
     }
 
     val neighborIds = remember(selectedNode, linkedNodes) {
@@ -1587,11 +1598,11 @@ private fun InteractiveLibraryGraphCanvas(
                     else -> Color(0xFFF59E0B)
                 }
                 val baseR = when (node.type) {
-                    "collection" -> 24f
-                    "media" -> 21f
-                    else -> 16f
+                    "collection" -> 42f
+                    "media" -> 38f
+                    else -> 28f
                 }
-                val radius = (baseR * scale).coerceIn(if (node.id == selectedNode?.id) 13f else 7.5f, if (node.id == selectedNode?.id) 30f else 24f)
+                val radius = (baseR * scale).coerceIn(if (node.id == selectedNode?.id) 18f else 9f, if (node.id == selectedNode?.id) 54f else 46f)
                 if (hi) {
                     drawCircle(color = baseColor.copy(alpha = 0.16f), radius = radius * 1.55f, center = Offset(sx, sy))
                 }
@@ -1599,8 +1610,8 @@ private fun InteractiveLibraryGraphCanvas(
 
                 val showLabel = node.id == selectedNode?.id ||
                     (selectedNode != null && node.id in neighborIds) ||
-                    (node.type != "media" && scale >= 0.30f) ||
-                    scale >= 0.68f
+                    scale >= 0.45f ||
+                    (node.type != "media" && scale >= 0.24f)
                 if (showLabel) {
                     val shortText = if (node.label.length > 16) "${node.label.take(15)}…" else node.label
                     val measured = textMeasurer.measure(shortText, style = labelStyle)
