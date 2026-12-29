@@ -189,9 +189,9 @@ object LibraryGraphEngine {
         val s = spacingMultiplier.coerceIn(0.7f, 1.6f)
         val n = nodes.size
         val aspect = 1.25f
-        val areaPerNode = 36000f * s * s
-        val worldW = max(900f, min(4800f, sqrt(n * areaPerNode * aspect)))
-        val worldH = max(720f, min(3840f, worldW / aspect))
+        val areaPerNode = 52000f * s * s
+        val worldW = max(900f * s, min(5200f, sqrt(n * areaPerNode * aspect)))
+        val worldH = max(720f * s, min(4160f, worldW / aspect))
         val cx = worldW / 2f
         val cy = worldH / 2f
 
