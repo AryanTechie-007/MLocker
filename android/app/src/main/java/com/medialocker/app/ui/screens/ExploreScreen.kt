@@ -37,8 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sin
 import com.medialocker.app.core.domain.*
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.CollectionEntity
@@ -1101,7 +1104,8 @@ private fun LibraryGraphCard(
 ) {
     var showGenres by remember { mutableStateOf(true) }
     var showCollections by remember { mutableStateOf(true) }
-    var showTags by remember { mutableStateOf(false) }
+    var showTags by remember { mutableStateOf(true) }
+    var motionEnabled by remember { mutableStateOf(true) }
     var spacingMode by remember { mutableStateOf("airy") }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
     var showFullScreen by remember { mutableStateOf(false) }
@@ -1113,7 +1117,7 @@ private fun LibraryGraphCard(
     }
 
     val graph = remember(allMedia, collections, collectionItems) {
-        val mediaInputs = allMedia.take(40).map { m ->
+        val mediaInputs = allMedia.map { m ->
             GraphMediaNodeInput(
                 id = m.id,
                 title = m.title,
@@ -1137,7 +1141,7 @@ private fun LibraryGraphCard(
     }
 
     val visibleNodes = remember(graph, showGenres, showCollections, showTags) {
-        val eligible = graph.nodes.filter { n ->
+        graph.nodes.filter { n ->
             when (n.type) {
                 "media" -> true
                 "genre" -> showGenres
@@ -1146,9 +1150,6 @@ private fun LibraryGraphCard(
                 else -> false
             }
         }
-        val hubs = eligible.filter { it.type != "media" }.sortedByDescending { it.degree }.take(14)
-        val media = eligible.filter { it.type == "media" }.sortedByDescending { it.degree }.take(48 - hubs.size)
-        hubs + media
     }
     val visibleIds = remember(visibleNodes) { visibleNodes.map { it.id }.toSet() }
     val visibleEdges = remember(graph, visibleIds) {
@@ -1220,6 +1221,11 @@ private fun LibraryGraphCard(
                 FilterChip(selected = showCollections, onClick = { showCollections = !showCollections }, label = { Text("Collections", fontSize = 11.sp) })
                 FilterChip(selected = showTags, onClick = { showTags = !showTags }, label = { Text("Tags", fontSize = 11.sp) })
                 FilterChip(
+                    selected = motionEnabled,
+                    onClick = { motionEnabled = !motionEnabled },
+                    label = { Text(if (motionEnabled) "Live" else "Paused", fontSize = 11.sp) },
+                )
+                FilterChip(
                     selected = spacingMode == "airy",
                     onClick = { spacingMode = "airy" },
                     label = { Text("Airy", fontSize = 11.sp) },
@@ -1238,10 +1244,11 @@ private fun LibraryGraphCard(
                     layout = layout,
                     selectedNode = selectedNode,
                     linkedNodes = linkedNodes,
+                    motionEnabled = motionEnabled,
                     onSelectNode = { id -> selectedNodeId = if (selectedNodeId == id) null else id },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(280.dp)
+                        .height(300.dp)
                         .clip(MaterialTheme.shapes.small),
                 )
                 selectedNode?.let { node ->
@@ -1310,6 +1317,7 @@ private fun LibraryGraphCard(
                     FilterChip(selected = showGenres, onClick = { showGenres = !showGenres }, label = { Text("Genres", fontSize = 11.sp) })
                     FilterChip(selected = showCollections, onClick = { showCollections = !showCollections }, label = { Text("Collections", fontSize = 11.sp) })
                     FilterChip(selected = showTags, onClick = { showTags = !showTags }, label = { Text("Tags", fontSize = 11.sp) })
+                    FilterChip(selected = motionEnabled, onClick = { motionEnabled = !motionEnabled }, label = { Text(if (motionEnabled) "Live" else "Paused", fontSize = 11.sp) })
                     FilterChip(selected = spacingMode == "cozy", onClick = { spacingMode = "cozy" }, label = { Text("Cozy", fontSize = 11.sp) })
                     FilterChip(selected = spacingMode == "airy", onClick = { spacingMode = "airy" }, label = { Text("Airy", fontSize = 11.sp) })
                     FilterChip(selected = spacingMode == "vast", onClick = { spacingMode = "vast" }, label = { Text("Vast", fontSize = 11.sp) })
@@ -1321,6 +1329,7 @@ private fun LibraryGraphCard(
                         layout = layout,
                         selectedNode = selectedNode,
                         linkedNodes = linkedNodes,
+                        motionEnabled = motionEnabled,
                         onSelectNode = { id -> selectedNodeId = if (selectedNodeId == id) null else id },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -1405,6 +1414,7 @@ private fun InteractiveLibraryGraphCanvas(
     layout: ConstellationLayout,
     selectedNode: LibraryGraphNode?,
     linkedNodes: List<LibraryGraphNode>,
+    motionEnabled: Boolean,
     onSelectNode: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1413,6 +1423,37 @@ private fun InteractiveLibraryGraphCanvas(
     var viewSize by remember { mutableStateOf(IntSize.Zero) }
     var scale by remember { mutableFloatStateOf(0.4f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+    var animTime by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(motionEnabled) {
+        if (!motionEnabled) return@LaunchedEffect
+        var startNanos = 0L
+        while (true) {
+            withFrameNanos { nanos ->
+                if (startNanos == 0L) startNanos = nanos
+                animTime = ((nanos - startNanos) / 1_000_000_000.0).toFloat()
+            }
+        }
+    }
+
+    val phases = remember(visibleNodes) {
+        visibleNodes.associate { node ->
+            val h = (node.id.hashCode().toLong() and 0xFFFFFFFFL).toDouble() / 4294967295.0
+            node.id to (h * 2.0 * PI).toFloat()
+        }
+    }
+
+    fun nodeWorldPos(node: LibraryGraphNode, t: Float): GraphPoint? {
+        val base = layout.positions[node.id] ?: return null
+        if (!motionEnabled) return base
+        val ph = phases[node.id] ?: 0f
+        val damp = if (node.id == selectedNode?.id) 0.16f else 1f
+        val amp = (if (node.type == "media") 24f else 14f) * damp
+        return GraphPoint(
+            x = base.x + sin(t * 0.42f + ph) * amp,
+            y = base.y + cos(t * 0.34f + ph * 1.37f) * amp * 0.85f,
+        )
+    }
 
     fun fitCamera(size: IntSize) {
         if (size.width <= 0 || size.height <= 0 || visibleNodes.isEmpty()) return
@@ -1420,7 +1461,7 @@ private fun InteractiveLibraryGraphCanvas(
         val fitScale = min(
             1.1f,
             min((size.width - pad * 2f) / layout.width, (size.height - pad * 2f) / layout.height)
-        ).coerceIn(0.18f, 2.2f)
+        ).coerceIn(0.14f, 2.2f)
         scale = fitScale
         offset = Offset(
             x = size.width / 2f - (layout.width / 2f) * fitScale,
@@ -1437,8 +1478,12 @@ private fun InteractiveLibraryGraphCanvas(
     }
     val currentNodes by rememberUpdatedState(visibleNodes)
     val currentLayout by rememberUpdatedState(layout)
+    val currentMotion by rememberUpdatedState(motionEnabled)
+    val currentSelectedId by rememberUpdatedState(selectedNode?.id)
+    val currentPhases by rememberUpdatedState(phases)
     val currentScale by rememberUpdatedState(scale)
     val currentOffset by rememberUpdatedState(offset)
+    val currentTime by rememberUpdatedState(animTime)
     val currentOnSelect by rememberUpdatedState(onSelectNode)
 
     Box(
@@ -1452,7 +1497,7 @@ private fun InteractiveLibraryGraphCanvas(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
-                        val nextScale = (scale * zoom).coerceIn(0.16f, 2.8f)
+                        val nextScale = (scale * zoom).coerceIn(0.12f, 2.8f)
                         val wx = (centroid.x - offset.x) / scale
                         val wy = (centroid.y - offset.y) / scale
                         scale = nextScale
@@ -1466,14 +1511,27 @@ private fun InteractiveLibraryGraphCanvas(
                     detectTapGestures { tap ->
                         val s = currentScale
                         val o = currentOffset
+                        val t = currentTime
                         val wx = (tap.x - o.x) / s
                         val wy = (tap.y - o.y) / s
-                        val hitRadius = (36f / s).coerceIn(28f, 90f)
+                        val hitRadius = (46f / s).coerceIn(32f, 100f)
                         var hitId: String? = null
                         var bestDist = Float.POSITIVE_INFINITY
                         for (node in currentNodes) {
-                            val pt = currentLayout.positions[node.id] ?: continue
-                            val d = hypot(pt.x - wx, pt.y - wy)
+                            val base = currentLayout.positions[node.id] ?: continue
+                            val px: Float
+                            val py: Float
+                            if (currentMotion) {
+                                val ph = currentPhases[node.id] ?: 0f
+                                val damp = if (node.id == currentSelectedId) 0.16f else 1f
+                                val amp = (if (node.type == "media") 24f else 14f) * damp
+                                px = base.x + sin(t * 0.42f + ph) * amp
+                                py = base.y + cos(t * 0.34f + ph * 1.37f) * amp * 0.85f
+                            } else {
+                                px = base.x
+                                py = base.y
+                            }
+                            val d = hypot(px - wx, py - wy)
                             if (d <= hitRadius && d < bestDist) {
                                 bestDist = d
                                 hitId = node.id
@@ -1495,51 +1553,60 @@ private fun InteractiveLibraryGraphCanvas(
                 gx += 28f
             }
 
+            val framePos = HashMap<String, GraphPoint>(visibleNodes.size)
+            for (node in visibleNodes) {
+                val p = nodeWorldPos(node, animTime) ?: continue
+                framePos[node.id] = p
+            }
+
             for (edge in visibleEdges) {
-                val p1 = layout.positions[edge.source] ?: continue
-                val p2 = layout.positions[edge.target] ?: continue
+                val p1 = framePos[edge.source] ?: continue
+                val p2 = framePos[edge.target] ?: continue
                 val s1 = Offset(p1.x * scale + offset.x, p1.y * scale + offset.y)
                 val s2 = Offset(p2.x * scale + offset.x, p2.y * scale + offset.y)
                 val hi = selectedNode == null || (edge.source in neighborIds && edge.target in neighborIds)
                 drawLine(
-                    color = if (selectedNode != null && hi) accentColor else Color(0xFFCBD5E1).copy(alpha = if (hi) 0.24f else 0.05f),
+                    color = if (selectedNode != null && hi) accentColor else Color(0xFFA5B4FC).copy(alpha = if (hi) 0.28f else 0.05f),
                     start = s1,
                     end = s2,
-                    strokeWidth = if (selectedNode != null && hi) 2.4f else 1.1f,
+                    strokeWidth = if (selectedNode != null && hi) 2.5f else 1.15f,
                 )
             }
 
             val labelStyle = TextStyle(color = Color(0xFFF8FAFC), fontSize = 10.sp, fontWeight = FontWeight.Medium)
             for (node in visibleNodes) {
-                val p = layout.positions[node.id] ?: continue
+                val p = framePos[node.id] ?: continue
                 val sx = p.x * scale + offset.x
                 val sy = p.y * scale + offset.y
-                if (sx < -60f || sx > w + 60f || sy < -60f || sy > h + 60f) continue
+                if (sx < -68f || sx > w + 68f || sy < -68f || sy > h + 68f) continue
                 val hi = selectedNode == null || node.id in neighborIds
-                val nodeColor = when (node.type) {
+                val baseColor = when (node.type) {
                     "media" -> Color(0xFFFBBF24)
                     "collection" -> Color(0xFF34D399)
                     "genre" -> Color(0xFF60A5FA)
                     else -> Color(0xFFF59E0B)
-                }.copy(alpha = if (hi) 1f else 0.16f)
-                val baseR = when (node.type) {
-                    "collection" -> 16f
-                    "media" -> 13f
-                    else -> 11f
                 }
-                val radius = (baseR * scale).coerceIn(if (node.id == selectedNode?.id) 10f else 5.5f, if (node.id == selectedNode?.id) 22f else 18f)
-                drawCircle(color = nodeColor, radius = radius, center = Offset(sx, sy))
+                val baseR = when (node.type) {
+                    "collection" -> 24f
+                    "media" -> 21f
+                    else -> 16f
+                }
+                val radius = (baseR * scale).coerceIn(if (node.id == selectedNode?.id) 13f else 7.5f, if (node.id == selectedNode?.id) 30f else 24f)
+                if (hi) {
+                    drawCircle(color = baseColor.copy(alpha = 0.16f), radius = radius * 1.55f, center = Offset(sx, sy))
+                }
+                drawCircle(color = baseColor.copy(alpha = if (hi) 1f else 0.16f), radius = radius, center = Offset(sx, sy))
 
                 val showLabel = node.id == selectedNode?.id ||
                     (selectedNode != null && node.id in neighborIds) ||
-                    (node.type != "media" && scale >= 0.34f) ||
-                    scale >= 0.72f
+                    (node.type != "media" && scale >= 0.30f) ||
+                    scale >= 0.68f
                 if (showLabel) {
                     val shortText = if (node.label.length > 16) "${node.label.take(15)}…" else node.label
                     val measured = textMeasurer.measure(shortText, style = labelStyle)
                     drawText(
                         textLayoutResult = measured,
-                        topLeft = Offset(sx - measured.size.width / 2f, sy + radius + 3f),
+                        topLeft = Offset(sx - measured.size.width / 2f, sy + radius + 4f),
                     )
                 }
             }

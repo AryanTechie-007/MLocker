@@ -16,6 +16,8 @@ import {
   Network,
   PanelRightClose,
   PanelRightOpen,
+  Pause,
+  Play,
   RotateCcw,
   Scan,
   Search,
@@ -42,6 +44,7 @@ interface GraphApiResponse {
 
 type SpacingMode = "cozy" | "airy" | "vast";
 type LabelMode = "auto" | "hover" | "all";
+type MaxNodesOption = "all" | number;
 
 interface CameraState {
   x: number;
@@ -97,13 +100,22 @@ const SPACING_MULTIPLIER: Record<SpacingMode, number> = {
   vast: 1.42,
 };
 
-const MIN_ZOOM = 0.12;
+const MIN_ZOOM = 0.08;
 const MAX_ZOOM = 2.6;
-const MEDIA_CARD_W = 52;
-const MEDIA_CARD_H = 74;
+const MEDIA_CARD_W = 92;
+const MEDIA_CARD_H = 130;
 
 function clampZoom(z: number): number {
   return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
 }
 
 function toCachedPosterSrc(raw: string | null | undefined): string | null {
@@ -139,8 +151,8 @@ function computeFitCamera(
   for (const node of nodes) {
     const p = positions[node.id];
     if (!p) continue;
-    const hw = node.type === "media" ? 48 : 88;
-    const hh = node.type === "media" ? 64 : 28;
+    const hw = node.type === "media" ? MEDIA_CARD_W * 0.72 : 112;
+    const hh = node.type === "media" ? MEDIA_CARD_H * 0.78 : 38;
     if (p.x - hw < minX) minX = p.x - hw;
     if (p.x + hw > maxX) maxX = p.x + hw;
     if (p.y - hh < minY) minY = p.y - hh;
@@ -153,9 +165,9 @@ function computeFitCamera(
   const padTop = Math.max(topInset, Math.min(132, topInset + 16));
   const availW = Math.max(120, viewW - padX * 2);
   const availH = Math.max(120, viewH - padTop - padBottom);
-  const spanW = Math.max(120, maxX - minX);
-  const spanH = Math.max(120, maxY - minY);
-  const zoom = clampZoom(Math.min(1.25, availW / spanW, availH / spanH));
+  const spanW = Math.max(160, maxX - minX);
+  const spanH = Math.max(160, maxY - minY);
+  const zoom = clampZoom(Math.min(1.15, availW / spanW, availH / spanH));
   const midX = (minX + maxX) / 2;
   const midY = (minY + maxY) / 2;
   const centerY = padTop + availH / 2;
@@ -168,49 +180,54 @@ function computeFitCamera(
 
 interface HubNodeProps {
   node: GraphNode;
-  x: number;
-  y: number;
   isSelected: boolean;
   isFocused: boolean;
   isNeighbor: boolean;
   hasFocus: boolean;
+  registerEl: (id: string, el: HTMLElement | null) => void;
   onEnter: (id: string) => void;
   onLeave: (id: string) => void;
   onSelect: (id: string) => void;
   onFocusZoom: (id: string) => void;
+  onDragStart: (id: string, e: React.PointerEvent<HTMLElement>) => void;
 }
 
 const GraphHubNode = memo(function GraphHubNode({
   node,
-  x,
-  y,
   isSelected,
   isFocused,
   isNeighbor,
   hasFocus,
+  registerEl,
   onEnter,
   onLeave,
   onSelect,
   onFocusZoom,
+  onDragStart,
 }: HubNodeProps) {
   const meta = NODE_META[node.type];
   const dimmed = hasFocus && !isNeighbor;
-  const label = node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label;
+  const label = node.label.length > 24 ? `${node.label.slice(0, 23)}…` : node.label;
   const major = node.type === "franchise" || node.type === "collection";
+  const bindRef = useCallback(
+    (el: HTMLButtonElement | null) => registerEl(node.id, el),
+    [node.id, registerEl]
+  );
 
   return (
     <button
+      ref={bindRef}
       type="button"
       data-node-id={node.id}
       data-focused={isFocused ? "true" : "false"}
       data-neighbor={isNeighbor && hasFocus ? "true" : "false"}
       className={`mlg-node mlg-hub${major ? " mlg-hub-major" : ""}${isSelected ? " mlg-selected" : ""}${dimmed ? " mlg-dimmed" : ""}`}
       style={{
-        transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
         backgroundColor: meta.bg,
         borderColor: meta.color,
         zIndex: isFocused ? 40 : isNeighbor && hasFocus ? 25 : 12,
       }}
+      onPointerDown={(e) => onDragStart(node.id, e)}
       onPointerEnter={() => onEnter(node.id)}
       onPointerLeave={() => onLeave(node.id)}
       onClick={(e) => {
@@ -231,52 +248,57 @@ const GraphHubNode = memo(function GraphHubNode({
 
 interface MediaNodeProps {
   node: GraphNode;
-  x: number;
-  y: number;
   posterSrc: string | null;
   isSelected: boolean;
   isFocused: boolean;
   isNeighbor: boolean;
   hasFocus: boolean;
+  registerEl: (id: string, el: HTMLElement | null) => void;
   onPosterError: (node: GraphNode) => void;
   onEnter: (id: string) => void;
   onLeave: (id: string) => void;
   onSelect: (id: string) => void;
   onFocusZoom: (id: string) => void;
+  onDragStart: (id: string, e: React.PointerEvent<HTMLElement>) => void;
 }
 
 const GraphMediaNode = memo(function GraphMediaNode({
   node,
-  x,
-  y,
   posterSrc,
   isSelected,
   isFocused,
   isNeighbor,
   hasFocus,
+  registerEl,
   onPosterError,
   onEnter,
   onLeave,
   onSelect,
   onFocusZoom,
+  onDragStart,
 }: MediaNodeProps) {
   const dimmed = hasFocus && !isNeighbor;
   const ringColor = isSelected
     ? "#fbbf24"
     : (node.status && STATUS_RING[node.status]) || NODE_META.media.color;
-  const shortLabel = node.label.length > 20 ? `${node.label.slice(0, 19)}…` : node.label;
+  const shortLabel = node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label;
+  const bindRef = useCallback(
+    (el: HTMLButtonElement | null) => registerEl(node.id, el),
+    [node.id, registerEl]
+  );
 
   return (
     <button
+      ref={bindRef}
       type="button"
       data-node-id={node.id}
       data-focused={isFocused ? "true" : "false"}
       data-neighbor={isNeighbor && hasFocus ? "true" : "false"}
       className={`mlg-node mlg-media${isSelected ? " mlg-selected" : ""}${isFocused ? " mlg-focused" : ""}${dimmed ? " mlg-dimmed" : ""}`}
       style={{
-        transform: `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`,
         zIndex: isFocused ? 50 : isNeighbor && hasFocus ? 28 : 10,
       }}
+      onPointerDown={(e) => onDragStart(node.id, e)}
       onPointerEnter={() => onEnter(node.id)}
       onPointerLeave={() => onLeave(node.id)}
       onClick={(e) => {
@@ -295,7 +317,9 @@ const GraphMediaNode = memo(function GraphMediaNode({
           width: `${MEDIA_CARD_W}px`,
           height: `${MEDIA_CARD_H}px`,
           borderColor: ringColor,
-          boxShadow: isFocused ? `0 0 0 3px ${ringColor}55, 0 12px 26px rgba(0,0,0,0.75)` : "0 6px 16px rgba(0,0,0,0.55)",
+          boxShadow: isFocused
+            ? `0 0 0 4px ${ringColor}66, 0 18px 38px rgba(0,0,0,0.82)`
+            : `0 10px 24px rgba(0,0,0,0.62), 0 0 18px ${ringColor}1a`,
         }}
       >
         {posterSrc ? (
@@ -320,20 +344,40 @@ const GraphMediaNode = memo(function GraphMediaNode({
   );
 });
 
+interface PhysicsBuffers {
+  nodes: readonly GraphNode[];
+  idxById: Map<string, number>;
+  baseX: Float64Array;
+  baseY: Float64Array;
+  curX: Float64Array;
+  curY: Float64Array;
+  vx: Float64Array;
+  vy: Float64Array;
+  phase: Float64Array;
+  freqX: Float64Array;
+  freqY: Float64Array;
+  amp: Float64Array;
+  edgeSrc: Int32Array;
+  edgeDst: Int32Array;
+  edgePathParts: string[];
+}
+
 export default function LibraryGraphView() {
   const [enabledLayers, setEnabledLayers] = useState<GraphNodeType[]>([
     "media",
     "franchise",
     "collection",
     "genre",
+    "tag",
     "journal",
     "release",
   ]);
   const [mediaType, setMediaType] = useState("");
   const [query, setQuery] = useState("");
-  const [maxNodes, setMaxNodes] = useState(60);
+  const [maxNodes, setMaxNodes] = useState<MaxNodesOption>("all");
   const [spacingMode, setSpacingMode] = useState<SpacingMode>("airy");
   const [labelMode, setLabelMode] = useState<LabelMode>("auto");
+  const [motionEnabled, setMotionEnabled] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [hudHeight, setHudHeight] = useState(104);
@@ -344,12 +388,39 @@ export default function LibraryGraphView() {
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HTMLDivElement | null>(null);
+  const glowRef = useRef<HTMLDivElement | null>(null);
+  const basePathRef = useRef<SVGPathElement | null>(null);
+  const egoLineElsRef = useRef<Map<string, { el: SVGLineElement; src: string; dst: string }>>(new Map());
+  const nodeElsRef = useRef<Map<string, HTMLElement>>(new Map());
+  const physicsRef = useRef<PhysicsBuffers | null>(null);
   const zoomTextRef = useRef<HTMLSpanElement | null>(null);
   const hudRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<CameraState>({ x: 0, y: 0, zoom: 1 });
   const rafRef = useRef<number | null>(null);
   const animRafRef = useRef<number | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
+  const motionRef = useRef(motionEnabled);
+  const focusIdRef = useRef<string | null>(null);
+  const neighborIdsRef = useRef<Set<string> | null>(null);
+  const mouseWorldRef = useRef<{
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    sx: number;
+    sy: number;
+    active: boolean;
+  }>({ x: 0, y: 0, vx: 0, vy: 0, sx: 0, sy: 0, active: false });
+  const nodeDragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    id: string;
+    idx: number;
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+  } | null>(null);
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const pinchStartRef = useRef<{ dist: number; zoom: number; midX: number; midY: number; camX: number; camY: number } | null>(null);
   const dragRef = useRef<{ active: boolean; moved: boolean; startX: number; startY: number; origX: number; origY: number }>({
@@ -364,7 +435,7 @@ export default function LibraryGraphView() {
   const apiUrl = useMemo(() => {
     const params = new URLSearchParams();
     params.set("nodeTypes", enabledLayers.join(","));
-    params.set("maxNodes", String(maxNodes));
+    if (maxNodes !== "all") params.set("maxNodes", String(maxNodes));
     if (mediaType) params.set("mediaType", mediaType);
     if (query.trim()) params.set("q", query.trim());
     return `/api/graph?${params.toString()}`;
@@ -392,19 +463,6 @@ export default function LibraryGraphView() {
   );
 
   const nodeById = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
-
-  // Single batched SVG path for all resting edges (1 DOM element instead of 250+)
-  const baseEdgePath = useMemo(() => {
-    const parts: string[] = [];
-    for (const edge of edges) {
-      const p1 = positions[edge.source];
-      const p2 = positions[edge.target];
-      if (!p1 || !p2) continue;
-      parts.push(`M${p1.x.toFixed(1)} ${p1.y.toFixed(1)}L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`);
-    }
-    return parts.join("");
-  }, [edges, positions]);
-
   const hubNodes = useMemo(() => nodes.filter((n) => n.type !== "media"), [nodes]);
   const mediaNodes = useMemo(() => nodes.filter((n) => n.type === "media"), [nodes]);
 
@@ -449,13 +507,263 @@ export default function LibraryGraphView() {
     return adjacency.get(activeSelectedId) ?? [];
   }, [activeSelectedId, adjacency]);
 
+  // Keep live refs synced for the zero-re-render physics loop
+  useEffect(() => {
+    motionRef.current = motionEnabled;
+  }, [motionEnabled]);
+
+  useEffect(() => {
+    focusIdRef.current = focusId;
+    neighborIdsRef.current = focusEgo?.neighborIds ?? null;
+  }, [focusId, focusEgo]);
+
+  const registerNodeEl = useCallback((id: string, el: HTMLElement | null) => {
+    if (!el) {
+      nodeElsRef.current.delete(id);
+      return;
+    }
+    nodeElsRef.current.set(id, el);
+    const phys = physicsRef.current;
+    const idx = phys?.idxById.get(id);
+    if (phys && idx !== undefined) {
+      el.style.transform = `translate3d(${phys.curX[idx].toFixed(1)}px, ${phys.curY[idx].toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+  }, []);
+
+  // Build physics buffers & run continuous 60fps ambient drift + mouse-reactive spring loop
+  useEffect(() => {
+    const n = nodes.length;
+    if (n === 0) {
+      physicsRef.current = null;
+      return;
+    }
+
+    const idxById = new Map<string, number>();
+    const baseX = new Float64Array(n);
+    const baseY = new Float64Array(n);
+    const curX = new Float64Array(n);
+    const curY = new Float64Array(n);
+    const vx = new Float64Array(n);
+    const vy = new Float64Array(n);
+    const phase = new Float64Array(n);
+    const freqX = new Float64Array(n);
+    const freqY = new Float64Array(n);
+    const amp = new Float64Array(n);
+
+    for (let i = 0; i < n; i += 1) {
+      const node = nodes[i];
+      idxById.set(node.id, i);
+      const p = positions[node.id] ?? { x: worldSize.width / 2, y: worldSize.height / 2 };
+      baseX[i] = p.x;
+      baseY[i] = p.y;
+      curX[i] = p.x;
+      curY[i] = p.y;
+      const seedA = hashSeed(node.id);
+      const seedB = hashSeed(`${node.id}:f`);
+      const seedC = hashSeed(`${node.id}:a`);
+      const isHub = node.type !== "media";
+      phase[i] = seedA * Math.PI * 2;
+      freqX[i] = 0.28 + seedB * 0.34;
+      freqY[i] = 0.22 + ((seedB * 1.618) % 1) * 0.3;
+      const baseAmp = isHub ? 14 + seedC * 12 : 24 + seedC * 22;
+      amp[i] = baseAmp * Math.max(0.8, Math.min(1.35, spacingMultiplier));
+      const el = nodeElsRef.current.get(node.id);
+      if (el) {
+        el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      }
+    }
+
+    const validSrc: number[] = [];
+    const validDst: number[] = [];
+    for (const edge of edges) {
+      const u = idxById.get(edge.source);
+      const v = idxById.get(edge.target);
+      if (u === undefined || v === undefined || u === v) continue;
+      validSrc.push(u);
+      validDst.push(v);
+    }
+    const edgeSrc = Int32Array.from(validSrc);
+    const edgeDst = Int32Array.from(validDst);
+    const edgePathParts = new Array<string>(edgeSrc.length);
+
+    const phys: PhysicsBuffers = {
+      nodes,
+      idxById,
+      baseX,
+      baseY,
+      curX,
+      curY,
+      vx,
+      vy,
+      phase,
+      freqX,
+      freqY,
+      amp,
+      edgeSrc,
+      edgeDst,
+      edgePathParts,
+    };
+    physicsRef.current = phys;
+
+    let rafId = 0;
+    let lastMs = performance.now();
+    let elapsed = 0;
+    let running = true;
+
+    const step = (now: number) => {
+      if (!running) return;
+      rafId = window.requestAnimationFrame(step);
+      if (document.hidden) {
+        lastMs = now;
+        return;
+      }
+
+      const dt = Math.min(0.04, Math.max(0.008, (now - lastMs) / 1000));
+      lastMs = now;
+      const live = motionRef.current;
+      if (live) elapsed += dt;
+
+      const mouse = mouseWorldRef.current;
+      const activeFocus = focusIdRef.current;
+      const activeNeighbors = neighborIdsRef.current;
+      const dragged = nodeDragRef.current;
+      const dragIdx = dragged?.active && dragged.moved ? dragged.idx : -1;
+      const hoverIdx = activeFocus ? idxById.get(activeFocus) ?? -1 : -1;
+
+      const camZoom = cameraRef.current.zoom;
+      const cursorRadius = Math.max(280, Math.min(760, 260 / Math.max(0.26, Math.min(1.2, camZoom))));
+      const cursorRadiusSq = cursorRadius * cursorRadius;
+      const damp = Math.exp(-5.2 * dt);
+
+      // Update soft cursor-following nebula glow on GPU compositor
+      const glow = glowRef.current;
+      if (glow) {
+        if (mouse.active) {
+          glow.style.opacity = "1";
+          glow.style.transform = `translate3d(${mouse.sx.toFixed(1)}px, ${mouse.sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        } else {
+          glow.style.opacity = "0";
+        }
+      }
+
+      // 1. Target orbital home + spring force + cursor magnetic wake
+      for (let i = 0; i < n; i += 1) {
+        if (i === dragIdx) {
+          curX[i] = mouse.x;
+          curY[i] = mouse.y;
+          vx[i] = mouse.vx * 0.45;
+          vy[i] = mouse.vy * 0.45;
+          continue;
+        }
+
+        let focusScale = 1;
+        if (activeFocus) {
+          if (i === hoverIdx) focusScale = 0.14;
+          else if (activeNeighbors?.has(nodes[i].id)) focusScale = 0.42;
+        }
+
+        const tx = live
+          ? baseX[i] + Math.sin(elapsed * freqX[i] + phase[i]) * amp[i] * focusScale
+          : baseX[i];
+        const ty = live
+          ? baseY[i] + Math.cos(elapsed * freqY[i] + phase[i] * 1.37) * amp[i] * 0.88 * focusScale
+          : baseY[i];
+
+        const springK = live ? 8.5 : 14.0;
+        vx[i] += (tx - curX[i]) * springK * dt;
+        vy[i] += (ty - curY[i]) * springK * dt;
+
+        if (mouse.active && !dragRef.current.active) {
+          const mdx = curX[i] - mouse.x;
+          const mdy = curY[i] - mouse.y;
+          const distSq = mdx * mdx + mdy * mdy;
+          if (distSq < cursorRadiusSq && distSq > 1) {
+            const dist = Math.sqrt(distSq);
+            const falloff = 1 - dist / cursorRadius;
+            const push = falloff * falloff * (i === hoverIdx ? 14 : 210);
+            vx[i] += ((mdx / dist) * push + mouse.vx * falloff * 0.28) * dt * 7.5;
+            vy[i] += ((mdy / dist) * push + mouse.vy * falloff * 0.28) * dt * 7.5;
+          }
+        }
+      }
+
+      // 2. Elastic edge tether coupling so pulling/sweeping one node gently sways its cluster
+      const eLen = edgeSrc.length;
+      const tension = 1.9 * dt;
+      for (let eIdx = 0; eIdx < eLen; eIdx += 1) {
+        const u = edgeSrc[eIdx];
+        const v = edgeDst[eIdx];
+        const duX = curX[u] - baseX[u];
+        const duY = curY[u] - baseY[u];
+        const dvX = curX[v] - baseX[v];
+        const dvY = curY[v] - baseY[v];
+        if (u !== dragIdx) {
+          vx[u] += (dvX - duX) * tension;
+          vy[u] += (dvY - duY) * tension;
+        }
+        if (v !== dragIdx) {
+          vx[v] += (duX - dvX) * tension;
+          vy[v] += (duY - dvY) * tension;
+        }
+      }
+
+      // 3. Decay cursor velocity + integrate & apply pure GPU transforms
+      mouse.vx *= 0.84;
+      mouse.vy *= 0.84;
+
+      const els = nodeElsRef.current;
+      for (let i = 0; i < n; i += 1) {
+        if (i !== dragIdx) {
+          vx[i] *= damp;
+          vy[i] *= damp;
+          curX[i] += vx[i] * dt;
+          curY[i] += vy[i] * dt;
+        }
+        const el = els.get(nodes[i].id);
+        if (el) {
+          el.style.transform = `translate3d(${curX[i].toFixed(1)}px, ${curY[i].toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
+      }
+
+      // 4. Sync single batched SVG base edge path with moving nodes
+      const pathEl = basePathRef.current;
+      if (pathEl) {
+        for (let eIdx = 0; eIdx < eLen; eIdx += 1) {
+          const u = edgeSrc[eIdx];
+          const v = edgeDst[eIdx];
+          edgePathParts[eIdx] = `M${Math.round(curX[u])} ${Math.round(curY[u])}L${Math.round(curX[v])} ${Math.round(curY[v])}`;
+        }
+        pathEl.setAttribute("d", edgePathParts.join(""));
+      }
+
+      // 5. Sync highlighted 1-hop ego edges
+      if (egoLineElsRef.current.size > 0) {
+        for (const entry of egoLineElsRef.current.values()) {
+          const u = idxById.get(entry.src);
+          const v = idxById.get(entry.dst);
+          if (u === undefined || v === undefined) continue;
+          entry.el.setAttribute("x1", curX[u].toFixed(1));
+          entry.el.setAttribute("y1", curY[u].toFixed(1));
+          entry.el.setAttribute("x2", curX[v].toFixed(1));
+          entry.el.setAttribute("y2", curY[v].toFixed(1));
+        }
+      }
+    };
+
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      running = false;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [nodes, edges, positions, worldSize.width, worldSize.height, spacingMultiplier]);
+
   const flushTransform = useCallback(() => {
     rafRef.current = null;
     const world = worldRef.current;
     if (!world) return;
     const { x, y, zoom } = cameraRef.current;
     world.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0) scale(${zoom.toFixed(4)})`;
-    world.dataset.zoomTier = zoom < 0.48 ? "far" : zoom < 0.85 ? "mid" : "near";
+    world.dataset.zoomTier = zoom < 0.42 ? "far" : zoom < 0.78 ? "mid" : "near";
     if (zoomTextRef.current) {
       zoomTextRef.current.textContent = `${Math.round(zoom * 100)}%`;
     }
@@ -483,7 +791,7 @@ export default function LibraryGraphView() {
   );
 
   const animateCameraTo = useCallback(
-    (target: CameraState, durationMs = 260) => {
+    (target: CameraState, durationMs = 280) => {
       cancelAnimation();
       const start = { ...cameraRef.current };
       const end = { x: target.x, y: target.y, zoom: clampZoom(target.zoom) };
@@ -545,17 +853,21 @@ export default function LibraryGraphView() {
 
   const focusNodeById = useCallback(
     (nodeId: string) => {
-      const p = positions[nodeId];
       const vp = viewportRef.current;
-      if (!p || !vp) return;
+      if (!vp) return;
+      const phys = physicsRef.current;
+      const idx = phys?.idxById.get(nodeId);
+      const px = phys && idx !== undefined ? phys.curX[idx] : positions[nodeId]?.x;
+      const py = phys && idx !== undefined ? phys.curY[idx] : positions[nodeId]?.y;
+      if (px === undefined || py === undefined) return;
       const rect = vp.getBoundingClientRect();
-      const targetZoom = clampZoom(Math.max(cameraRef.current.zoom, 0.98));
+      const targetZoom = clampZoom(Math.max(cameraRef.current.zoom, 0.92));
       const topInset = getTopInset();
       const availH = Math.max(120, rect.height - topInset);
       const centerY = topInset + availH / 2;
       animateCameraTo({
-        x: rect.width / 2 - p.x * targetZoom,
-        y: centerY - p.y * targetZoom,
+        x: rect.width / 2 - px * targetZoom,
+        y: centerY - py * targetZoom,
         zoom: targetZoom,
       });
     },
@@ -592,7 +904,7 @@ export default function LibraryGraphView() {
     return () => window.cancelAnimationFrame(id);
   }, [autoFitKey, nodes.length, fitToViewport]);
 
-  // Keep camera synced when container resizes (window resize, sidebar toggle, inspector collapse)
+  // Keep camera synced when container resizes
   useEffect(() => {
     const vp = viewportRef.current;
     if (!vp || typeof ResizeObserver === "undefined") return;
@@ -679,6 +991,9 @@ export default function LibraryGraphView() {
       } else if (!typing && e.key === "0") {
         e.preventDefault();
         fitToViewport(true);
+      } else if (!typing && e.key === " ") {
+        e.preventDefault();
+        setMotionEnabled((m) => !m);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -714,7 +1029,7 @@ export default function LibraryGraphView() {
     return () => vp.removeEventListener("wheel", onWheel);
   }, [zoomAroundPoint]);
 
-  // Cleanup pending animation frames / timers on unmount
+  // Cleanup pending timers / animations on unmount
   useEffect(() => {
     return () => {
       if (rafRef.current != null) window.cancelAnimationFrame(rafRef.current);
@@ -724,11 +1039,11 @@ export default function LibraryGraphView() {
   }, []);
 
   const handleNodeEnter = useCallback((id: string) => {
-    if (dragRef.current.active) return;
+    if (dragRef.current.active || nodeDragRef.current?.active) return;
     if (hoverTimerRef.current != null) window.clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = window.setTimeout(() => {
       setHoveredId(id);
-    }, 35);
+    }, 30);
   }, []);
 
   const handleNodeLeave = useCallback((id: string) => {
@@ -739,16 +1054,17 @@ export default function LibraryGraphView() {
     setHoveredId((cur) => (cur === id ? null : cur));
   }, []);
 
-  const handleNodeSelect = useCallback(
-    (id: string) => {
-      setSelectedId((prev) => {
-        const next = prev === id ? null : id;
-        if (next) setInspectorOpen(true);
-        return next;
-      });
-    },
-    []
-  );
+  const handleNodeSelect = useCallback((id: string) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    setSelectedId((prev) => {
+      const next = prev === id ? null : id;
+      if (next) setInspectorOpen(true);
+      return next;
+    });
+  }, []);
 
   const handleNodeFocusZoom = useCallback(
     (id: string) => {
@@ -758,6 +1074,23 @@ export default function LibraryGraphView() {
     },
     [focusNodeById]
   );
+
+  const handleNodeDragStart = useCallback((id: string, e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    const idx = physicsRef.current?.idxById.get(id);
+    if (idx === undefined) return;
+    e.stopPropagation();
+    suppressClickRef.current = false;
+    nodeDragRef.current = {
+      active: true,
+      moved: false,
+      id,
+      idx,
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+    };
+  }, []);
 
   const handlePosterError = useCallback((node: GraphNode) => {
     setBrokenPosters((prev) => {
@@ -798,83 +1131,141 @@ export default function LibraryGraphView() {
     fitToViewport(true);
   }, [fitToViewport]);
 
-  const handleViewportPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pointersRef.current.size === 2) {
-      const pts = [...pointersRef.current.values()];
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-      pinchStartRef.current = {
-        dist,
-        zoom: cameraRef.current.zoom,
-        midX: (pts[0].x + pts[1].x) / 2,
-        midY: (pts[0].y + pts[1].y) / 2,
-        camX: cameraRef.current.x,
-        camY: cameraRef.current.y,
-      };
-      dragRef.current.active = false;
-      return;
+  const updateMouseWorld = useCallback((clientX: number, clientY: number) => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const rect = vp.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const cam = cameraRef.current;
+    const wx = (sx - cam.x) / cam.zoom;
+    const wy = (sy - cam.y) / cam.zoom;
+    const m = mouseWorldRef.current;
+    if (m.active) {
+      m.vx = Math.max(-900, Math.min(900, (wx - m.x) * 28));
+      m.vy = Math.max(-900, Math.min(900, (wy - m.y) * 28));
+    } else {
+      m.vx = 0;
+      m.vy = 0;
     }
-    if ((e.target as HTMLElement).closest("[data-node-id]")) return;
-    cancelAnimation();
-    dragRef.current = {
-      active: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: cameraRef.current.x,
-      origY: cameraRef.current.y,
-    };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  }, [cancelAnimation]);
+    m.sx = sx;
+    m.sy = sy;
+    m.x = wx;
+    m.y = wy;
+    m.active = true;
+  }, []);
 
-  const handleViewportPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (pointersRef.current.has(e.pointerId)) {
+  const handleViewportPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      updateMouseWorld(e.clientX, e.clientY);
       pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
-    if (pointersRef.current.size === 2 && pinchStartRef.current) {
-      const pts = [...pointersRef.current.values()];
-      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-      const vp = viewportRef.current;
-      if (!vp) return;
-      const rect = vp.getBoundingClientRect();
-      const ps = pinchStartRef.current;
-      const nextZoom = clampZoom(ps.zoom * (dist / ps.dist));
-      const anchorX = ps.midX - rect.left;
-      const anchorY = ps.midY - rect.top;
-      const wx = (anchorX - ps.camX) / ps.zoom;
-      const wy = (anchorY - ps.camY) / ps.zoom;
-      cameraRef.current = {
-        zoom: nextZoom,
-        x: anchorX - wx * nextZoom,
-        y: anchorY - wy * nextZoom,
-      };
-      scheduleTransform();
-      return;
-    }
-    if (!dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.startX;
-    const dy = e.clientY - dragRef.current.startY;
-    if (!dragRef.current.moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
-      dragRef.current.moved = true;
-      if (viewportRef.current) viewportRef.current.dataset.dragging = "true";
-      if (hoverTimerRef.current != null) {
-        window.clearTimeout(hoverTimerRef.current);
-        hoverTimerRef.current = null;
+      if (pointersRef.current.size === 2) {
+        const pts = [...pointersRef.current.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        pinchStartRef.current = {
+          dist,
+          zoom: cameraRef.current.zoom,
+          midX: (pts[0].x + pts[1].x) / 2,
+          midY: (pts[0].y + pts[1].y) / 2,
+          camX: cameraRef.current.x,
+          camY: cameraRef.current.y,
+        };
+        dragRef.current.active = false;
+        nodeDragRef.current = null;
+        return;
       }
-    }
-    if (dragRef.current.moved) {
-      cameraRef.current = {
-        ...cameraRef.current,
-        x: dragRef.current.origX + dx,
-        y: dragRef.current.origY + dy,
+      if ((e.target as HTMLElement).closest("[data-node-id]")) return;
+      cancelAnimation();
+      dragRef.current = {
+        active: true,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: cameraRef.current.x,
+        origY: cameraRef.current.y,
       };
-      scheduleTransform();
-    }
-  }, [scheduleTransform]);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    },
+    [cancelAnimation, updateMouseWorld]
+  );
+
+  const handleViewportPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      updateMouseWorld(e.clientX, e.clientY);
+      if (pointersRef.current.has(e.pointerId)) {
+        pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (pointersRef.current.size === 2 && pinchStartRef.current) {
+        const pts = [...pointersRef.current.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const vp = viewportRef.current;
+        if (!vp) return;
+        const rect = vp.getBoundingClientRect();
+        const ps = pinchStartRef.current;
+        const nextZoom = clampZoom(ps.zoom * (dist / ps.dist));
+        const anchorX = ps.midX - rect.left;
+        const anchorY = ps.midY - rect.top;
+        const wx = (anchorX - ps.camX) / ps.zoom;
+        const wy = (anchorY - ps.camY) / ps.zoom;
+        cameraRef.current = {
+          zoom: nextZoom,
+          x: anchorX - wx * nextZoom,
+          y: anchorY - wy * nextZoom,
+        };
+        scheduleTransform();
+        return;
+      }
+
+      const nd = nodeDragRef.current;
+      if (nd?.active && nd.pointerId === e.pointerId) {
+        const ddx = e.clientX - nd.startClientX;
+        const ddy = e.clientY - nd.startClientY;
+        if (!nd.moved && Math.hypot(ddx, ddy) > 4) {
+          nd.moved = true;
+          suppressClickRef.current = true;
+          if (viewportRef.current) {
+            viewportRef.current.dataset.dragging = "true";
+            try {
+              viewportRef.current.setPointerCapture?.(e.pointerId);
+            } catch {
+              // Ignore capture failures if pointer already ended.
+            }
+          }
+        }
+        return;
+      }
+
+      if (!dragRef.current.active) return;
+      const dx = e.clientX - dragRef.current.startX;
+      const dy = e.clientY - dragRef.current.startY;
+      if (!dragRef.current.moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+        dragRef.current.moved = true;
+        if (viewportRef.current) viewportRef.current.dataset.dragging = "true";
+        if (hoverTimerRef.current != null) {
+          window.clearTimeout(hoverTimerRef.current);
+          hoverTimerRef.current = null;
+        }
+      }
+      if (dragRef.current.moved) {
+        cameraRef.current = {
+          ...cameraRef.current,
+          x: dragRef.current.origX + dx,
+          y: dragRef.current.origY + dy,
+        };
+        scheduleTransform();
+      }
+    },
+    [scheduleTransform, updateMouseWorld]
+  );
 
   const endPointer = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size < 2) pinchStartRef.current = null;
+    if (nodeDragRef.current?.active && nodeDragRef.current.pointerId === e.pointerId) {
+      nodeDragRef.current = null;
+      if (viewportRef.current) viewportRef.current.dataset.dragging = "false";
+      return;
+    }
     if (dragRef.current.active && !dragRef.current.moved && !(e.target as HTMLElement).closest("[data-node-id]")) {
       setSelectedId(null);
     }
@@ -912,17 +1303,20 @@ export default function LibraryGraphView() {
         </select>
 
         <select
-          value={maxNodes}
-          onChange={(e) => setMaxNodes(Number(e.target.value))}
+          value={String(maxNodes)}
+          onChange={(e) =>
+            setMaxNodes(e.target.value === "all" ? "all" : Number(e.target.value))
+          }
           className="input-control"
-          style={{ fontSize: "0.78rem", minWidth: "126px" }}
-          aria-label="Maximum visible nodes"
+          style={{ fontSize: "0.78rem", minWidth: "120px" }}
+          aria-label="Visible node limit"
         >
-          <option value={30}>Up to 30 nodes</option>
-          <option value={60}>Up to 60 nodes</option>
-          <option value={100}>Up to 100 nodes</option>
-          <option value={160}>Up to 160 nodes</option>
-          <option value={250}>Up to 250 nodes</option>
+          <option value="all">All nodes</option>
+          <option value="60">Up to 60</option>
+          <option value="100">Up to 100</option>
+          <option value="160">Up to 160</option>
+          <option value="250">Up to 250</option>
+          <option value="400">Up to 400</option>
         </select>
 
         <select
@@ -952,6 +1346,17 @@ export default function LibraryGraphView() {
         </select>
 
         <div className="mlg-action-group">
+          <button
+            type="button"
+            className={motionEnabled ? "btn-primary btn-sm" : "btn-secondary btn-sm"}
+            onClick={() => setMotionEnabled((m) => !m)}
+            title={motionEnabled ? "Pause ambient motion (Space)" : "Resume ambient motion (Space)"}
+            aria-label={motionEnabled ? "Pause ambient motion" : "Resume ambient motion"}
+            style={{ gap: "4px", display: "inline-flex", alignItems: "center" }}
+          >
+            {motionEnabled ? <Pause size={13} /> : <Play size={13} />}
+            <span>{motionEnabled ? "Live" : "Paused"}</span>
+          </button>
           <button
             type="button"
             className="btn-secondary btn-sm"
@@ -1090,7 +1495,7 @@ export default function LibraryGraphView() {
             )}
           </div>
           <p style={{ margin: 0, lineHeight: 1.45 }}>
-            Hover any poster or hub pill to preview its links. Click to pin its 1-hop neighborhood, or double-click to zoom right in.
+            Move your cursor to ripple the constellation, drag any poster to tug its links, click to inspect, or double-click to fly in.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "2px" }}>
             {ALL_LAYER_TYPES.map((t) => (
@@ -1114,10 +1519,10 @@ export default function LibraryGraphView() {
                 alt={selectedNode.label}
                 onError={() => handlePosterError(selectedNode)}
                 style={{
-                  width: "54px",
-                  height: "76px",
+                  width: "68px",
+                  height: "96px",
                   objectFit: "cover",
-                  borderRadius: "6px",
+                  borderRadius: "7px",
                   border: `1.5px solid ${(selectedNode.status && STATUS_RING[selectedNode.status]) || NODE_META.media.color}`,
                   flexShrink: 0,
                 }}
@@ -1207,7 +1612,7 @@ export default function LibraryGraphView() {
               Connected Nodes ({selectedEgo?.length ?? 0})
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
-              {(selectedEgo ?? []).slice(0, 36).map(({ node: nb, edge }) => (
+              {(selectedEgo ?? []).slice(0, 48).map(({ node: nb, edge }) => (
                 <button
                   key={edge.id}
                   type="button"
@@ -1302,6 +1707,7 @@ export default function LibraryGraphView() {
           onPointerUp={endPointer}
           onPointerCancel={endPointer}
           onPointerLeave={() => {
+            mouseWorldRef.current.active = false;
             if (hoverTimerRef.current != null) {
               window.clearTimeout(hoverTimerRef.current);
               hoverTimerRef.current = null;
@@ -1309,6 +1715,9 @@ export default function LibraryGraphView() {
             setHoveredId(null);
           }}
         >
+          {/* Ambient cursor-tracking nebula glow (GPU compositor only) */}
+          <div ref={glowRef} className="mlg-cursor-glow" aria-hidden="true" />
+
           {/* Floating HUD inside Full Screen */}
           {isFullscreen && (
             <div
@@ -1357,7 +1766,7 @@ export default function LibraryGraphView() {
                 height: `${worldSize.height}px`,
               }}
             >
-              {/* Single batched SVG for all base edges + lightweight ego highlight overlay */}
+              {/* Single batched SVG for all moving edges + highlighted ego overlay */}
               <svg
                 width={worldSize.width}
                 height={worldSize.height}
@@ -1366,81 +1775,81 @@ export default function LibraryGraphView() {
                 aria-hidden="true"
               >
                 <path
-                  d={baseEdgePath}
+                  ref={basePathRef}
+                  d=""
                   fill="none"
-                  stroke="#94a3b8"
-                  strokeOpacity={focusEgo ? 0.055 : 0.22}
-                  strokeWidth={1.1}
+                  stroke="#a5b4fc"
+                  strokeOpacity={focusEgo ? 0.06 : 0.28}
+                  strokeWidth={1.15}
                   vectorEffect="non-scaling-stroke"
                 />
                 {focusId &&
                   focusEgo &&
                   focusEgo.linked.map(({ node: nb, edge }) => {
-                    const p1 = positions[edge.source];
-                    const p2 = positions[edge.target];
-                    if (!p1 || !p2) return null;
                     const color = NODE_META[nb.type === "media" ? nodeById.get(focusId)?.type ?? "media" : nb.type].color;
                     return (
                       <line
                         key={edge.id}
-                        x1={p1.x}
-                        y1={p1.y}
-                        x2={p2.x}
-                        y2={p2.y}
+                        ref={(el) => {
+                          if (el) {
+                            egoLineElsRef.current.set(edge.id, { el, src: edge.source, dst: edge.target });
+                          } else {
+                            egoLineElsRef.current.delete(edge.id);
+                          }
+                        }}
+                        x1={positions[edge.source]?.x ?? 0}
+                        y1={positions[edge.source]?.y ?? 0}
+                        x2={positions[edge.target]?.x ?? 0}
+                        y2={positions[edge.target]?.y ?? 0}
                         stroke={color}
-                        strokeOpacity={0.92}
-                        strokeWidth={2}
+                        strokeOpacity={0.94}
+                        strokeWidth={2.2}
                         vectorEffect="non-scaling-stroke"
                       />
                     );
                   })}
               </svg>
 
-              {/* Hub pills */}
+              {/* Moving Hub pills & large poster cards */}
               <div className="mlg-nodes-layer">
                 {hubNodes.map((node) => {
-                  const p = positions[node.id];
-                  if (!p) return null;
                   const isNeighbor = !focusEgo || focusEgo.neighborIds.has(node.id);
                   return (
                     <GraphHubNode
                       key={node.id}
                       node={node}
-                      x={p.x}
-                      y={p.y}
                       isSelected={activeSelectedId === node.id}
                       isFocused={focusId === node.id}
                       isNeighbor={isNeighbor}
                       hasFocus={Boolean(focusEgo)}
+                      registerEl={registerNodeEl}
                       onEnter={handleNodeEnter}
                       onLeave={handleNodeLeave}
                       onSelect={handleNodeSelect}
                       onFocusZoom={handleNodeFocusZoom}
+                      onDragStart={handleNodeDragStart}
                     />
                   );
                 })}
 
-                {/* Media poster cards */}
                 {mediaNodes.map((node) => {
-                  const p = positions[node.id];
-                  if (!p) return null;
                   const isNeighbor = !focusEgo || focusEgo.neighborIds.has(node.id);
                   return (
                     <GraphMediaNode
                       key={node.id}
                       node={node}
-                      x={p.x}
-                      y={p.y}
                       posterSrc={resolvePosterSrc(node)}
                       isSelected={activeSelectedId === node.id}
                       isFocused={focusId === node.id}
                       isNeighbor={isNeighbor}
                       hasFocus={Boolean(focusEgo)}
+                      registerEl={registerNodeEl}
                       onPosterError={handlePosterError}
                       onEnter={handleNodeEnter}
                       onLeave={handleNodeLeave}
                       onSelect={handleNodeSelect}
                       onFocusZoom={handleNodeFocusZoom}
+                      onDragStart={handleNodeDragStart}
                     />
                   );
                 })}
@@ -1449,7 +1858,7 @@ export default function LibraryGraphView() {
           )}
 
           <div className="mlg-hint-pill">
-            {nodes.length} nodes · {edges.length} links · Drag to pan · Scroll to zoom · Double-click to focus · F full screen
+            {nodes.length} nodes · {edges.length} links · Move cursor to ripple · Drag poster to pull · Space pause · F full screen
           </div>
 
           {isFullscreen && inspectorOpen && (
@@ -1524,20 +1933,35 @@ export default function LibraryGraphView() {
         .mlg-viewport {
           position: relative;
           overflow: hidden;
-          min-height: 520px;
-          height: clamp(540px, 70vh, 840px);
+          min-height: 540px;
+          height: clamp(560px, 72vh, 860px);
           border-radius: 12px;
           background-color: #050608;
           background-image:
-            radial-gradient(circle at 50% 45%, rgba(99, 102, 241, 0.09), transparent 64%),
+            radial-gradient(circle at 22% 30%, rgba(99, 102, 241, 0.11), transparent 46%),
+            radial-gradient(circle at 78% 72%, rgba(251, 191, 36, 0.06), transparent 48%),
             radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
-          background-size: 100% 100%, 30px 30px;
+          background-size: 100% 100%, 100% 100%, 30px 30px;
           border: 1px solid rgba(255, 255, 255, 0.14);
           box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.85);
           cursor: grab;
           user-select: none;
           touch-action: none;
           contain: strict;
+        }
+        .mlg-cursor-glow {
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 560px;
+          height: 560px;
+          border-radius: 50%;
+          pointer-events: none;
+          opacity: 0;
+          background: radial-gradient(circle, rgba(129, 140, 248, 0.14) 0%, rgba(251, 191, 36, 0.05) 38%, transparent 70%);
+          transition: opacity 280ms ease;
+          will-change: transform, opacity;
+          z-index: 1;
         }
         .mlg-workspace-fs .mlg-viewport {
           width: 100%;
@@ -1594,6 +2018,8 @@ export default function LibraryGraphView() {
           border-color: rgba(251, 191, 36, 0.55);
         }
         .mlg-status-overlay {
+          position: relative;
+          z-index: 5;
           height: 100%;
           display: flex;
           align-items: center;
@@ -1607,6 +2033,7 @@ export default function LibraryGraphView() {
           position: absolute;
           top: 0;
           left: 0;
+          z-index: 4;
           transform-origin: 0 0;
           will-change: transform;
           contain: layout style;
@@ -1631,6 +2058,7 @@ export default function LibraryGraphView() {
           margin: 0;
           cursor: pointer;
           user-select: none;
+          will-change: transform;
           contain: layout style;
         }
         .mlg-nodes-layer :global(.mlg-dimmed) {
@@ -1639,29 +2067,29 @@ export default function LibraryGraphView() {
         .mlg-nodes-layer :global(.mlg-hub) {
           display: inline-flex;
           align-items: center;
-          gap: 7px;
-          padding: 6px 13px;
+          gap: 9px;
+          padding: 9px 18px;
           border-radius: 999px;
-          border-width: 1.8px;
+          border-width: 2px;
           border-style: solid;
           color: #f8fafc;
-          font-size: 13px;
+          font-size: 16px;
           font-weight: 600;
           white-space: nowrap;
-          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62);
         }
         .mlg-nodes-layer :global(.mlg-hub-major) {
-          padding: 7px 15px;
-          font-size: 14px;
+          padding: 10px 22px;
+          font-size: 18px;
           font-weight: 700;
         }
         .mlg-nodes-layer :global(.mlg-hub.mlg-selected) {
-          border-width: 2.8px;
-          box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.25), 0 10px 26px rgba(0, 0, 0, 0.7);
+          border-width: 3px;
+          box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.26), 0 14px 32px rgba(0, 0, 0, 0.78);
         }
         .mlg-nodes-layer :global(.mlg-hub-dot) {
-          width: 8px;
-          height: 8px;
+          width: 10px;
+          height: 10px;
           border-radius: 50%;
           flex-shrink: 0;
         }
@@ -1671,15 +2099,15 @@ export default function LibraryGraphView() {
           align-items: center;
         }
         .mlg-nodes-layer :global(.mlg-poster-frame) {
-          border-radius: 8px;
-          border-width: 2px;
+          border-radius: 10px;
+          border-width: 2.2px;
           border-style: solid;
           background: #131620;
           overflow: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
-          transition: transform 120ms ease;
+          transition: transform 140ms ease;
         }
         .mlg-nodes-layer :global(.mlg-media.mlg-focused .mlg-poster-frame),
         .mlg-nodes-layer :global(.mlg-media:hover .mlg-poster-frame) {
@@ -1693,22 +2121,22 @@ export default function LibraryGraphView() {
           pointer-events: none;
         }
         .mlg-nodes-layer :global(.mlg-poster-fallback) {
-          font-size: 14px;
-          font-weight: 700;
+          font-size: 24px;
+          font-weight: 800;
           color: #e2e8f0;
           letter-spacing: 0.04em;
         }
         .mlg-nodes-layer :global(.mlg-media-label) {
           position: absolute;
-          top: calc(100% + 5px);
+          top: calc(100% + 7px);
           left: 50%;
           transform: translateX(-50%);
-          padding: 2px 8px;
+          padding: 3px 10px;
           border-radius: 999px;
           background: rgba(5, 6, 8, 0.92);
           border: 1px solid rgba(255, 255, 255, 0.16);
           color: #f8fafc;
-          font-size: 11px;
+          font-size: 13px;
           font-weight: 500;
           white-space: nowrap;
           pointer-events: none;
@@ -1730,12 +2158,12 @@ export default function LibraryGraphView() {
           border-color: rgba(255, 255, 255, 0.34);
         }
         .mlg-world[data-label-mode="auto"][data-zoom-tier="far"][data-has-focus="false"] :global(.mlg-hub) {
-          padding: 7px 15px;
-          font-size: 16px;
+          padding: 11px 22px;
+          font-size: 21px;
         }
         .mlg-world[data-label-mode="auto"][data-zoom-tier="far"][data-has-focus="false"] :global(.mlg-hub-dot) {
-          width: 10px;
-          height: 10px;
+          width: 12px;
+          height: 12px;
         }
         .mlg-hint-pill {
           position: absolute;
@@ -1759,7 +2187,7 @@ export default function LibraryGraphView() {
           display: flex;
           flex-direction: column;
           gap: 10px;
-          max-height: clamp(540px, 70vh, 840px);
+          max-height: clamp(560px, 72vh, 860px);
           overflow-y: auto;
           border-radius: 12px;
           background-color: #0a0c12;

@@ -27,7 +27,7 @@ const QuerySchema = z.object({
   nodeTypes: z.string().max(200).optional(),
   mediaType: z.string().max(32).optional(),
   q: z.string().max(120).optional(),
-  maxNodes: z.coerce.number().int().min(10).max(300).optional(),
+  maxNodes: z.coerce.number().int().min(10).max(2000).optional(),
 });
 
 export async function GET(req: Request) {
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
             allowedTypes,
             mediaType: parsed.data.mediaType ?? null,
             query: parsed.data.q ?? "",
-            maxNodes: parsed.data.maxNodes ?? 120,
+            maxNodes: parsed.data.maxNodes,
           })
         : { nodes: graph.nodes, edges: graph.edges };
 

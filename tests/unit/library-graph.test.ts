@@ -318,11 +318,51 @@ describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
       }
     }
 
-    // Poster cards are 52×74px; every pair stays comfortably clear of overlap with wide breathing room.
-    expect(airyMinDist).toBeGreaterThan(100);
+    // Poster cards are 92×130px; every pair stays well clear even while drifting.
+    expect(airyMinDist).toBeGreaterThan(150);
     expect(vastMinDist).toBeGreaterThan(airyMinDist);
     // Uses the full canvas generously instead of crushing into the center.
     expect(airyMaxX - airyMinX).toBeGreaterThan(airySize.width * 0.55);
     expect(airyMaxY - airyMinY).toBeGreaterThan(airySize.height * 0.55);
+  });
+
+  it("returns every matching node without artificial caps when maxNodes is omitted", () => {
+    const items = Array.from({ length: 340 }, (_, idx) => ({
+      id: `all-${idx}`,
+      title: `Title ${idx + 1}`,
+      mediaType: "anime",
+      status: "in_progress",
+      rating: null,
+      isFavorite: false,
+      genres: ["Action"],
+      tags: [],
+      watchedEpisodes: 1,
+      totalEpisodes: 12,
+      readChapters: 0,
+      totalChapters: null,
+      hoursPlayed: 0,
+      repeatCount: 0,
+      unitCount: 0,
+      eventCount: 0,
+      lastNote: null,
+      posterUrl: null,
+      lastActivityAt: "2026-12-28T00:00:00.000Z",
+      endDate: null,
+      updatedAt: "2026-12-28T00:00:00.000Z",
+    }));
+    const graph = buildLibraryGraph({
+      items,
+      collections: [],
+      smartCollections: [],
+      franchises: [],
+      journalEntries: [],
+      ratingHistory: [],
+      progressLogs: [],
+      plannedEntries: [],
+      sessionSecondsByMedia: {},
+      providersByMedia: {},
+    });
+    const unfiltered = filterLibraryGraph(graph, { allowedTypes: ["media", "genre"] });
+    expect(unfiltered.nodes.length).toBe(341);
   });
 });

@@ -1,7 +1,7 @@
 # MLocker Implementation Plan
 
 **Project:** [AryanTechie-007/MLocker](https://github.com/AryanTechie-007/MLocker)  
-**Status:** Active — v6.1.0 (Library Graph Full Screen, Spacious Layout & Smooth Pan/Zoom)  
+**Status:** Active — v6.2.0 (Living Library Graph, Full Node View & Larger Posters)  
 **Product decisions:** Web + desktop + Android; automatic activity tracking; local-first storage with optional future cloud synchronisation; full theme & background customization preserved across all UI overhauls.
 
 ---
@@ -756,7 +756,8 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 | **v6.0.0** | **Balanced Settings Layout** | Balanced two-column Settings layout moving **Duplicate Merge** to the left column opposite **Metadata Refresh Manager**, with **Diagnostics** spanning full horizontal width as the bottom tile. |
 | **v6.0.1** | **Library Graph Constellation Redesign & Poster Nodes** | Fixed wall-clamping layout via connected-component constellation + collision-free grid, added constant opaque black (`#050608`) canvas with subtle dot grid, offline-cached rounded **title poster cards** inside graph nodes + Node Inspector, dark-backed pill labels, hover previews, and Android black-canvas graph parity. |
 | **v6.0.2** | **Library Graph Hub Budgeting & Widescreen Framing** | Reserved hub budget slots in `filterLibraryGraph` and Android `LibraryGraphCard` so 60+ title libraries never drop genres/edges, plus elliptical widescreen constellation framing and tighter label truncation on dense graphs. |
-| **v6.1.0** *(current)* | **Library Graph Full Screen, Spacious Layout & Smooth Pan/Zoom** | Added Full Screen mode on Desktop/Web (`F` / `Esc` / floating HUD / collapsible inspector) and Android (`Dialog`), dynamic `computeGraphWorldSize` + `Float64Array` community-seeded constellation layout (`Cozy` / `Airy` / `Vast`) with box-aware non-overlap spacing, and 60fps GPU-composited pan/zoom with batched SVG edges and zoom-adaptive labels. |
+| **v6.1.0** | **Library Graph Full Screen, Spacious Layout & Smooth Pan/Zoom** | Added Full Screen mode on Desktop/Web (`F` / `Esc` / floating HUD / collapsible inspector) and Android (`Dialog`), dynamic `computeGraphWorldSize` + `Float64Array` community-seeded constellation layout (`Cozy` / `Airy` / `Vast`) with box-aware non-overlap spacing, and 60fps GPU-composited pan/zoom with batched SVG edges and zoom-adaptive labels. |
+| **v6.2.0** *(current)* | **Living Library Graph, Full Node View & Larger Posters** | Removed default node caps on Desktop/Web (`All nodes` + `Tags` on) and Android, scaled posters up to **`92×130` px** with larger world spacing and Android glow halos, and added 60fps continuous orbital drift, mouse-wake ripple, elastic node dragging with edge tethers, and a `Live`/`Paused` toggle (`Space`). |
 | **v5.0.0** | **Personal Media OS** | AI media librarian, natural-language library search, advanced analytics & annual recap, franchise intelligence, relationship mapping, advanced smart collections, Linux & macOS support, optional friend comparisons & shareable collections/stats. |
 
 ### v4.0 Implementation Milestones (`M6.1–M6.10`)
@@ -776,4 +777,4 @@ Keep domain logic (source validation, session rules, sync merge rules) outside R
 ### Explicitly Deferred (Do NOT Build Yet)
 Mandatory cloud backend, full social media platform, content streaming/hosting, full cosmetic rewrite detached from the data model, custom AI model training, subscriptions, plugin marketplace, new OS platforms before existing ones stabilize.
 
-**Current position (v6.1.0):** Shipped **Library Graph Full Screen, Spacious Layout & Smooth Pan/Zoom** (dynamic world sizing, `Float64Array` spacious constellation layout, 60fps GPU pan/zoom, zoom-adaptive labels, Full Screen mode, and Android interactive parity) on top of **v6.0.2**. Schema remains Desktop SQLite **v11** & Android Room **v2**.
+**Current position (v6.2.0):** Shipped **Living Library Graph, Full Node View & Larger Posters** (every node shown directly by default, `92×130` poster cards, 60fps ambient orbital drift, mouse-wake ripple + elastic dragging, and Android `withFrameNanos` parity) on top of **v6.1.0**. Schema remains Desktop SQLite **v11** & Android Room **v2**.

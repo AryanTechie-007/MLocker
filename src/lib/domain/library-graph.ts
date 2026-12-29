@@ -411,7 +411,10 @@ export function filterLibraryGraph(
   const allowed = options.allowedTypes?.length ? new Set(options.allowedTypes) : null;
   const mediaFilter = options.mediaType?.trim().toLowerCase() || null;
   const q = options.query?.trim().toLowerCase() || "";
-  const cap = Math.max(10, Math.min(300, Math.floor(options.maxNodes ?? 120)));
+  const cap =
+    options.maxNodes != null
+      ? Math.max(10, Math.min(2000, Math.floor(options.maxNodes)))
+      : Infinity;
 
   const candidates = graph.nodes.filter((n) => {
     if (allowed && !allowed.has(n.type)) return false;
@@ -542,10 +545,11 @@ export function computeGraphWorldSize(
   const count = Math.max(1, nodeCount);
   const s = Math.min(1.8, Math.max(0.65, Number.isFinite(spacing) ? spacing : 1));
   const aspect = 1.55;
-  const areaPerNode = 88000 * s * s;
+  // Sized generously for large 92×130 poster cards plus gentle ambient orbital motion.
+  const areaPerNode = 138000 * s * s;
   const totalArea = count * areaPerNode;
-  const width = Math.max(1400, Math.min(9600, Math.round(Math.sqrt(totalArea * aspect))));
-  const height = Math.max(900, Math.min(6200, Math.round(width / aspect)));
+  const width = Math.max(1800, Math.min(14000, Math.round(Math.sqrt(totalArea * aspect))));
+  const height = Math.max(1160, Math.min(9000, Math.round(width / aspect)));
   return { width, height };
 }
 
@@ -624,11 +628,11 @@ export function computeGraphLayout(
   multiComponents.sort((a, b) => b.length - a.length || a[0].label.localeCompare(b[0].label));
   singletons.sort((a, b) => a.label.localeCompare(b.label));
 
-  // Visual half-extents (cards + optional labels are wider than tall)
-  const rawRxMedia = Math.min(84, Math.max(22, targetSpacing * 0.4));
-  const rawRyMedia = Math.min(72, Math.max(22, targetSpacing * 0.34));
-  const rawRxHub = Math.min(90, Math.max(24, targetSpacing * 0.43));
-  const rawRyHub = Math.min(48, Math.max(16, targetSpacing * 0.24));
+  // Visual half-extents (large 92×130 poster cards + labels + orbital drift room)
+  const rawRxMedia = Math.min(118, Math.max(22, targetSpacing * 0.42));
+  const rawRyMedia = Math.min(114, Math.max(22, targetSpacing * 0.38));
+  const rawRxHub = Math.min(124, Math.max(24, targetSpacing * 0.44));
+  const rawRyHub = Math.min(68, Math.max(16, targetSpacing * 0.25));
   const fitFactor = Math.max(0.58, Math.min(1, avgCell / Math.max(1, rawRxMedia * 2.1)));
   const extXOf = (node: GraphNode) => (isHubNode(node) ? rawRxHub : rawRxMedia) * fitFactor;
   const extYOf = (node: GraphNode) => (isHubNode(node) ? rawRyHub : rawRyMedia) * fitFactor;
@@ -735,7 +739,7 @@ export function computeGraphLayout(
     }
 
     // Force simulation with degree-normalized springs & global soft repulsion
-    const iters = Math.max(24, Math.min(iterations, 64));
+    const iters = Math.max(18, Math.min(iterations, m > 320 ? 28 : 56));
     const kSq = k * k;
     const edgeCount = srcIdx.length;
     const maxDispCap = k * 0.5;
