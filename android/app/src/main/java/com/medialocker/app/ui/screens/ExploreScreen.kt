@@ -1114,7 +1114,7 @@ private fun LibraryGraphCard(
     }
 
     val visibleNodes = remember(graph, showGenres, showCollections, showTags) {
-        graph.nodes.filter { n ->
+        val eligible = graph.nodes.filter { n ->
             when (n.type) {
                 "media" -> true
                 "genre" -> showGenres
@@ -1122,7 +1122,10 @@ private fun LibraryGraphCard(
                 "tag" -> showTags
                 else -> false
             }
-        }.take(48)
+        }
+        val hubs = eligible.filter { it.type != "media" }.sortedByDescending { it.degree }.take(14)
+        val media = eligible.filter { it.type == "media" }.sortedByDescending { it.degree }.take(48 - hubs.size)
+        hubs + media
     }
     val visibleIds = remember(visibleNodes) { visibleNodes.map { it.id }.toSet() }
     val visibleEdges = remember(graph, visibleIds) {

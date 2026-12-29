@@ -2,6 +2,10 @@
 
 All notable changes to Media Locker (MLocker) are documented here.
 
+## [6.0.2] — 2026-12-29 — *Library Graph Hub Budgeting & Widescreen Framing*
+- **Fixed Missing Hub Connections on 60+ Title Libraries (`library-graph.ts` / `ExploreScreen.kt`):** Reserved hub budget slots inside `filterLibraryGraph` (and Android's `LibraryGraphCard`) so genres, franchises, collections, releases, journal notes, and tags are never starved out when `maxNodes = 60` on larger libraries (fixing `0 genres / 0 edges` → `8 genres / 92 edges` in 80-title simulation).
+- **Widescreen Constellation Framing & Label Trim:** Added elliptical aspect ratio scaling in `computeGraphLayout` so connected constellations use the full `1200×760` black canvas cleanly with shorter pill labels on dense graphs. Android bumped to `6.0.2` (`versionCode = 64`).
+
 ## [6.0.1] — 2026-12-29 — *Library Graph Constellation Redesign & Poster Nodes*
 - **Fixed Wall-Clamping Layout Bug (`library-graph.ts`):** Replaced the repulsive force loop that pinned unconnected nodes against canvas borders with a deterministic connected-component constellation + starfield grid + collision-resolution layout so posters and hubs always spread cleanly in 2D.
 - **Constant Deep Black Observatory Canvas & Title Posters (`LibraryGraphView.tsx`):** Gave the `/graph` canvas and Node Inspector a constant opaque black background (`#050608` / `#0a0c12`) with a subtle dot grid so links and labels stay crisp over any wallpaper or glassmorphism slider; rendered offline-cached title posters (`/api/posters?url=...` with monogram fallback) inside rounded media nodes with status-colored rings, dark-backed pill labels, hover link previews, and poster previews inside the Node Inspector.

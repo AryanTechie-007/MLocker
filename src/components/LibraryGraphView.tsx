@@ -551,8 +551,9 @@ export default function LibraryGraphView() {
                       ? "#fbbf24"
                       : (node.status && STATUS_RING[node.status]) || NODE_META.media.color;
                     const posterSrc = resolvePosterSrc(node);
+                    const maxChars = nodes.length > 35 ? 14 : 18;
                     const shortLabel =
-                      node.label.length > 18 ? `${node.label.slice(0, 17)}…` : node.label;
+                      node.label.length > maxChars ? `${node.label.slice(0, maxChars - 1)}…` : node.label;
                     const pillW = Math.max(54, Math.min(132, shortLabel.length * 6.0 + 12));
                     const showLabel = isFocused || (ego && isNeighbor) || nodes.length <= 48 || zoom >= 0.9;
 

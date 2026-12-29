@@ -445,18 +445,85 @@ export function filterLibraryGraph(
   }
 
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
-  const sorted = [...pickedIds]
+  const pool = [...pickedIds]
     .map((id) => nodeById.get(id))
-    .filter((n): n is GraphNode => Boolean(n))
-    .sort((a, b) => {
-      // Keep media + hubs prominent when capping large graphs
-      const aBoost = a.type === "franchise" || a.type === "collection" ? 2 : a.type === "media" ? 1 : 0;
-      const bBoost = b.type === "franchise" || b.type === "collection" ? 2 : b.type === "media" ? 1 : 0;
-      if (bBoost !== aBoost) return bBoost - aBoost;
-      if (b.degree !== a.degree) return b.degree - a.degree;
-      return a.label.localeCompare(b.label);
-    })
-    .slice(0, cap);
+    .filter((n): n is GraphNode => Boolean(n));
+
+  let sorted: GraphNode[];
+  if (pool.length <= cap) {
+    sorted = pool;
+  } else {
+    // Budget slots so hubs (franchises, collections, genres, releases, journals, tags)
+    // are NEVER starved out by a large library of 60+ media titles (which would yield 0 edges).
+    const hubPriority = (t: GraphNodeType) => {
+      switch (t) {
+        case "franchise":
+          return 0;
+        case "collection":
+          return 1;
+        case "smart_collection":
+          return 2;
+        case "genre":
+          return 3;
+        case "release":
+          return 4;
+        case "journal":
+          return 5;
+        case "tag":
+          return 6;
+        default:
+          return 9;
+      }
+    };
+
+    const hubs = pool
+      .filter((n) => n.type !== "media")
+      .sort((a, b) => {
+        const pa = hubPriority(a.type);
+        const pb = hubPriority(b.type);
+        if (pa !== pb) return pa - pb;
+        if (b.degree !== a.degree) return b.degree - a.degree;
+        return a.label.localeCompare(b.label);
+      });
+
+    const mediaPool = pool
+      .filter((n) => n.type === "media")
+      .sort((a, b) => {
+        if (b.degree !== a.degree) return b.degree - a.degree;
+        if ((b.isFavorite ? 1 : 0) !== (a.isFavorite ? 1 : 0)) {
+          return (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0);
+        }
+        return (b.date ?? "").localeCompare(a.date ?? "") || a.label.localeCompare(b.label);
+      });
+
+    const hubBudget = Math.min(hubs.length, Math.max(6, Math.floor(cap * 0.32)));
+    const keptHubs = hubs.slice(0, hubBudget);
+    const keptHubIds = new Set(keptHubs.map((h) => h.id));
+
+    // Prefer media nodes that connect to at least one kept hub so the constellation stays rich
+    const linkedMediaSet = new Set<string>();
+    for (const e of graph.edges) {
+      if (keptHubIds.has(e.source)) linkedMediaSet.add(e.target);
+      if (keptHubIds.has(e.target)) linkedMediaSet.add(e.source);
+    }
+
+    const mediaBudget = Math.max(0, cap - keptHubs.length);
+    const keptMedia = mediaPool
+      .slice()
+      .sort((a, b) => {
+        const aLink = linkedMediaSet.has(a.id) ? 1 : 0;
+        const bLink = linkedMediaSet.has(b.id) ? 1 : 0;
+        if (bLink !== aLink) return bLink - aLink;
+        if (b.degree !== a.degree) return b.degree - a.degree;
+        if ((b.isFavorite ? 1 : 0) !== (a.isFavorite ? 1 : 0)) {
+          return (b.isFavorite ? 1 : 0) - (a.isFavorite ? 1 : 0);
+        }
+        return (b.date ?? "").localeCompare(a.date ?? "") || a.label.localeCompare(b.label);
+      })
+      .slice(0, mediaBudget);
+
+    sorted = [...keptHubs, ...keptMedia];
+  }
 
   const kept = new Set(sorted.map((n) => n.id));
   const edges = graph.edges.filter((e) => kept.has(e.source) && kept.has(e.target));
@@ -548,14 +615,15 @@ export function computeGraphLayout(
 
     const local: Record<string, GraphPoint> = {};
     const disp: Record<string, GraphPoint> = {};
-    const ringRadius = Math.max(85, Math.sqrt(comp.length) * 68);
+    const aspectX = Math.min(1.65, Math.max(1.0, width / Math.max(1, height)));
+    const ringRadius = Math.max(92, Math.sqrt(comp.length) * 68);
     ordered.forEach((node, idx) => {
       if (idx === 0 && ordered.length > 2) {
         local[node.id] = { x: 0, y: 0 };
       } else {
         const angle = (2 * Math.PI * idx) / ordered.length;
-        const r = node.type === "media" ? ringRadius : ringRadius * 0.58;
-        local[node.id] = { x: Math.cos(angle) * r, y: Math.sin(angle) * r };
+        const r = node.type === "media" ? ringRadius : ringRadius * 0.56;
+        local[node.id] = { x: Math.cos(angle) * r * aspectX, y: Math.sin(angle) * r };
       }
       disp[node.id] = { x: 0, y: 0 };
     });
@@ -607,11 +675,11 @@ export function computeGraphLayout(
         disp[e.target].y += fy;
       }
 
-      // Center gravity inside component
+      // Center gravity inside component (elliptical so widescreen canvas fills evenly)
       for (const node of ordered) {
         const d = disp[node.id];
-        d.x -= local[node.id].x * 0.03;
-        d.y -= local[node.id].y * 0.03;
+        d.x -= local[node.id].x * 0.022;
+        d.y -= local[node.id].y * 0.042;
         local[node.id].x += d.x * cooling;
         local[node.id].y += d.y * cooling;
       }

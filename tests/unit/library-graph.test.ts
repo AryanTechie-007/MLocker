@@ -203,4 +203,49 @@ describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
     expect(xs.size).toBeGreaterThanOrEqual(5);
     expect(ys.size).toBeGreaterThanOrEqual(3);
   });
+
+  it("reserves hub slots when capping 80+ media titles so genres and edges stay connected", () => {
+    const genresPool = ["Action", "Drama", "Sci-Fi", "Comedy", "Mystery", "Fantasy", "Horror", "Romance"];
+    const many = Array.from({ length: 80 }, (_, idx) => ({
+      id: `m-${idx}`,
+      title: `Library Title ${idx + 1}`,
+      mediaType: idx % 2 === 0 ? "anime" : "movie",
+      status: "in_progress",
+      rating: 8,
+      isFavorite: idx < 5,
+      genres: [genresPool[idx % genresPool.length], genresPool[idx % 4]],
+      tags: [],
+      watchedEpisodes: 1,
+      totalEpisodes: 12,
+      readChapters: 0,
+      totalChapters: null,
+      hoursPlayed: 0,
+      repeatCount: 0,
+      unitCount: 0,
+      eventCount: 0,
+      lastNote: null,
+      lastActivityAt: "2026-12-28T00:00:00.000Z",
+      endDate: null,
+      updatedAt: "2026-12-28T00:00:00.000Z",
+    }));
+    const graph = buildLibraryGraph({
+      items: many,
+      collections: [],
+      smartCollections: [],
+      franchises: [],
+      journalEntries: [],
+      ratingHistory: [],
+      progressLogs: [],
+      plannedEntries: [],
+      sessionSecondsByMedia: {},
+      providersByMedia: {},
+    });
+    const filtered = filterLibraryGraph(graph, {
+      allowedTypes: ["media", "franchise", "collection", "genre", "journal", "release"],
+      maxNodes: 60,
+    });
+    expect(filtered.nodes.length).toBe(60);
+    expect(filtered.nodes.filter((n) => n.type === "genre").length).toBe(8);
+    expect(filtered.edges.length).toBeGreaterThan(50);
+  });
 });
