@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildLibraryGraph,
   computeGraphLayout,
+  computeGraphWorldSize,
   filterLibraryGraph,
   retrieveRelevantSubgraph,
   type LibraryGraphInput,
@@ -247,5 +248,81 @@ describe("library-graph pure domain (shared fixture parity + GraphRAG)", () => {
     expect(filtered.nodes.length).toBe(60);
     expect(filtered.nodes.filter((n) => n.type === "genre").length).toBe(8);
     expect(filtered.edges.length).toBeGreaterThan(50);
+  });
+
+  it("gives 160-node graphs tons of free space with zero card overlap and wider spacing multipliers", () => {
+    const genresPool = ["Action", "Drama", "Sci-Fi", "Comedy", "Mystery", "Fantasy", "Horror", "Romance", "Thriller", "Adventure"];
+    const items = Array.from({ length: 150 }, (_, idx) => ({
+      id: `big-${idx}`,
+      title: `Dense Title ${idx + 1}`,
+      mediaType: idx % 3 === 0 ? "anime" : idx % 3 === 1 ? "movie" : "game",
+      status: "in_progress",
+      rating: 8,
+      isFavorite: idx < 10,
+      genres: [genresPool[idx % genresPool.length], genresPool[(idx + 3) % genresPool.length]],
+      tags: [],
+      watchedEpisodes: 1,
+      totalEpisodes: 12,
+      readChapters: 0,
+      totalChapters: null,
+      hoursPlayed: 0,
+      repeatCount: 0,
+      unitCount: 0,
+      eventCount: 0,
+      lastNote: null,
+      posterUrl: null,
+      lastActivityAt: "2026-12-28T00:00:00.000Z",
+      endDate: null,
+      updatedAt: "2026-12-28T00:00:00.000Z",
+    }));
+    const graph = buildLibraryGraph({
+      items,
+      collections: [],
+      smartCollections: [],
+      franchises: [],
+      journalEntries: [],
+      ratingHistory: [],
+      progressLogs: [],
+      plannedEntries: [],
+      sessionSecondsByMedia: {},
+      providersByMedia: {},
+    });
+    expect(graph.nodes.length).toBe(160);
+
+    const airySize = computeGraphWorldSize(graph.nodes.length, 1);
+    const vastSize = computeGraphWorldSize(graph.nodes.length, 1.4);
+    expect(vastSize.width).toBeGreaterThan(airySize.width);
+    expect(vastSize.height).toBeGreaterThan(airySize.height);
+
+    const airyPos = computeGraphLayout(graph.nodes, graph.edges, airySize.width, airySize.height, 48, 1);
+    const vastPos = computeGraphLayout(graph.nodes, graph.edges, vastSize.width, vastSize.height, 48, 1.4);
+
+    let airyMinDist = Infinity;
+    let vastMinDist = Infinity;
+    let airyMinX = Infinity;
+    let airyMaxX = -Infinity;
+    let airyMinY = Infinity;
+    let airyMaxY = -Infinity;
+    const ptsAiry = graph.nodes.map((n) => airyPos[n.id]);
+    const ptsVast = graph.nodes.map((n) => vastPos[n.id]);
+    for (let i = 0; i < ptsAiry.length; i += 1) {
+      if (ptsAiry[i].x < airyMinX) airyMinX = ptsAiry[i].x;
+      if (ptsAiry[i].x > airyMaxX) airyMaxX = ptsAiry[i].x;
+      if (ptsAiry[i].y < airyMinY) airyMinY = ptsAiry[i].y;
+      if (ptsAiry[i].y > airyMaxY) airyMaxY = ptsAiry[i].y;
+      for (let j = i + 1; j < ptsAiry.length; j += 1) {
+        const da = Math.hypot(ptsAiry[i].x - ptsAiry[j].x, ptsAiry[i].y - ptsAiry[j].y);
+        const dv = Math.hypot(ptsVast[i].x - ptsVast[j].x, ptsVast[i].y - ptsVast[j].y);
+        if (da < airyMinDist) airyMinDist = da;
+        if (dv < vastMinDist) vastMinDist = dv;
+      }
+    }
+
+    // Poster cards are 52×74px; every pair stays comfortably clear of overlap with wide breathing room.
+    expect(airyMinDist).toBeGreaterThan(100);
+    expect(vastMinDist).toBeGreaterThan(airyMinDist);
+    // Uses the full canvas generously instead of crushing into the center.
+    expect(airyMaxX - airyMinX).toBeGreaterThan(airySize.width * 0.55);
+    expect(airyMaxY - airyMinY).toBeGreaterThan(airySize.height * 0.55);
   });
 });

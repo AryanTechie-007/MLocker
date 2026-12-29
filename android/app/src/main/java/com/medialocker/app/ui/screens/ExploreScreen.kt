@@ -3,12 +3,15 @@ package com.medialocker.app.ui.screens
 import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,13 +20,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlin.math.hypot
+import kotlin.math.min
 import com.medialocker.app.core.domain.*
 import com.medialocker.app.data.db.ActivitySessionEntity
 import com.medialocker.app.data.db.CollectionEntity
@@ -1087,7 +1102,15 @@ private fun LibraryGraphCard(
     var showGenres by remember { mutableStateOf(true) }
     var showCollections by remember { mutableStateOf(true) }
     var showTags by remember { mutableStateOf(false) }
+    var spacingMode by remember { mutableStateOf("airy") }
     var selectedNodeId by remember { mutableStateOf<String?>(null) }
+    var showFullScreen by remember { mutableStateOf(false) }
+
+    val spacingMultiplier = when (spacingMode) {
+        "cozy" -> 0.82f
+        "vast" -> 1.38f
+        else -> 1.08f
+    }
 
     val graph = remember(allMedia, collections, collectionItems) {
         val mediaInputs = allMedia.take(40).map { m ->
@@ -1131,7 +1154,9 @@ private fun LibraryGraphCard(
     val visibleEdges = remember(graph, visibleIds) {
         graph.edges.filter { it.source in visibleIds && it.target in visibleIds }
     }
-    val layout = remember(visibleNodes) { LibraryGraphEngine.radialLayout(visibleNodes) }
+    val layout = remember(visibleNodes, visibleEdges, spacingMultiplier) {
+        LibraryGraphEngine.constellationLayout(visibleNodes, visibleEdges, spacingMultiplier)
+    }
     val nodeById = remember(visibleNodes) { visibleNodes.associateBy { it.id } }
     val selectedNode = selectedNodeId?.let { nodeById[it] }
     val linkedNodes = remember(selectedNode, visibleEdges, nodeById) {
@@ -1144,7 +1169,6 @@ private fun LibraryGraphCard(
             }
         }.distinctBy { it.id }
     }
-    val accentColor = MLockerColors.Accent
     val posterById = remember(allMedia) { allMedia.associate { it.id to it.posterUrl } }
 
     SurfaceCard(modifier = Modifier.fillMaxWidth()) {
@@ -1154,22 +1178,37 @@ private fun LibraryGraphCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "LIBRARY GRAPH",
-                    color = MLockerColors.Accent,
-                    fontFamily = MonoFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "${graph.stats.nodeCount} NODES · ${graph.stats.edgeCount} LINKS",
-                    color = MLockerColors.TextMuted,
-                    fontFamily = MonoFamily,
-                    fontSize = 10.sp,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "LIBRARY GRAPH",
+                        color = MLockerColors.Accent,
+                        fontFamily = MonoFamily,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "${graph.stats.nodeCount} NODES · ${graph.stats.edgeCount} LINKS",
+                        color = MLockerColors.TextMuted,
+                        fontFamily = MonoFamily,
+                        fontSize = 10.sp,
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showFullScreen = true },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Icon(
+                        Icons.Default.OpenInFull,
+                        contentDescription = "View graph in full screen",
+                        tint = MLockerColors.Accent,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text("Full Screen", color = MLockerColors.TextMain, fontSize = 11.sp)
+                }
             }
             Text(
-                "On-device Room graph linking your titles, collections, genres, and tags. (Franchises, Journal & Ollama GraphRAG live on Desktop.)",
+                "On-device Room graph linking your titles, collections, genres, and tags. Pinch to zoom, drag to pan, or tap any node.",
                 color = MLockerColors.TextSecondary,
                 fontSize = 12.sp,
             )
@@ -1180,94 +1219,359 @@ private fun LibraryGraphCard(
                 FilterChip(selected = showGenres, onClick = { showGenres = !showGenres }, label = { Text("Genres", fontSize = 11.sp) })
                 FilterChip(selected = showCollections, onClick = { showCollections = !showCollections }, label = { Text("Collections", fontSize = 11.sp) })
                 FilterChip(selected = showTags, onClick = { showTags = !showTags }, label = { Text("Tags", fontSize = 11.sp) })
+                FilterChip(
+                    selected = spacingMode == "airy",
+                    onClick = { spacingMode = "airy" },
+                    label = { Text("Airy", fontSize = 11.sp) },
+                )
+                FilterChip(
+                    selected = spacingMode == "vast",
+                    onClick = { spacingMode = "vast" },
+                    label = { Text("Vast", fontSize = 11.sp) },
+                )
             }
 
             if (visibleNodes.isNotEmpty()) {
-                val neighborIds = (linkedNodes.map { it.id } + listOfNotNull(selectedNode?.id)).toSet()
-                Canvas(
+                InteractiveLibraryGraphCanvas(
+                    visibleNodes = visibleNodes,
+                    visibleEdges = visibleEdges,
+                    layout = layout,
+                    selectedNode = selectedNode,
+                    linkedNodes = linkedNodes,
+                    onSelectNode = { id -> selectedNodeId = if (selectedNodeId == id) null else id },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
-                        .background(Color(0xFF050608), MaterialTheme.shapes.small),
+                        .height(280.dp)
+                        .clip(MaterialTheme.shapes.small),
+                )
+                selectedNode?.let { node ->
+                    GraphSelectedNodeCard(
+                        node = node,
+                        linkedNodes = linkedNodes,
+                        posterUrl = node.refId?.let { posterById[it] },
+                        onOpenMedia = onOpenMedia,
+                        onClear = { selectedNodeId = null },
+                    )
+                }
+            }
+        }
+    }
+
+    if (showFullScreen) {
+        Dialog(
+            onDismissRequest = { showFullScreen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF050608))
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF0B0E14))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val w = size.width
-                    val h = size.height
-                    // Subtle constellation dot grid on constant black background
-                    var gx = 20f
-                    while (gx < w) {
-                        var gy = 20f
-                        while (gy < h) {
-                            drawCircle(color = Color.White.copy(alpha = 0.07f), radius = 1.2f, center = Offset(gx, gy))
-                            gy += 24f
-                        }
-                        gx += 24f
-                    }
-                    for (edge in visibleEdges) {
-                        val p1 = layout[edge.source] ?: continue
-                        val p2 = layout[edge.target] ?: continue
-                        val hi = selectedNode == null || (edge.source in neighborIds && edge.target in neighborIds)
-                        drawLine(
-                            color = if (selectedNode != null && hi) accentColor else Color(0xFFCBD5E1).copy(alpha = if (hi) 0.35f else 0.07f),
-                            start = Offset(p1.x * w, p1.y * h),
-                            end = Offset(p2.x * w, p2.y * h),
-                            strokeWidth = if (selectedNode != null && hi) 2.5f else 1.2f,
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "LIBRARY GRAPH",
+                            color = MLockerColors.Accent,
+                            fontFamily = MonoFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            "${visibleNodes.size} nodes · ${visibleEdges.size} links · Drag & pinch",
+                            color = Color(0xFF94A3B8),
+                            fontSize = 11.sp,
                         )
                     }
-                    for (node in visibleNodes) {
-                        val p = layout[node.id] ?: continue
-                        val hi = selectedNode == null || node.id in neighborIds
-                        val color = when (node.type) {
-                            "media" -> Color(0xFFFBBF24)
-                            "collection" -> Color(0xFF34D399)
-                            "genre" -> Color(0xFF60A5FA)
-                            else -> Color(0xFFF59E0B)
-                        }.copy(alpha = if (hi) 1f else 0.18f)
-                        val radius = if (node.id == selectedNode?.id) 13f else if (node.type == "collection") 11f else if (node.type == "media") 9f else 7f
-                        drawCircle(color = color, radius = radius, center = Offset(p.x * w, p.y * h))
+                    IconButton(onClick = { showFullScreen = false }) {
+                        Icon(
+                            Icons.Default.CloseFullscreen,
+                            contentDescription = "Exit full screen",
+                            tint = Color(0xFFF8FAFC),
+                        )
                     }
                 }
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF0B0E14))
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    for (node in visibleNodes.take(18)) {
-                        FilterChip(
-                            selected = selectedNodeId == node.id,
-                            onClick = { selectedNodeId = if (selectedNodeId == node.id) null else node.id },
-                            label = { Text(node.label.take(18), fontSize = 11.sp) },
-                        )
-                    }
+                    FilterChip(selected = showGenres, onClick = { showGenres = !showGenres }, label = { Text("Genres", fontSize = 11.sp) })
+                    FilterChip(selected = showCollections, onClick = { showCollections = !showCollections }, label = { Text("Collections", fontSize = 11.sp) })
+                    FilterChip(selected = showTags, onClick = { showTags = !showTags }, label = { Text("Tags", fontSize = 11.sp) })
+                    FilterChip(selected = spacingMode == "cozy", onClick = { spacingMode = "cozy" }, label = { Text("Cozy", fontSize = 11.sp) })
+                    FilterChip(selected = spacingMode == "airy", onClick = { spacingMode = "airy" }, label = { Text("Airy", fontSize = 11.sp) })
+                    FilterChip(selected = spacingMode == "vast", onClick = { spacingMode = "vast" }, label = { Text("Vast", fontSize = 11.sp) })
                 }
-                selectedNode?.let { node ->
-                    SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    InteractiveLibraryGraphCanvas(
+                        visibleNodes = visibleNodes,
+                        visibleEdges = visibleEdges,
+                        layout = layout,
+                        selectedNode = selectedNode,
+                        linkedNodes = linkedNodes,
+                        onSelectNode = { id -> selectedNodeId = if (selectedNodeId == id) null else id },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    selectedNode?.let { node ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(12.dp),
                         ) {
-                            if (node.type == "media" && node.refId != null) {
-                                MediaPoster(
-                                    posterUrl = posterById[node.refId],
-                                    title = node.label,
-                                    modifier = Modifier.width(44.dp).aspectRatio(2f / 3f),
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("${node.type.uppercase()} · ${node.label}", color = MLockerColors.TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Connected to ${linkedNodes.size} node(s): ${linkedNodes.take(5).joinToString { it.label }}", color = MLockerColors.TextSecondary, fontSize = 11.sp)
-                                if (node.type == "media" && node.refId != null) {
-                                    TextButton(
-                                        onClick = { onOpenMedia(node.refId) },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                    ) {
-                                        Text("Open Title", color = MLockerColors.Accent, fontSize = 12.sp)
-                                    }
-                                }
-                            }
+                            GraphSelectedNodeCard(
+                                node = node,
+                                linkedNodes = linkedNodes,
+                                posterUrl = node.refId?.let { posterById[it] },
+                                onOpenMedia = {
+                                    showFullScreen = false
+                                    onOpenMedia(it)
+                                },
+                                onClear = { selectedNodeId = null },
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GraphSelectedNodeCard(
+    node: LibraryGraphNode,
+    linkedNodes: List<LibraryGraphNode>,
+    posterUrl: String?,
+    onOpenMedia: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    SurfaceCard(elevated = true, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (node.type == "media" && node.refId != null) {
+                MediaPoster(
+                    posterUrl = posterUrl,
+                    title = node.label,
+                    modifier = Modifier.width(44.dp).aspectRatio(2f / 3f),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "${node.type.uppercase()} · ${node.label}",
+                    color = MLockerColors.TextMain,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Connected to ${linkedNodes.size} node(s): ${linkedNodes.take(5).joinToString { it.label }}",
+                    color = MLockerColors.TextSecondary,
+                    fontSize = 11.sp,
+                )
+                if (node.type == "media" && node.refId != null) {
+                    TextButton(
+                        onClick = { onOpenMedia(node.refId) },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text("Open Title", color = MLockerColors.Accent, fontSize = 12.sp)
+                    }
+                }
+            }
+            IconButton(onClick = onClear) {
+                Icon(Icons.Default.Close, contentDescription = "Clear selection", tint = MLockerColors.TextMuted, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InteractiveLibraryGraphCanvas(
+    visibleNodes: List<LibraryGraphNode>,
+    visibleEdges: List<LibraryGraphEdge>,
+    layout: ConstellationLayout,
+    selectedNode: LibraryGraphNode?,
+    linkedNodes: List<LibraryGraphNode>,
+    onSelectNode: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accentColor = MLockerColors.Accent
+    val textMeasurer = rememberTextMeasurer()
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
+    var scale by remember { mutableFloatStateOf(0.4f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    fun fitCamera(size: IntSize) {
+        if (size.width <= 0 || size.height <= 0 || visibleNodes.isEmpty()) return
+        val pad = 42f
+        val fitScale = min(
+            1.1f,
+            min((size.width - pad * 2f) / layout.width, (size.height - pad * 2f) / layout.height)
+        ).coerceIn(0.18f, 2.2f)
+        scale = fitScale
+        offset = Offset(
+            x = size.width / 2f - (layout.width / 2f) * fitScale,
+            y = size.height / 2f - (layout.height / 2f) * fitScale,
+        )
+    }
+
+    LaunchedEffect(viewSize, layout, visibleNodes.size) {
+        if (viewSize.width > 0 && viewSize.height > 0) fitCamera(viewSize)
+    }
+
+    val neighborIds = remember(selectedNode, linkedNodes) {
+        (linkedNodes.map { it.id } + listOfNotNull(selectedNode?.id)).toSet()
+    }
+    val currentNodes by rememberUpdatedState(visibleNodes)
+    val currentLayout by rememberUpdatedState(layout)
+    val currentScale by rememberUpdatedState(scale)
+    val currentOffset by rememberUpdatedState(offset)
+    val currentOnSelect by rememberUpdatedState(onSelectNode)
+
+    Box(
+        modifier = modifier
+            .background(Color(0xFF050608))
+            .clipToBounds()
+            .onSizeChanged { viewSize = it },
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        val nextScale = (scale * zoom).coerceIn(0.16f, 2.8f)
+                        val wx = (centroid.x - offset.x) / scale
+                        val wy = (centroid.y - offset.y) / scale
+                        scale = nextScale
+                        offset = Offset(
+                            x = centroid.x - wx * nextScale + pan.x,
+                            y = centroid.y - wy * nextScale + pan.y,
+                        )
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures { tap ->
+                        val s = currentScale
+                        val o = currentOffset
+                        val wx = (tap.x - o.x) / s
+                        val wy = (tap.y - o.y) / s
+                        val hitRadius = (36f / s).coerceIn(28f, 90f)
+                        var hitId: String? = null
+                        var bestDist = Float.POSITIVE_INFINITY
+                        for (node in currentNodes) {
+                            val pt = currentLayout.positions[node.id] ?: continue
+                            val d = hypot(pt.x - wx, pt.y - wy)
+                            if (d <= hitRadius && d < bestDist) {
+                                bestDist = d
+                                hitId = node.id
+                            }
+                        }
+                        currentOnSelect(hitId)
+                    }
+                },
+        ) {
+            val w = size.width
+            val h = size.height
+            var gx = 20f
+            while (gx < w) {
+                var gy = 20f
+                while (gy < h) {
+                    drawCircle(color = Color.White.copy(alpha = 0.06f), radius = 1.2f, center = Offset(gx, gy))
+                    gy += 28f
+                }
+                gx += 28f
+            }
+
+            for (edge in visibleEdges) {
+                val p1 = layout.positions[edge.source] ?: continue
+                val p2 = layout.positions[edge.target] ?: continue
+                val s1 = Offset(p1.x * scale + offset.x, p1.y * scale + offset.y)
+                val s2 = Offset(p2.x * scale + offset.x, p2.y * scale + offset.y)
+                val hi = selectedNode == null || (edge.source in neighborIds && edge.target in neighborIds)
+                drawLine(
+                    color = if (selectedNode != null && hi) accentColor else Color(0xFFCBD5E1).copy(alpha = if (hi) 0.24f else 0.05f),
+                    start = s1,
+                    end = s2,
+                    strokeWidth = if (selectedNode != null && hi) 2.4f else 1.1f,
+                )
+            }
+
+            val labelStyle = TextStyle(color = Color(0xFFF8FAFC), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            for (node in visibleNodes) {
+                val p = layout.positions[node.id] ?: continue
+                val sx = p.x * scale + offset.x
+                val sy = p.y * scale + offset.y
+                if (sx < -60f || sx > w + 60f || sy < -60f || sy > h + 60f) continue
+                val hi = selectedNode == null || node.id in neighborIds
+                val nodeColor = when (node.type) {
+                    "media" -> Color(0xFFFBBF24)
+                    "collection" -> Color(0xFF34D399)
+                    "genre" -> Color(0xFF60A5FA)
+                    else -> Color(0xFFF59E0B)
+                }.copy(alpha = if (hi) 1f else 0.16f)
+                val baseR = when (node.type) {
+                    "collection" -> 16f
+                    "media" -> 13f
+                    else -> 11f
+                }
+                val radius = (baseR * scale).coerceIn(if (node.id == selectedNode?.id) 10f else 5.5f, if (node.id == selectedNode?.id) 22f else 18f)
+                drawCircle(color = nodeColor, radius = radius, center = Offset(sx, sy))
+
+                val showLabel = node.id == selectedNode?.id ||
+                    (selectedNode != null && node.id in neighborIds) ||
+                    (node.type != "media" && scale >= 0.34f) ||
+                    scale >= 0.72f
+                if (showLabel) {
+                    val shortText = if (node.label.length > 16) "${node.label.take(15)}…" else node.label
+                    val measured = textMeasurer.measure(shortText, style = labelStyle)
+                    drawText(
+                        textLayoutResult = measured,
+                        topLeft = Offset(sx - measured.size.width / 2f, sy + radius + 3f),
+                    )
+                }
+            }
+        }
+
+        // Fit/Reset overlay button
+        FilledTonalIconButton(
+            onClick = { fitCamera(viewSize) },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .size(34.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = Color(0xCC0B0E14),
+                contentColor = Color(0xFFF8FAFC),
+            ),
+        ) {
+            Icon(Icons.Default.CenterFocusStrong, contentDescription = "Fit graph", modifier = Modifier.size(16.dp))
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(8.dp)
+                .background(Color(0xCC050608), RoundedCornerShape(999.dp))
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            Text(
+                "${(scale * 100).toInt()}% · Pinch to zoom · Tap node",
+                color = Color(0xFFCBD5E1),
+                fontSize = 9.sp,
+            )
         }
     }
 }

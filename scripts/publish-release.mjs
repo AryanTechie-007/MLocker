@@ -7,7 +7,7 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve("package.json"), "utf-8"));
 const version = pkg.version;
 const tagName = `v${version}`;
 const isPrerelease = version.includes("-");
-const releaseTitle = `Media Locker ${tagName} — Library Graph Hub Budgeting & Widescreen Framing`;
+const releaseTitle = `Media Locker ${tagName} — Library Graph Full Screen, Spacious Layout & Smooth Pan/Zoom`;
 
 function getToken() {
   const ghTok = spawnSync("gh", ["auth", "token"], { encoding: "utf-8" });
@@ -40,9 +40,10 @@ const releaseNotes = [
       ]
     : []),
   "",
-  "### Highlights in v6.0.2 (Library Graph Hub Budgeting & Widescreen Framing):",
-  "- **Fixed Missing Links on 60+ Title Libraries:** Reserved hub slots in `filterLibraryGraph` and Android's `LibraryGraphCard` so genres, franchises, collections, releases, journal notes, and tags are never crowded out when capping visible nodes (80-title simulation: `0 genres / 0 edges` → `8 genres / 92 edges`).",
-  "- **Widescreen Constellation Framing:** Added elliptical aspect ratio scaling in `computeGraphLayout` so connected constellations fill the constant black `#050608` canvas cleanly, with shorter pill labels on dense graphs.",
+  "### Highlights in v6.1.0 (Library Graph Full Screen, Spacious Layout & Smooth Pan/Zoom):",
+  "- **Full Screen Mode (Desktop/Web & Android):** Added a **Full Screen** view button (`F` / `Esc` / native Fullscreen API with seamless fixed-viewport fallback), compact floating HUD bar, and collapsible Node Inspector drawer. Android adds a matching edge-to-edge full-screen `Dialog` in `LibraryGraphCard`.",
+  "- **De-Cluttered Spacious Constellation Layout:** Dynamic `computeGraphWorldSize` scaling (`Spacing: Cozy / Airy / Vast`, default **Airy**) with community-seeded golden-angle hubs, degree-normalized springs, global soft repulsion, and box-aware collision resolution gives 160–250 node libraries wide open breathing room with zero card overlap.",
+  "- **Smooth 60fps Pan/Zoom & Zoom-Adaptive Labels:** GPU-composited `translate3d`/`scale` transforms driven via `requestAnimationFrame` (zero React re-renders while dragging or zooming), cursor-centered wheel & pinch-to-zoom, batched single-`<path>` edges, memoized HTML poster cards, `ResizeObserver` auto-fit, and `Labels: Auto / Hover / All`.",
   "- **Full User Customization Preserved:** All 5 built-in palettes, saved custom themes, GIF/video backgrounds (up to 150 MB), 16 tint swatches + custom hex, sliders, Full Glassmorphism Mode, and Readable Text Color overrides remain completely intact across Windows, Linux, macOS, Web, and Android. Stays Desktop SQLite **v11** and Android Room **v2**.",
   "",
   "### Assets Included:",

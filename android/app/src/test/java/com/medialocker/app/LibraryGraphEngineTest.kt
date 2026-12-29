@@ -61,5 +61,22 @@ class LibraryGraphEngineTest {
         val layout = LibraryGraphEngine.radialLayout(graph.nodes)
         assertEquals(graph.nodes.size, layout.size)
         assertTrue(layout.values.all { it.x in 0f..1f && it.y in 0f..1f })
+
+        val airy = LibraryGraphEngine.constellationLayout(graph.nodes, graph.edges, spacingMultiplier = 1.0f)
+        val vast = LibraryGraphEngine.constellationLayout(graph.nodes, graph.edges, spacingMultiplier = 1.4f)
+        assertEquals(graph.nodes.size, airy.positions.size)
+        assertTrue(vast.width > airy.width)
+        assertTrue(airy.positions.values.all { it.x in 0f..airy.width && it.y in 0f..airy.height })
+        val airyPts = airy.positions.values.toList()
+        var minDist = Float.POSITIVE_INFINITY
+        for (i in airyPts.indices) {
+            for (j in i + 1 until airyPts.size) {
+                val dx = airyPts[i].x - airyPts[j].x
+                val dy = airyPts[i].y - airyPts[j].y
+                val d = kotlin.math.sqrt(dx * dx + dy * dy)
+                if (d < minDist) minDist = d
+            }
+        }
+        assertTrue("Expected spacious non-overlapping nodes, got minDist=$minDist", minDist > 55f)
     }
 }

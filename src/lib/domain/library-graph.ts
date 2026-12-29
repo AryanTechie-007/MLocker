@@ -531,18 +531,39 @@ export function filterLibraryGraph(
 }
 
 /**
- * Deterministic constellation + collision-free layout (zero external libraries).
+ * Computes a spacious virtual world canvas size proportional to node count so
+ * graphs of any size (15–300 nodes) preserve generous open breathing room
+ * between posters, hub pills, and edges.
+ */
+export function computeGraphWorldSize(
+  nodeCount: number,
+  spacing = 1
+): { width: number; height: number } {
+  const count = Math.max(1, nodeCount);
+  const s = Math.min(1.8, Math.max(0.65, Number.isFinite(spacing) ? spacing : 1));
+  const aspect = 1.55;
+  const areaPerNode = 88000 * s * s;
+  const totalArea = count * areaPerNode;
+  const width = Math.max(1400, Math.min(9600, Math.round(Math.sqrt(totalArea * aspect))));
+  const height = Math.max(900, Math.min(6200, Math.round(width / aspect)));
+  return { width, height };
+}
+
+/**
+ * Deterministic spacious constellation layout (zero external libraries).
  *
- * Connected components form tight organic constellations with hubs near the center
- * and media posters orbiting cleanly; isolated/unconnected nodes arrange in a
- * balanced grid/spiral starfield instead of exploding into the canvas walls.
+ * Uses community-seeded golden-angle hubs, Float64Array force simulation with
+ * degree-normalized springs and global soft repulsion, widescreen elliptical
+ * gravity, uniform canvas-fill scaling, and box-aware collision resolution so
+ * large libraries spread cleanly with tons of open free space.
  */
 export function computeGraphLayout(
   nodes: readonly GraphNode[],
   edges: readonly GraphEdge[],
   width = 1200,
   height = 760,
-  iterations = 60
+  iterations = 60,
+  spacing = 1
 ): Record<string, GraphPoint> {
   const pos: Record<string, GraphPoint> = {};
   const n = nodes.length;
@@ -555,6 +576,14 @@ export function computeGraphLayout(
     return pos;
   }
 
+  const s = Math.min(1.8, Math.max(0.65, Number.isFinite(spacing) ? spacing : 1));
+  const pad = Math.min(96, Math.max(24, Math.min(width, height) * 0.055));
+  const usableW = Math.max(120, width - pad * 2);
+  const usableH = Math.max(120, height - pad * 2);
+  const aspect = Math.max(0.85, Math.min(2.1, usableW / usableH));
+  const avgCell = Math.sqrt((usableW * usableH) / n);
+  const targetSpacing = Math.max(38, avgCell * 0.78 * Math.min(1.25, Math.max(0.8, s)));
+
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const adj = new Map<string, string[]>();
   for (const node of nodes) adj.set(node.id, []);
@@ -564,12 +593,7 @@ export function computeGraphLayout(
     adj.get(e.target)!.push(e.source);
   }
 
-  const radiusOf = (node: GraphNode) =>
-    node.type === "media"
-      ? 36
-      : node.type === "franchise" || node.type === "collection"
-        ? 30
-        : 24;
+  const isHubNode = (node: GraphNode) => node.type !== "media";
 
   // 1. Partition into connected components
   const visited = new Set<string>();
@@ -600,11 +624,29 @@ export function computeGraphLayout(
   multiComponents.sort((a, b) => b.length - a.length || a[0].label.localeCompare(b[0].label));
   singletons.sort((a, b) => a.label.localeCompare(b.label));
 
-  // 2. Layout each connected component locally around (0, 0)
-  const placedBoxes: Array<{ comp: GraphNode[]; local: Record<string, GraphPoint>; halfW: number; halfH: number }> = [];
+  // Visual half-extents (cards + optional labels are wider than tall)
+  const rawRxMedia = Math.min(84, Math.max(22, targetSpacing * 0.4));
+  const rawRyMedia = Math.min(72, Math.max(22, targetSpacing * 0.34));
+  const rawRxHub = Math.min(90, Math.max(24, targetSpacing * 0.43));
+  const rawRyHub = Math.min(48, Math.max(16, targetSpacing * 0.24));
+  const fitFactor = Math.max(0.58, Math.min(1, avgCell / Math.max(1, rawRxMedia * 2.1)));
+  const extXOf = (node: GraphNode) => (isHubNode(node) ? rawRxHub : rawRxMedia) * fitFactor;
+  const extYOf = (node: GraphNode) => (isHubNode(node) ? rawRyHub : rawRyMedia) * fitFactor;
+
+  const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+  // 2. Layout each connected component locally around (0, 0) using Float64Arrays
+  const placedBoxes: Array<{
+    comp: GraphNode[];
+    lx: Float64Array;
+    ly: Float64Array;
+    halfW: number;
+    halfH: number;
+  }> = [];
+
   for (const comp of multiComponents) {
+    const m = comp.length;
     const compIds = new Set(comp.map((c) => c.id));
-    const compEdges = edges.filter((e) => compIds.has(e.source) && compIds.has(e.target));
     const ordered = comp.slice().sort((a, b) => {
       const aHub = a.type === "franchise" || a.type === "collection" || a.type === "genre" ? 1 : 0;
       const bHub = b.type === "franchise" || b.type === "collection" || b.type === "genre" ? 1 : 0;
@@ -613,75 +655,150 @@ export function computeGraphLayout(
       return a.label.localeCompare(b.label);
     });
 
-    const local: Record<string, GraphPoint> = {};
-    const disp: Record<string, GraphPoint> = {};
-    const aspectX = Math.min(1.65, Math.max(1.0, width / Math.max(1, height)));
-    const ringRadius = Math.max(92, Math.sqrt(comp.length) * 68);
-    ordered.forEach((node, idx) => {
-      if (idx === 0 && ordered.length > 2) {
-        local[node.id] = { x: 0, y: 0 };
+    const localIdx = new Map<string, number>();
+    ordered.forEach((node, idx) => localIdx.set(node.id, idx));
+
+    const localDeg = new Int32Array(m);
+    const srcIdx: number[] = [];
+    const dstIdx: number[] = [];
+    const seenEdge = new Set<string>();
+    for (const e of edges) {
+      if (!compIds.has(e.source) || !compIds.has(e.target) || e.source === e.target) continue;
+      const u = localIdx.get(e.source);
+      const v = localIdx.get(e.target);
+      if (u === undefined || v === undefined) continue;
+      const key = u < v ? `${u}:${v}` : `${v}:${u}`;
+      if (seenEdge.has(key)) continue;
+      seenEdge.add(key);
+      srcIdx.push(u);
+      dstIdx.push(v);
+      localDeg[u] += 1;
+      localDeg[v] += 1;
+    }
+
+    const xs = new Float64Array(m);
+    const ys = new Float64Array(m);
+    const fx = new Float64Array(m);
+    const fy = new Float64Array(m);
+
+    // Community seeding: place hubs on a wide golden-angle spiral first, then orbit media around their anchor hub.
+    const k = Math.max(48, targetSpacing * 1.08);
+    const seeded = new Uint8Array(m);
+    const hubIndices: number[] = [];
+    for (let i = 0; i < m; i += 1) {
+      if (isHubNode(ordered[i])) hubIndices.push(i);
+    }
+
+    if (hubIndices.length > 0) {
+      const hubSpread = k * 1.15;
+      hubIndices.forEach((hi, rank) => {
+        const r = rank === 0 ? 0 : Math.sqrt(rank) * hubSpread;
+        const angle = rank * GOLDEN_ANGLE;
+        xs[hi] = Math.cos(angle) * r * Math.sqrt(aspect);
+        ys[hi] = Math.sin(angle) * r / Math.sqrt(aspect);
+        seeded[hi] = 1;
+      });
+    } else {
+      xs[0] = 0;
+      ys[0] = 0;
+      seeded[0] = 1;
+    }
+
+    const orbitCount = new Int32Array(m);
+    for (let i = 0; i < m; i += 1) {
+      if (seeded[i]) continue;
+      const neighbors = adj.get(ordered[i].id) ?? [];
+      let anchor = -1;
+      let bestScore = -1;
+      for (const nbId of neighbors) {
+        const nbIdx = localIdx.get(nbId);
+        if (nbIdx === undefined || !seeded[nbIdx]) continue;
+        const score = localDeg[nbIdx] * (isHubNode(ordered[nbIdx]) ? 2 : 1);
+        if (score > bestScore) {
+          bestScore = score;
+          anchor = nbIdx;
+        }
+      }
+      if (anchor >= 0) {
+        const slot = orbitCount[anchor]++;
+        const angle = slot * GOLDEN_ANGLE + anchor * 0.618;
+        const r = k * (0.9 + Math.sqrt(slot + 1) * 0.42);
+        xs[i] = xs[anchor] + Math.cos(angle) * r * Math.sqrt(aspect);
+        ys[i] = ys[anchor] + Math.sin(angle) * r / Math.sqrt(aspect);
       } else {
-        const angle = (2 * Math.PI * idx) / ordered.length;
-        const r = node.type === "media" ? ringRadius : ringRadius * 0.56;
-        local[node.id] = { x: Math.cos(angle) * r * aspectX, y: Math.sin(angle) * r };
+        const r = Math.sqrt(i + 1) * k * 0.85;
+        const angle = i * GOLDEN_ANGLE;
+        xs[i] = Math.cos(angle) * r * Math.sqrt(aspect);
+        ys[i] = Math.sin(angle) * r / Math.sqrt(aspect);
       }
-      disp[node.id] = { x: 0, y: 0 };
-    });
+      seeded[i] = 1;
+    }
 
-    const springLen = 112;
-    const iters = Math.max(20, Math.min(iterations, 70));
+    // Force simulation with degree-normalized springs & global soft repulsion
+    const iters = Math.max(24, Math.min(iterations, 64));
+    const kSq = k * k;
+    const edgeCount = srcIdx.length;
+    const maxDispCap = k * 0.5;
+    const gX = 0.015 / aspect;
+    const gY = 0.015 * aspect;
+
     for (let iter = 0; iter < iters; iter += 1) {
-      const cooling = Math.max(0.15, 1 - iter / iters);
-      for (const node of ordered) {
-        disp[node.id].x = 0;
-        disp[node.id].y = 0;
-      }
+      const cooling = Math.max(0.08, 1 - iter / iters);
+      fx.fill(0);
+      fy.fill(0);
 
-      // Short-range repulsion (prevents overlap without exploding outward)
-      for (let i = 0; i < ordered.length; i += 1) {
-        const u = ordered[i];
-        for (let j = i + 1; j < ordered.length; j += 1) {
-          const v = ordered[j];
-          const dx = local[u.id].x - local[v.id].x;
-          const dy = local[u.id].y - local[v.id].y;
-          const dist = Math.sqrt(dx * dx + dy * dy) || 0.1;
-          const minSep = radiusOf(u) + radiusOf(v) + 28;
-          if (dist < minSep * 1.9) {
-            const push = ((minSep * 1.9 - dist) / (minSep * 1.9)) * 18;
-            const fx = (dx / dist) * push;
-            const fy = (dy / dist) * push;
-            disp[u.id].x += fx;
-            disp[u.id].y += fy;
-            disp[v.id].x -= fx;
-            disp[v.id].y -= fy;
-          }
+      // Global soft repulsion keeps clusters distinct and opens generous sightlines
+      for (let i = 0; i < m; i += 1) {
+        const xi = xs[i];
+        const yi = ys[i];
+        const hubI = isHubNode(ordered[i]) ? localDeg[i] : 0;
+        for (let j = i + 1; j < m; j += 1) {
+          const dx = xi - xs[j];
+          const dy = yi - ys[j];
+          const distSq = dx * dx + dy * dy + 1;
+          const dist = Math.sqrt(distSq);
+          const hubMax = Math.max(hubI, isHubNode(ordered[j]) ? localDeg[j] : 0);
+          const hubBoost = 1 + Math.min(0.65, hubMax * 0.045);
+          const rep = (kSq / (distSq + k * 0.4)) * hubBoost;
+          const rfx = (dx / dist) * rep;
+          const rfy = (dy / dist) * rep;
+          fx[i] += rfx;
+          fy[i] += rfy;
+          fx[j] -= rfx;
+          fy[j] -= rfy;
         }
       }
 
-      // Spring attraction along edges
-      for (const e of compEdges) {
-        const pu = local[e.source];
-        const pv = local[e.target];
-        if (!pu || !pv) continue;
-        const dx = pu.x - pv.x;
-        const dy = pu.y - pv.y;
+      // Degree-normalized spring attraction along edges prevents hub black holes
+      for (let eIdx = 0; eIdx < edgeCount; eIdx += 1) {
+        const u = srcIdx[eIdx];
+        const v = dstIdx[eIdx];
+        const dx = xs[u] - xs[v];
+        const dy = ys[u] - ys[v];
         const dist = Math.sqrt(dx * dx + dy * dy) || 0.1;
-        const pull = (dist - springLen) * 0.085;
-        const fx = (dx / dist) * pull;
-        const fy = (dy / dist) * pull;
-        disp[e.source].x -= fx;
-        disp[e.source].y -= fy;
-        disp[e.target].x += fx;
-        disp[e.target].y += fy;
+        const desiredLen = isHubNode(ordered[u]) && isHubNode(ordered[v]) ? k * 1.45 : k * 0.96;
+        const minDeg = Math.max(1, Math.min(localDeg[u], localDeg[v]));
+        const pull = ((dist - desiredLen) * 0.065) / Math.sqrt(minDeg);
+        const sfx = (dx / dist) * pull;
+        const sfy = (dy / dist) * pull;
+        fx[u] -= sfx;
+        fy[u] -= sfy;
+        fx[v] += sfx;
+        fy[v] += sfy;
       }
 
-      // Center gravity inside component (elliptical so widescreen canvas fills evenly)
-      for (const node of ordered) {
-        const d = disp[node.id];
-        d.x -= local[node.id].x * 0.022;
-        d.y -= local[node.id].y * 0.042;
-        local[node.id].x += d.x * cooling;
-        local[node.id].y += d.y * cooling;
+      // Gentle elliptical gravity matching canvas aspect ratio
+      const maxDisp = maxDispCap * cooling;
+      for (let i = 0; i < m; i += 1) {
+        let dfx = fx[i] - xs[i] * gX;
+        let dfy = fy[i] - ys[i] * gY;
+        const mag = Math.sqrt(dfx * dfx + dfy * dfy) || 1;
+        if (mag > maxDisp) {
+          dfx = (dfx / mag) * maxDisp;
+          dfy = (dfy / mag) * maxDisp;
+        }
+        xs[i] += dfx;
+        ys[i] += dfy;
       }
     }
 
@@ -690,38 +807,34 @@ export function computeGraphLayout(
     let maxX = -Infinity;
     let minY = Infinity;
     let maxY = -Infinity;
-    for (const node of ordered) {
-      const p = local[node.id];
-      const r = radiusOf(node);
-      if (p.x - r < minX) minX = p.x - r;
-      if (p.x + r > maxX) maxX = p.x + r;
-      if (p.y - r < minY) minY = p.y - r;
-      if (p.y + r > maxY) maxY = p.y + r;
+    for (let i = 0; i < m; i += 1) {
+      const ex = extXOf(ordered[i]);
+      const ey = extYOf(ordered[i]);
+      if (xs[i] - ex < minX) minX = xs[i] - ex;
+      if (xs[i] + ex > maxX) maxX = xs[i] + ex;
+      if (ys[i] - ey < minY) minY = ys[i] - ey;
+      if (ys[i] + ey > maxY) maxY = ys[i] + ey;
     }
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
-    for (const node of ordered) {
-      local[node.id].x -= midX;
-      local[node.id].y -= midY;
+    for (let i = 0; i < m; i += 1) {
+      xs[i] -= midX;
+      ys[i] -= midY;
     }
     placedBoxes.push({
       comp: ordered,
-      local,
-      halfW: Math.max(60, (maxX - minX) / 2),
-      halfH: Math.max(60, (maxY - minY) / 2),
+      lx: xs,
+      ly: ys,
+      halfW: Math.max(48, (maxX - minX) / 2),
+      halfH: Math.max(48, (maxY - minY) / 2),
     });
   }
 
-  // 3. Place connected components cleanly around canvas center using shelf packing
-  const padX = 68;
-  const padY = 64;
-  const usableW = Math.max(240, width - padX * 2);
-
+  // 3. Place connected components cleanly using shelf packing
   let cursorX = 0;
   let cursorY = 0;
   let rowH = 0;
-  const rowGap = 36;
-  const colGap = 36;
+  const compGap = Math.max(36, targetSpacing * 0.85);
   const rows: Array<Array<{ box: (typeof placedBoxes)[number]; ox: number; oy: number }>> = [[]];
 
   for (const box of placedBoxes) {
@@ -729,54 +842,55 @@ export function computeGraphLayout(
     const bh = box.halfH * 2;
     if (cursorX > 0 && cursorX + bw > usableW) {
       cursorX = 0;
-      cursorY += rowH + rowGap;
+      cursorY += rowH + compGap;
       rowH = 0;
       rows.push([]);
     }
     rows[rows.length - 1].push({ box, ox: cursorX + box.halfW, oy: cursorY + box.halfH });
-    cursorX += bw + colGap;
+    cursorX += bw + compGap;
     rowH = Math.max(rowH, bh);
   }
 
   const totalCompH = placedBoxes.length > 0 ? cursorY + rowH : 0;
-  let compBottomY = padY;
+  let compBottomY = pad;
 
   for (const row of rows) {
     if (row.length === 0) continue;
     const last = row[row.length - 1];
     const rowWidth = last.ox + last.box.halfW;
     const startX = cx - rowWidth / 2;
-    const topOffset = singletons.length === 0 ? cy - totalCompH / 2 : padY;
+    const topOffset = singletons.length === 0 ? cy - totalCompH / 2 : pad;
     for (const entry of row) {
       const ox = startX + entry.ox;
       const oy = topOffset + entry.oy;
-      for (const node of entry.box.comp) {
-        pos[node.id] = {
-          x: ox + entry.box.local[node.id].x,
-          y: oy + entry.box.local[node.id].y,
-        };
+      const { comp, lx, ly } = entry.box;
+      for (let i = 0; i < comp.length; i += 1) {
+        pos[comp[i].id] = { x: ox + lx[i], y: oy + ly[i] };
       }
       compBottomY = Math.max(compBottomY, oy + entry.box.halfH);
     }
   }
 
-  // 4. Place isolated/unconnected nodes in a balanced starfield grid (never on walls!)
+  // 4. Place isolated/unconnected nodes in a spacious staggered starfield grid
   if (singletons.length > 0) {
-    const startY = placedBoxes.length > 0 ? compBottomY + 54 : padY + 20;
+    const startY = placedBoxes.length > 0 ? compBottomY + Math.max(48, targetSpacing * 0.8) : pad;
     const cols = Math.max(
       2,
       Math.min(
         singletons.length,
-        Math.ceil(Math.sqrt(singletons.length * (width / Math.max(200, height))))
+        Math.ceil(Math.sqrt(singletons.length * aspect))
       )
     );
-    const cellX = Math.max(92, Math.min(138, usableW / Math.max(1, cols)));
+    const cellX = Math.max(44, Math.min(targetSpacing * 1.18, usableW / Math.max(1, cols)));
     const gridW = (Math.min(cols, singletons.length) - 1) * cellX;
     const rowCount = Math.ceil(singletons.length / cols);
-    const cellY = Math.max(92, Math.min(118, (Math.max(240, height - startY - padY)) / Math.max(1, rowCount)));
+    const availableGridH = Math.max(180, height - startY - pad);
+    const cellY = Math.max(
+      44,
+      Math.min(targetSpacing * 1.02, placedBoxes.length === 0 ? availableGridH / Math.max(1, rowCount) : targetSpacing * 1.02)
+    );
     const totalGridH = (rowCount - 1) * cellY;
-    const baseY =
-      placedBoxes.length === 0 ? cy - totalGridH / 2 : startY + 24;
+    const baseY = placedBoxes.length === 0 ? cy - totalGridH / 2 : startY;
 
     singletons.forEach((node, idx) => {
       const col = idx % cols;
@@ -784,64 +898,91 @@ export function computeGraphLayout(
       const itemsInRow = row === rowCount - 1 ? singletons.length - row * cols : cols;
       const rowW = (itemsInRow - 1) * cellX;
       const rowOffset = (gridW - rowW) / 2;
-      // Subtle stagger for organic constellation look
-      const staggerX = row % 2 === 1 && itemsInRow < cols ? 0 : (row % 2 === 1 ? 14 : -14);
+      const staggerX = row % 2 === 1 ? cellX * 0.14 : -cellX * 0.14;
       pos[node.id] = {
-        x: cx - gridW / 2 + rowOffset + col * cellX + (itemsInRow > 1 ? staggerX * 0.35 : 0),
+        x: cx - gridW / 2 + rowOffset + col * cellX + (itemsInRow > 1 ? staggerX : 0),
         y: baseY + row * cellY,
       };
     });
   }
 
-  // 5. Uniformly scale down ONLY if total layout exceeds canvas bounds (preserves spacing & shape!)
+  // 5. Uniformly fit layout into canvas bounds (allowing modest scale-up so big canvases stay airy)
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
   for (const node of nodes) {
     const p = pos[node.id];
-    const r = radiusOf(node);
-    if (p.x - r < minX) minX = p.x - r;
-    if (p.x + r > maxX) maxX = p.x + r;
-    if (p.y - r < minY) minY = p.y - r;
-    if (p.y + r > maxY) maxY = p.y + r;
+    const ex = extXOf(node);
+    const ey = extYOf(node);
+    if (p.x - ex < minX) minX = p.x - ex;
+    if (p.x + ex > maxX) maxX = p.x + ex;
+    if (p.y - ey < minY) minY = p.y - ey;
+    if (p.y + ey > maxY) maxY = p.y + ey;
   }
   const spanX = Math.max(1, maxX - minX);
   const spanY = Math.max(1, maxY - minY);
-  const targetW = width - 48;
-  const targetH = height - 48;
-  const scale = Math.min(1, targetW / spanX, targetH / spanY);
+  const maxScale = n <= 4 ? 1 : 1.75;
+  const scale = Math.min(maxScale, usableW / spanX, usableH / spanY);
   const midX = (minX + maxX) / 2;
   const midY = (minY + maxY) / 2;
 
-  for (const node of nodes) {
-    pos[node.id] = {
-      x: cx + (pos[node.id].x - midX) * scale,
-      y: cy + (pos[node.id].y - midY) * scale,
-    };
+  const px = new Float64Array(n);
+  const py = new Float64Array(n);
+  const exArr = new Float64Array(n);
+  const eyArr = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const p = pos[nodes[i].id];
+    px[i] = cx + (p.x - midX) * scale;
+    py[i] = cy + (p.y - midY) * scale;
+    exArr[i] = extXOf(nodes[i]);
+    eyArr[i] = extYOf(nodes[i]);
   }
 
-  // 6. Gentle collision-resolution passes so cards/labels stay crisp and non-overlapping
-  for (let pass = 0; pass < 10; pass += 1) {
+  // 6. Box/ellipse-aware collision resolution so cards + labels never overlap
+  const minBoundX = Math.max(24, pad * 0.55);
+  const maxBoundX = width - minBoundX;
+  const minBoundY = Math.max(24, pad * 0.55);
+  const maxBoundY = height - minBoundY;
+
+  for (let pass = 0; pass < 18; pass += 1) {
+    let moved = false;
     for (let i = 0; i < n; i += 1) {
-      const u = nodes[i];
       for (let j = i + 1; j < n; j += 1) {
-        const v = nodes[j];
-        const dx = pos[u.id].x - pos[v.id].x;
-        const dy = pos[u.id].y - pos[v.id].y;
-        const dist = Math.sqrt(dx * dx + dy * dy) || 0.05;
-        const minSep = (radiusOf(u) + radiusOf(v)) * Math.max(0.72, scale);
-        if (dist < minSep) {
-          const overlap = (minSep - dist) * 0.42;
-          const ox = (dx / dist) * overlap;
-          const oy = (dy / dist) * overlap;
-          pos[u.id].x = Math.min(width - 36, Math.max(36, pos[u.id].x + ox));
-          pos[u.id].y = Math.min(height - 36, Math.max(36, pos[u.id].y + oy));
-          pos[v.id].x = Math.min(width - 36, Math.max(36, pos[v.id].x - ox));
-          pos[v.id].y = Math.min(height - 36, Math.max(36, pos[v.id].y - oy));
+        const sepX = exArr[i] + exArr[j];
+        const sepY = eyArr[i] + eyArr[j];
+        let dx = px[i] - px[j];
+        let dy = py[i] - py[j];
+        const adx = Math.abs(dx);
+        const ady = Math.abs(dy);
+        if (adx >= sepX || ady >= sepY) continue;
+        if (adx < 0.01 && ady < 0.01) {
+          dx = (i % 2 === 0 ? 1 : -1) * 0.5;
+          dy = (j % 2 === 0 ? 0.5 : -0.5);
         }
+        const ox = (sepX - adx) * 0.45;
+        const oy = (sepY - ady) * 0.45;
+        // Push gently along the shallower overlap axis to preserve organic shape
+        if (ox / sepX <= oy / sepY) {
+          const sign = dx >= 0 ? 1 : -1;
+          px[i] = Math.min(maxBoundX, Math.max(minBoundX, px[i] + sign * ox));
+          px[j] = Math.min(maxBoundX, Math.max(minBoundX, px[j] - sign * ox));
+        } else {
+          const sign = dy >= 0 ? 1 : -1;
+          py[i] = Math.min(maxBoundY, Math.max(minBoundY, py[i] + sign * oy));
+          py[j] = Math.min(maxBoundY, Math.max(minBoundY, py[j] - sign * oy));
+        }
+        moved = true;
       }
     }
+    if (!moved) break;
+  }
+
+  for (let i = 0; i < n; i += 1) {
+    pos[nodes[i].id] = {
+      x: Math.min(width - 24, Math.max(24, px[i])),
+      y: Math.min(height - 24, Math.max(24, py[i])),
+    };
   }
 
   return pos;
